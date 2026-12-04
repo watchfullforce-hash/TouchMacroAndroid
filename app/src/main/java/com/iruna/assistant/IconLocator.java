@@ -80,6 +80,27 @@ final class IconLocator {
  }
  return hits>=7?new Circle(bx,by,bd):null;
  }
+ static final class VisibleSkill {
+ final int number;final Circle circle;final Bitmap image;final String name,alternative;final double score,margin,verification;
+ VisibleSkill(int number,Circle circle,Bitmap image,String name,String alternative,double score,double margin,double verification){this.number=number;this.circle=circle;this.image=image;this.name=name;this.alternative=alternative;this.score=score;this.margin=margin;this.verification=verification;}
+ boolean suggested(){return score>=88&&margin>=5&&verification>=84;}
+ }
+ // Detect each visible shortcut first, then compare it against every class reference.
+ static ArrayList<VisibleSkill> inventory(Bitmap first,Bitmap second,Map<String,Bitmap> refs){
+ ArrayList<VisibleSkill> out=new ArrayList<>();if(first==null||second==null||first.getWidth()!=second.getWidth()||first.getHeight()!=second.getHeight()||first.getWidth()<=first.getHeight())return out;
+ LinkedHashMap<String,int[]> templates=new LinkedHashMap<>();for(Map.Entry<String,Bitmap> e:refs.entrySet()){int[] t=gridTemplate(e.getValue());if(t!=null)templates.put(e.getKey(),t);}
+ for(int row=0;row<3;row++)for(int col=0;col<3;col++){
+ Circle c=locateCircle(first,.772f+.071f*col,.192f+.154f*row);if(c==null||rim(second,c.x,c.y,c.d)<6)continue;
+ Bitmap image=learnIcon(first,c.x,c.y);if(image==null)continue;
+ String name="",alternative="";double best=-1,next=-1,verification=-1;
+ for(Map.Entry<String,int[]> e:templates.entrySet()){
+ double score=-1,verified=-1;for(float factor:new float[]{.60f,.72f,.80f,.88f,.96f,1.04f}){double a=gridScore(first,e.getValue(),c.x,c.y,c.d*factor),b=gridScore(second,e.getValue(),c.x,c.y,c.d*factor);double combined=Math.min(a,b);if(combined>score){score=combined;verified=b;}}
+ if(score>best){next=best;alternative=name;best=score;name=e.getKey();verification=verified;}else if(score>next){next=score;alternative=e.getKey();}
+ }
+ out.add(new VisibleSkill(row*3+col+1,c,image,name,alternative,best,best-Math.max(0,next),verification));
+ }
+ return out;
+ }
  static Bitmap learnIcon(Bitmap f,float x,float y){
  if(f==null||f.getWidth()<=f.getHeight())return null;Circle circle=locateCircle(f,x,y);
  if(circle==null)return null;
