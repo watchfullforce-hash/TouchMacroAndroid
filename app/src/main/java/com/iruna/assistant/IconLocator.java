@@ -6,11 +6,12 @@ final class IconLocator {
  static final class Match {
  final float x,y,width,height;final double similarity,margin;final Bitmap preview;
  Match(float x,float y,float width,float height,double similarity,double margin,Bitmap preview){this.x=x;this.y=y;this.width=width;this.height=height;this.similarity=similarity;this.margin=margin;this.preview=preview;}
- double verification=-1;boolean usable(){return similarity>=88&&margin>=4&&verification>=84;}
+ float core=0;double verification=-1;boolean usable(){return similarity>=88&&margin>=4&&verification>=84;}
  }
  private static final class Candidate {int x,y,s;double v=-1;}
  static Match find(Bitmap frame,Bitmap icon){
  if(frame==null||icon==null||frame.getWidth()<=frame.getHeight())return null;
+ Match grid=findGrid(frame,icon);if(grid!=null)return grid;
  int w=640,h=Math.max(1,frame.getHeight()*w/frame.getWidth());
  Bitmap small=Bitmap.createScaledBitmap(frame,w,h,true),ref=Bitmap.createScaledBitmap(icon,7,7,true);
  int[] scene=new int[w*h], template=new int[49];small.getPixels(scene,0,w,0,0,w,h);ref.getPixels(template,0,7,0,0,7,7);
@@ -32,12 +33,39 @@ final class IconLocator {
  }
  static double verify(Bitmap frame,Bitmap icon,Match match){
  if(frame==null||icon==null||match==null)return -1;
+ if(match.core>0){if(rim(frame,match.x,match.y,match.width)<6)return -1;int[] t=gridTemplate(icon);return t==null?-1:gridScore(frame,t,match.x,match.y,match.width*match.core);}
  int n=11;Bitmap ref=Bitmap.createScaledBitmap(icon,n,n,true);
  int[] a=new int[n*n],b=new int[n*n];ref.getPixels(a,0,n,0,0,n,n);if(ref!=icon)ref.recycle();
  double diff=0,edges=0;int count=0,pairs=0;
  for(int y=0;y<n;y++)for(int x=0;x<n;x++){int i=y*n+x;int px=(int)((match.x+((x+.5f)/n-.5f)*match.width)*frame.getWidth()),py=(int)((match.y+((y+.5f)/n-.5f)*match.height)*frame.getHeight());if(px<0||py<0||px>=frame.getWidth()||py>=frame.getHeight())return -1;b[i]=frame.getPixel(px,py);if(Color.alpha(a[i])>=200){diff+=distance(a[i],b[i]);count++;}}
  for(int y=0;y<n;y++)for(int x=0;x<n;x++){int i=y*n+x;if(Color.alpha(a[i])<200)continue;if(x+1<n&&Color.alpha(a[i+1])>=200){edges+=Math.abs(luma(a[i])-luma(a[i+1])-luma(b[i])+luma(b[i+1]));pairs++;}if(y+1<n&&Color.alpha(a[i+n])>=200){edges+=Math.abs(luma(a[i])-luma(a[i+n])-luma(b[i])+luma(b[i+n]));pairs++;}}
  if(count<30||pairs<20)return -1;return 100*Math.max(0,1-.75*diff/(765*count)-.25*edges/(510*pairs));
+ }
+ // Standard three-by-three shortcut layout, validated by visible circular rims.
+ // Coordinates are a layout hypothesis only; all nine positions compete by image content.
+ private static int[] gridTemplate(Bitmap icon){
+ Bitmap ref=Bitmap.createScaledBitmap(icon,11,11,true);int[] a=new int[121];ref.getPixels(a,0,11,0,0,11,11);if(ref!=icon)ref.recycle();
+ int lo=255,hi=0,visible=0;for(int i=0;i<a.length;i++){int p=a[i],alpha=Color.alpha(p);if(alpha>35)visible++;int r=(Color.red(p)*alpha+18*(255-alpha))/255,g=(Color.green(p)*alpha+18*(255-alpha))/255,b=(Color.blue(p)*alpha+18*(255-alpha))/255;a[i]=Color.rgb(r,g,b);lo=Math.min(lo,luma(a[i]));hi=Math.max(hi,luma(a[i]));}
+ return visible>=3&&hi-lo>=40?a:null;
+ }
+ private static int pixelAt(Bitmap f,float x,float y){int px=Math.max(0,Math.min(f.getWidth()-1,Math.round(x*f.getWidth()))),py=Math.max(0,Math.min(f.getHeight()-1,Math.round(y*f.getHeight())));return f.getPixel(px,py);}
+ private static int rim(Bitmap f,float x,float y,float diameter){int hit=0;float radius=diameter/2,aspect=f.getWidth()/(float)f.getHeight();
+ for(int i=0;i<16;i++){double a=i*Math.PI/8;for(float q:new float[]{.88f,.94f,1f,1.06f}){int p=pixelAt(f,x+(float)Math.cos(a)*radius*q,y+(float)Math.sin(a)*radius*q*aspect);int r=Color.red(p),g=Color.green(p),b=Color.blue(p);if(r>135&&g>110&&r>=g*.9&&g>=b*1.02){hit++;break;}}}return hit;}
+ private static double gridScore(Bitmap f,int[] a,float x,float y,float core){
+ double delta=0,sa=0,sb=0,saa=0,sbb=0,sab=0;int n=0;float aspect=f.getWidth()/(float)f.getHeight();
+ for(int j=0;j<11;j++)for(int i=0;i<11;i++){float dx=(i-5)/11f,dy=(j-5)/11f;if(dx*dx+dy*dy>.18)continue;int p=a[j*11+i],q=pixelAt(f,x+dx*core,y+dy*core*aspect);double u=luma(p),v=luma(q);delta+=distance(p,q);sa+=u;sb+=v;saa+=u*u;sbb+=v*v;sab+=u*v;n++;}
+ double den=Math.sqrt(Math.max(0,(n*saa-sa*sa)*(n*sbb-sb*sb)));double corr=den>1?(n*sab-sa*sb)/den:0;return 100*(.65*Math.max(0,1-delta/(765*n))+.35*Math.max(0,corr));
+ }
+ private static Match findGrid(Bitmap f,Bitmap icon){
+ int[] t=gridTemplate(icon);if(t==null)return null;float aspect=f.getWidth()/(float)f.getHeight();double best=-1,second=-1;float bx=0,by=0,bd=0,bc=0;int slots=0;
+ for(int row=0;row<3;row++)for(int col=0;col<3;col++){float baseX=.772f+.071f*col,baseY=.192f+.154f*row;int rimBest=0;float x=baseX,y=baseY,d=.046f;
+ for(int ix=-2;ix<=2;ix++)for(int iy=-2;iy<=2;iy++)for(float size:new float[]{.042f,.046f,.050f}){float cx=baseX+ix*.003f,cy=baseY+iy*.003f*aspect;int ring=rim(f,cx,cy,size);if(ring>rimBest){rimBest=ring;x=cx;y=cy;d=size;}}
+ if(rimBest<7)continue;slots++;double slotBest=-1;float core=.8f;
+ for(float c:new float[]{.60f,.72f,.84f,.96f}){double score=gridScore(f,t,x,y,d*c);if(score>slotBest){slotBest=score;core=c;}}
+ if(slotBest>best){second=best;best=slotBest;bx=x;by=y;bd=d;bc=core;}else if(slotBest>second)second=slotBest;
+ }
+ if(slots<5||best<65)return null;Bitmap small=Bitmap.createScaledBitmap(f,Math.min(900,f.getWidth()),Math.max(1,Math.round(f.getHeight()*Math.min(900,f.getWidth())/(float)f.getWidth())),true);Bitmap preview=small.copy(Bitmap.Config.ARGB_8888,true);if(small!=f)small.recycle();Canvas c=new Canvas(preview);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(0xffffcf72);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);float bw=bd*preview.getWidth(),bh=bd*aspect*preview.getHeight();c.drawRect(bx*preview.getWidth()-bw/2,by*preview.getHeight()-bh/2,bx*preview.getWidth()+bw/2,by*preview.getHeight()+bh/2,p);
+ Match m=new Match(bx,by,bd,bd*aspect,best,best-Math.max(0,second),preview);m.core=bc;return m;
  }
  private static int distance(int a,int b){return Math.abs(Color.red(a)-Color.red(b))+Math.abs(Color.green(a)-Color.green(b))+Math.abs(Color.blue(a)-Color.blue(b));}
  private static int luma(int a){return (Color.red(a)*3+Color.green(a)*6+Color.blue(a))/10;}
