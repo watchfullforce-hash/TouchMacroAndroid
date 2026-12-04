@@ -25,7 +25,7 @@ final class IconLocator {
  int x=Math.max(0,(int)(best.x*frame.getWidth()/(float)w)),y=Math.max(0,(int)(best.y*frame.getHeight()/(float)h));
  int sw=Math.min(frame.getWidth()-x,Math.max(1,Math.round(best.s*frame.getWidth()/(float)w))),sh=Math.min(frame.getHeight()-y,Math.max(1,Math.round(best.s*frame.getHeight()/(float)h)));
  // Show full game context with a marked candidate, not a misleading isolated crop.
- Bitmap crop=Bitmap.createScaledBitmap(frame,Math.min(frame.getWidth(),900),Math.max(1,Math.round(frame.getHeight()*Math.min(frame.getWidth(),900)/(float)frame.getWidth())),true).copy(Bitmap.Config.ARGB_8888,true);
+ Bitmap smallPreview=Bitmap.createScaledBitmap(frame,Math.min(frame.getWidth(),900),Math.max(1,Math.round(frame.getHeight()*Math.min(frame.getWidth(),900)/(float)frame.getWidth())),true);Bitmap crop=smallPreview.copy(Bitmap.Config.ARGB_8888,true);if(smallPreview!=frame)smallPreview.recycle();
  Canvas canvas=new Canvas(crop);Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(0xff39ff88);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(3);
  float rx=crop.getWidth()/(float)frame.getWidth(),ry=crop.getHeight()/(float)frame.getHeight();
  canvas.drawRect(x*rx,y*ry,(x+sw)*rx,(y+sh)*ry,paint);
@@ -58,14 +58,34 @@ final class IconLocator {
  }
  private static Match findGrid(Bitmap f,Bitmap icon){
  int[] t=gridTemplate(icon);if(t==null)return null;float aspect=f.getWidth()/(float)f.getHeight();double best=-1,second=-1;float bx=0,by=0,bd=0,bc=0;int slots=0;
- for(int row=0;row<3;row++)for(int col=0;col<3;col++){float baseX=.772f+.071f*col,baseY=.192f+.154f*row;int rimBest=0;float x=baseX,y=baseY,d=.046f;
- for(int ix=-2;ix<=2;ix++)for(int iy=-2;iy<=2;iy++)for(float size:new float[]{.042f,.046f,.050f}){float cx=baseX+ix*.003f,cy=baseY+iy*.003f*aspect;int ring=rim(f,cx,cy,size);if(ring>rimBest){rimBest=ring;x=cx;y=cy;d=size;}}
- if(rimBest<7)continue;slots++;double slotBest=-1;float core=.8f;
- for(float c:new float[]{.60f,.72f,.84f,.96f}){double score=gridScore(f,t,x,y,d*c);if(score>slotBest){slotBest=score;core=c;}}
+ for(int row=0;row<3;row++)for(int col=0;col<3;col++){
+ float baseX=.772f+.071f*col,baseY=.192f+.154f*row;Circle circle=locateCircle(f,baseX,baseY);
+ if(circle==null)continue;slots++;double slotBest=-1;float x=circle.x,y=circle.y,d=circle.d,core=.8f;
+ for(int ix=-1;ix<=1;ix++)for(int iy=-1;iy<=1;iy++)for(float c:new float[]{.60f,.72f,.84f,.96f,1.04f}){
+ float cx=circle.x+ix*.0015f,cy=circle.y+iy*.0015f*aspect;double score=gridScore(f,t,cx,cy,d*c);
+ if(score>slotBest){slotBest=score;x=cx;y=cy;core=c;}}
  if(slotBest>best){second=best;best=slotBest;bx=x;by=y;bd=d;bc=core;}else if(slotBest>second)second=slotBest;
  }
  if(slots<5||best<65)return null;Bitmap small=Bitmap.createScaledBitmap(f,Math.min(900,f.getWidth()),Math.max(1,Math.round(f.getHeight()*Math.min(900,f.getWidth())/(float)f.getWidth())),true);Bitmap preview=small.copy(Bitmap.Config.ARGB_8888,true);if(small!=f)small.recycle();Canvas c=new Canvas(preview);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(0xffffcf72);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);float bw=bd*preview.getWidth(),bh=bd*aspect*preview.getHeight();c.drawRect(bx*preview.getWidth()-bw/2,by*preview.getHeight()-bh/2,bx*preview.getWidth()+bw/2,by*preview.getHeight()+bh/2,p);
  Match m=new Match(bx,by,bd,bd*aspect,best,best-Math.max(0,second),preview);m.core=bc;return m;
+ }
+ static final class Circle{final float x,y,d;Circle(float x,float y,float d){this.x=x;this.y=y;this.d=d;}}
+ static Circle locateCircle(Bitmap f,float baseX,float baseY){
+ float aspect=f.getWidth()/(float)f.getHeight(),bx=0,by=0,bd=0;double best=-1;int hits=0;
+ for(int ix=-3;ix<=3;ix++)for(int iy=-3;iy<=3;iy++)for(float d:new float[]{.040f,.043f,.046f,.049f,.052f}){
+ float x=baseX+ix*.002f,y=baseY+iy*.002f*aspect;int ring=rim(f,x,y,d);
+ // Prefer a symmetric rim with no center drift, rather than the first equal-scoring candidate.
+ double score=ring-.12*(Math.abs(ix)+Math.abs(iy))-.10*Math.abs(d-.046f)/.003f;
+ if(score>best){best=score;hits=ring;bx=x;by=y;bd=d;}
+ }
+ return hits>=7?new Circle(bx,by,bd):null;
+ }
+ static Bitmap learnIcon(Bitmap f,float x,float y){
+ if(f==null||f.getWidth()<=f.getHeight())return null;Circle circle=locateCircle(f,x,y);
+ if(circle==null)return null;
+ int size=Math.max(12,Math.round(circle.d*f.getWidth()*.80f));int left=Math.round(circle.x*f.getWidth()-size/2f),top=Math.round(circle.y*f.getHeight()-size/2f);
+ if(left<0||top<0||left+size>f.getWidth()||top+size>f.getHeight())return null;
+ Bitmap crop=Bitmap.createBitmap(f,left,top,size,size);Bitmap scaled=Bitmap.createScaledBitmap(crop,48,48,true);if(crop!=f&&crop!=scaled)crop.recycle();return scaled;
  }
  private static int distance(int a,int b){return Math.abs(Color.red(a)-Color.red(b))+Math.abs(Color.green(a)-Color.green(b))+Math.abs(Color.blue(a)-Color.blue(b));}
  private static int luma(int a){return (Color.red(a)*3+Color.green(a)*6+Color.blue(a))/10;}
