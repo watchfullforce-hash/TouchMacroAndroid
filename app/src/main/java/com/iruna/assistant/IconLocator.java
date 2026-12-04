@@ -72,10 +72,13 @@ final class IconLocator {
  static final class Circle{final float x,y,d;Circle(float x,float y,float d){this.x=x;this.y=y;this.d=d;}}
  static Circle locateCircle(Bitmap f,float baseX,float baseY){
  float aspect=f.getWidth()/(float)f.getHeight(),bx=0,by=0,bd=0;double best=-1;int hits=0;
- for(int ix=-3;ix<=3;ix++)for(int iy=-3;iy<=3;iy++)for(float d:new float[]{.040f,.043f,.046f,.049f,.052f}){
- float x=baseX+ix*.002f,y=baseY+iy*.002f*aspect;int ring=rim(f,x,y,d);
- // Prefer a symmetric rim with no center drift, rather than the first equal-scoring candidate.
- double score=ring-.12*(Math.abs(ix)+Math.abs(iy))-.10*Math.abs(d-.046f)/.003f;
+ for(int ix=-3;ix<=3;ix++)for(int iy=-3;iy<=3;iy++)for(float d:new float[]{.042f,.044f,.046f,.048f,.050f}){
+ float x=baseX+ix*.0015f,y=baseY+iy*.0015f*aspect;int ring=rim(f,x,y,d);if(ring<7)continue;
+ double edge=0;int count=0;
+ for(int k=0;k<24;k++){double angle=k*Math.PI/12;if(angle>.30&&angle<1.35)continue;float dx=(float)Math.cos(angle)*d/2,dy=(float)Math.sin(angle)*d/2*aspect;
+ int center=luma(pixelAt(f,x+dx,y+dy)),inner=luma(pixelAt(f,x+dx*.85f,y+dy*.85f)),outer=luma(pixelAt(f,x+dx*1.14f,y+dy*1.14f));
+ edge+=Math.max(0,Math.min(100,center-(inner+outer)*.5));count++;}
+ double score=edge/count-.8*(Math.abs(ix)+Math.abs(iy))-.4*Math.abs(d-.046f)/.002f;
  if(score>best){best=score;hits=ring;bx=x;by=y;bd=d;}
  }
  return hits>=7?new Circle(bx,by,bd):null;
