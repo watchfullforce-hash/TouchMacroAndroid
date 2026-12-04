@@ -1,0 +1,39 @@
+package com.iruna.assistant;
+import android.content.*;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.View;
+import android.widget.*;
+final class BattleProfileView extends LinearLayout {
+ private final SharedPreferences prefs;
+ private final Runnable[] assign;
+ private final LinearLayout slots;
+ private String job;
+ private final int green=0xff39ff88, fg=0xffe5f4eb, muted=0xffa3b7ab;
+ BattleProfileView(Context c,Runnable[] actions){
+ super(c);assign=actions;prefs=c.getSharedPreferences("smart_battle_profile",0);job=prefs.getString("class","Adventurer");setOrientation(VERTICAL);setPadding(dp(10),dp(10),dp(10),dp(10));setBackground(bg(0xff0b100e,0xff365442));
+ TextView heading=label("SMART BATTLE  /  PROFILE",green,18);heading.setTypeface(Typeface.DEFAULT_BOLD);addView(heading);
+ addView(label("Choose a class and skill names. Manual shortcut assignment is still required. Selecting a name does not change the Battle engine.",muted,12));
+ addView(label("CHARACTER CLASS",muted,12));
+ slots=new LinearLayout(c);slots.setOrientation(VERTICAL);
+ picker(this,job,SkillCatalog.CLASSES,s->{job=s;prefs.edit().putString("class",job).apply();render();});
+ addView(slots);render();
+ }
+ interface Choice{void selected(String s);}
+ private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+ private GradientDrawable bg(int color,int edge){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(10));d.setStroke(dp(1),edge);return d;}
+ private TextView label(String s,int color,int size){TextView t=new TextView(getContext());t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setPadding(dp(6),dp(5),dp(6),dp(5));return t;}
+ private Button button(String s){Button b=new Button(getContext());b.setText(s);b.setAllCaps(false);b.setTextColor(fg);b.setTextSize(13);b.setMinHeight(dp(44));b.setBackground(bg(0xff19251e,0xff365442));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(4),0,dp(4));b.setLayoutParams(p);return b;}
+ private void picker(LinearLayout parent,String current,String[] options,Choice cb){
+ Button trigger=button(current+"  ▾");parent.addView(trigger);LinearLayout choices=new LinearLayout(getContext());choices.setOrientation(VERTICAL);choices.setVisibility(GONE);parent.addView(choices);trigger.setOnClickListener(v->{if(choices.getVisibility()==VISIBLE){choices.setVisibility(GONE);return;}choices.removeAllViews();for(String s:options){Button b=button(s);choices.addView(b);b.setOnClickListener(w->{trigger.setText(s+"  ▾");choices.setVisibility(GONE);cb.selected(s);});}choices.setVisibility(VISIBLE);});
+ }
+ private void render(){
+ slots.removeAllViews();String[] names={"Attack","Buff 1","Buff 2","Buff 3","Heal · Highest priority"};int[] colors={0xffff9999,0xffc4a5ff,0xffc4a5ff,0xffc4a5ff,green};
+ for(int i=0;i<5;i++){final int index=i;final String key=job+":"+i;LinearLayout card=new LinearLayout(getContext());card.setOrientation(VERTICAL);card.setPadding(dp(9),dp(6),dp(9),dp(6));card.setBackground(bg(0xff151e19,0xff293b31));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);slots.addView(card,lp);TextView title=label(names[i],colors[i],15);title.setTypeface(Typeface.DEFAULT_BOLD);card.addView(title);
+ String value=prefs.getString(key,"Not selected");picker(card,value,SkillCatalog.options(job,i==0?0:i==4?2:1),s->prefs.edit().putString(key,s).apply());
+ Button link=button("Assign shortcut manually");card.addView(link);link.setOnClickListener(v->assign[index].run());
+ }
+ addFooter();
+ }
+ private void addFooter(){slots.addView(label("Starter catalog: Iruna Wiki (irunawiki.com). Skill availability and categories are incomplete. Apprentice lists are conservative. Profiles remember names only; automatic icon matching is not connected. Use existing Battle controls to enable actions.",muted,11));}
+}
