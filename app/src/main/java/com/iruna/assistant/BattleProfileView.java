@@ -10,7 +10,8 @@ final class BattleProfileView extends LinearLayout {
  private final Runnable[] assign;
  private final WikiCatalog wiki;
  private final Capture capture;
- private final LinearLayout slots;
+ private final LinearLayout slots,classArea;
+ private int profile; private EditText searchField;
  private String job;
  private LinearLayout openChoices; private Button openTrigger; private String openTitle;
  private final TextView[] states=new TextView[5];private final ImageView[] previews=new ImageView[5];private final Button[] confirms=new Button[5];
@@ -19,28 +20,39 @@ final class BattleProfileView extends LinearLayout {
  super(c);assign=actions;capture=(Capture)c;wiki=new WikiCatalog(c);prefs=c.getSharedPreferences("smart_battle_profile",0);job=prefs.getString("class","Adventurer");setOrientation(VERTICAL);setPadding(dp(10),dp(10),dp(10),dp(10));setBackground(bg(0xff0b100e,0xff365442));
  TextView heading=label("SMART BATTLE  /  PROFILE",green,18);heading.setTypeface(Typeface.DEFAULT_BOLD);addView(heading);
  addView(label("1. Pick class   2. Pick skills   3. Scan all",muted,12));
- addView(label(wiki.summary(),muted,12));addView(label("CHARACTER CLASS",muted,12));
+ addView(label(wiki.summary(),muted,12));
+ profile=prefs.getInt("profile",0);if(profile<0||profile>2)profile=0;
+ LinearLayout profiles=new LinearLayout(c);profiles.setOrientation(HORIZONTAL);addView(profiles);Button[] buttons=new Button[3];
+ for(int i=0;i<3;i++){final int p=i;Button b=button("Profile "+(i+1));buttons[i]=b;profiles.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setTextColor(i==profile?green:fg);b.setOnClickListener(v->{if(p==profile)return;saveProfile();closeChoices();for(int k=0;k<5;k++)capture.clearProfileShortcut(k);profile=p;job=prefs.getString("saved:"+p+":class","Adventurer");SharedPreferences.Editor ed=prefs.edit().putInt("profile",p).putString("class",job);for(int k=0;k<5;k++)ed.putString(job+":"+k,prefs.getString("saved:"+p+":"+k,"Not selected"));ed.apply();for(int k=0;k<3;k++)buttons[k].setTextColor(k==profile?green:fg);renderClass();render();});}
+ addView(label("Profiles save class and skill names. Reconfirm shortcuts after switching; timing remains shared.",muted,11));addView(label("CHARACTER CLASS",muted,12));
  slots=new LinearLayout(c);slots.setOrientation(VERTICAL);
- picker(this,job,SkillCatalog.CLASSES,s->{if(!job.equals(s)){for(int i=0;i<5;i++)capture.clearProfileShortcut(i);job=s;prefs.edit().putString("class",job).apply();render();}});
- Button scanAll=button("SCAN ALL SELECTED SKILLS");addView(scanAll);scanAll.setOnClickListener(v->{Bitmap[] icons=new Bitmap[5];boolean found=false;for(int i=0;i<5;i++){String skill=prefs.getString(job+":"+i,"Not selected");icons[i]=wiki.icon(job,skill);confirms[i].setVisibility(GONE);confirms[i].setOnClickListener(null);previews[i].setVisibility(GONE);states[i].setText(icons[i]!=null?"Ready to scan":skill.equals("Not selected")?"Not selected":"No reference icon; assign manually.");found|=icons[i]!=null;}if(found)capture.scanSlots(icons,states.clone(),previews.clone(),confirms.clone());else Toast.makeText(getContext(),"No selected skills have reference images",Toast.LENGTH_LONG).show();});addView(slots);render();
+ classArea=new LinearLayout(c);classArea.setOrientation(VERTICAL);addView(classArea);renderClass();
+ Button scanAll=button("SCAN ALL SELECTED SKILLS");addView(scanAll);scanAll.setOnClickListener(v->{closeChoices();Bitmap[] icons=new Bitmap[5];boolean found=false;for(int i=0;i<5;i++){String skill=prefs.getString(job+":"+i,"Not selected");icons[i]=wiki.icon(job,skill);confirms[i].setVisibility(GONE);confirms[i].setOnClickListener(null);previews[i].setVisibility(GONE);states[i].setText(icons[i]!=null?"Ready to scan":skill.equals("Not selected")?"Not selected":"No reference icon; assign manually.");found|=icons[i]!=null;}if(found)capture.scanSlots(icons,states.clone(),previews.clone(),confirms.clone());else Toast.makeText(getContext(),"No selected skills have reference images",Toast.LENGTH_LONG).show();});addView(slots);render();
  }
+ private void saveProfile(){SharedPreferences.Editor ed=prefs.edit().putString("saved:"+profile+":class",job);for(int i=0;i<5;i++)ed.putString("saved:"+profile+":"+i,prefs.getString(job+":"+i,"Not selected"));ed.apply();}
+ private void renderClass(){classArea.removeAllViews();picker(classArea,job,SkillCatalog.CLASSES,s->{if(!job.equals(s)){for(int i=0;i<5;i++)capture.clearProfileShortcut(i);job=s;prefs.edit().putString("class",job).apply();saveProfile();render();}});}
+ void closeSearch(){closeChoices();}
  interface Choice{void selected(String s);}
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  private GradientDrawable bg(int color,int edge){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(10));d.setStroke(dp(1),edge);return d;}
  private TextView label(String s,int color,int size){TextView t=new TextView(getContext());t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setPadding(dp(6),dp(5),dp(6),dp(5));return t;}
  private Button button(String s){Button b=new Button(getContext());b.setText(s);b.setAllCaps(false);b.setTextColor(fg);b.setTextSize(13);b.setMinHeight(dp(44));b.setBackground(bg(0xff19251e,0xff365442));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(4),0,dp(4));b.setLayoutParams(p);return b;}
- private void closeChoices(){if(openChoices!=null)openChoices.setVisibility(GONE);if(openTrigger!=null)openTrigger.setText(openTitle+"  ▾");openChoices=null;openTrigger=null;openTitle=null;}
+ private void closeChoices(){if(searchField!=null){capture.endSearchInput(searchField);searchField=null;}if(openChoices!=null)openChoices.setVisibility(GONE);if(openTrigger!=null)openTrigger.setText(openTitle+"  ▾");openChoices=null;openTrigger=null;openTitle=null;}
  private void picker(LinearLayout parent,String current,String[] options,Choice cb){
- final String[] selected={current};final int[] page={0};final int size=7;
+ final String[] selected={current};final int[] page={0};final int size=6;
  Button trigger=button(current+"  ▾");parent.addView(trigger);LinearLayout choices=new LinearLayout(getContext());choices.setOrientation(VERTICAL);choices.setVisibility(GONE);parent.addView(choices);
- Runnable draw=()->{choices.removeAllViews();int total=Math.max(1,(options.length+size-1)/size);int from=page[0]*size,to=Math.min(options.length,from+size);
- TextView info=label((from+1)+"–"+to+" of "+options.length,muted,11);choices.addView(info);
- for(int j=from;j<to;j++){final String value=options[j];Button b=button((value.equals(selected[0])?"✓  ":"")+value);if(value.equals(selected[0]))b.setTextColor(green);choices.addView(b);b.setOnClickListener(w->{selected[0]=value;openTitle=value;closeChoices();trigger.setText(value+"  ▾");cb.selected(value);});}
- if(total>1){LinearLayout nav=new LinearLayout(getContext());nav.setOrientation(HORIZONTAL);Button prev=button("‹ Previous"),next=button("Next ›");prev.setEnabled(page[0]>0);next.setEnabled(page[0]+1<total);nav.addView(prev,new LinearLayout.LayoutParams(0,-2,1));nav.addView(next,new LinearLayout.LayoutParams(0,-2,1));choices.addView(nav);
- prev.setOnClickListener(v->{page[0]--;renderChoices(trigger);});next.setOnClickListener(v->{page[0]++;renderChoices(trigger);});}
- };
- trigger.setTag(draw);
- trigger.setOnClickListener(v->{if(openChoices==choices){closeChoices();return;}closeChoices();openChoices=choices;openTrigger=trigger;openTitle=selected[0];int index=java.util.Arrays.asList(options).indexOf(selected[0]);page[0]=Math.max(0,index)/size;trigger.setText(selected[0]+"  ▴");choices.setVisibility(VISIBLE);draw.run();});
+ EditText query=new EditText(getContext());query.setSingleLine(true);query.setTextColor(fg);query.setHintTextColor(muted);query.setHint("Search by name");query.setTextSize(14);query.setFocusable(false);choices.addView(query);
+ LinearLayout results=new LinearLayout(getContext());results.setOrientation(VERTICAL);choices.addView(results);
+ Runnable draw=()->{results.removeAllViews();java.util.ArrayList<String> filtered=new java.util.ArrayList<>();String q=query.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);for(String o:options)if(o.toLowerCase(java.util.Locale.ROOT).contains(q))filtered.add(o);
+ int total=Math.max(1,(filtered.size()+size-1)/size);page[0]=Math.min(page[0],total-1);int from=page[0]*size,to=Math.min(filtered.size(),from+size);
+ results.addView(label(filtered.isEmpty()?"No matches":(from+1)+"–"+to+" of "+filtered.size(),muted,11));
+ for(int j=from;j<to;j++){final String value=filtered.get(j);Button b=button((value.equals(selected[0])?"✓  ":"")+value);if(value.equals(selected[0]))b.setTextColor(green);results.addView(b);b.setOnClickListener(w->{selected[0]=value;openTitle=value;closeChoices();trigger.setText(value+"  ▾");cb.selected(value);});}
+ if(total>1){LinearLayout nav=new LinearLayout(getContext());nav.setOrientation(HORIZONTAL);Button prev=button("‹ Previous"),next=button("Next ›");prev.setEnabled(page[0]>0);next.setEnabled(page[0]+1<total);nav.addView(prev,new LinearLayout.LayoutParams(0,-2,1));nav.addView(next,new LinearLayout.LayoutParams(0,-2,1));results.addView(nav);prev.setOnClickListener(v->{page[0]--;renderChoices(trigger);});next.setOnClickListener(v->{page[0]++;renderChoices(trigger);});}
+ };trigger.setTag(draw);
+ query.setOnClickListener(v->{searchField=query;capture.beginSearchInput(query);});
+ query.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){page[0]=0;draw.run();}public void afterTextChanged(android.text.Editable e){}});
+ query.setOnEditorActionListener((v,action,event)->{capture.endSearchInput(query);searchField=null;return true;});
+ trigger.setOnClickListener(v->{if(openChoices==choices){closeChoices();return;}closeChoices();openChoices=choices;openTrigger=trigger;openTitle=selected[0];query.setText("");int index=java.util.Arrays.asList(options).indexOf(selected[0]);page[0]=Math.max(0,index)/size;trigger.setText(selected[0]+"  ▴");choices.setVisibility(VISIBLE);draw.run();});
  }
  private void renderChoices(Button trigger){Object draw=trigger.getTag();if(draw instanceof Runnable)((Runnable)draw).run();}
  private void render(){
@@ -50,10 +62,10 @@ final class BattleProfileView extends LinearLayout {
  ImageView preview=new ImageView(getContext());preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setVisibility(GONE);
  Button confirm=button("Confirm match and save shortcut");confirm.setVisibility(GONE);states[i]=state;previews[i]=preview;confirms[i]=confirm;
  LinearLayout selectionRow=new LinearLayout(getContext());selectionRow.setOrientation(HORIZONTAL);selectionRow.setGravity(android.view.Gravity.CENTER_VERTICAL);card.addView(selectionRow);ImageView reference=new ImageView(getContext());reference.setScaleType(ImageView.ScaleType.FIT_CENTER);Bitmap ref=wiki.icon(job,value);reference.setImageBitmap(ref);reference.setVisibility(ref==null?GONE:VISIBLE);selectionRow.addView(reference,new LinearLayout.LayoutParams(dp(40),dp(40)));LinearLayout pickerColumn=new LinearLayout(getContext());pickerColumn.setOrientation(VERTICAL);selectionRow.addView(pickerColumn,new LinearLayout.LayoutParams(0,-2,1));
- picker(pickerColumn,value,wiki.options(job,i==0?0:i==4?2:1),s->{if(!prefs.getString(key,"Not selected").equals(s))capture.clearProfileShortcut(index);prefs.edit().putString(key,s).apply();Bitmap b=wiki.icon(job,s);reference.setImageBitmap(b);reference.setVisibility(b==null?GONE:VISIBLE);confirm.setVisibility(GONE);confirm.setOnClickListener(null);preview.setVisibility(GONE);state.setText("Selection saved. Find or assign shortcut before enabling.");});
+ picker(pickerColumn,value,wiki.options(job,i==0?0:i==4?2:1),s->{if(!prefs.getString(key,"Not selected").equals(s))capture.clearProfileShortcut(index);prefs.edit().putString(key,s).apply();saveProfile();Bitmap b=wiki.icon(job,s);reference.setImageBitmap(b);reference.setVisibility(b==null?GONE:VISIBLE);confirm.setVisibility(GONE);confirm.setOnClickListener(null);preview.setVisibility(GONE);state.setText("Selection saved. Find or assign shortcut before enabling.");});
  Button scan=button("Scan again");card.addView(state);card.addView(preview,new LinearLayout.LayoutParams(-1,dp(155)));card.addView(confirm);
- scan.setOnClickListener(v->{String skill=prefs.getString(key,"Not selected");confirm.setVisibility(GONE);preview.setVisibility(GONE);Bitmap icon=wiki.icon(job,skill);if(icon==null){state.setText("No reference icon available. Use manual shortcut assignment.");return;}capture.scanSlot(index,icon,state,preview,confirm);});
- LinearLayout extras=new LinearLayout(getContext());extras.setOrientation(VERTICAL);extras.setVisibility(GONE);Button more=button("More options ▾");card.addView(more);card.addView(extras);more.setOnClickListener(v->{boolean show=extras.getVisibility()!=VISIBLE;extras.setVisibility(show?VISIBLE:GONE);more.setText(show?"More options ▴":"More options ▾");});extras.addView(scan);Button link=button("Assign shortcut manually");extras.addView(link);link.setOnClickListener(v->{confirm.setVisibility(GONE);v.setEnabled(false);try{assign[index].run();}finally{v.setEnabled(true);}});
+ scan.setOnClickListener(v->{closeChoices();String skill=prefs.getString(key,"Not selected");confirm.setVisibility(GONE);preview.setVisibility(GONE);Bitmap icon=wiki.icon(job,skill);if(icon==null){state.setText("No reference icon available. Use manual shortcut assignment.");return;}capture.scanSlot(index,icon,state,preview,confirm);});
+ LinearLayout extras=new LinearLayout(getContext());extras.setOrientation(VERTICAL);extras.setVisibility(GONE);Button more=button("More options ▾");card.addView(more);card.addView(extras);more.setOnClickListener(v->{boolean show=extras.getVisibility()!=VISIBLE;extras.setVisibility(show?VISIBLE:GONE);more.setText(show?"More options ▴":"More options ▾");});extras.addView(scan);Button details=button("Skill information");extras.addView(details);TextView detail=label("",muted,12);detail.setVisibility(GONE);extras.addView(detail);details.setOnClickListener(v->{boolean show=detail.getVisibility()!=VISIBLE;detail.setText(wiki.details(job,prefs.getString(key,"Not selected")));detail.setVisibility(show?VISIBLE:GONE);});Button link=button("Assign shortcut manually");extras.addView(link);link.setOnClickListener(v->{closeChoices();confirm.setVisibility(GONE);v.setEnabled(false);try{assign[index].run();}finally{v.setEnabled(true);}});
  }
  addFooter();
  }
