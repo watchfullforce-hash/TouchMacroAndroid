@@ -47,7 +47,29 @@ def import_class(entry):
                         img=el;break
             src=urljoin(url,img.get("src","")) if img else None
             if src and (urlparse(src).hostname not in ("irunawiki.com","v1.irunawiki.com") or "game_icon" not in src): src=None
-            rows.append({"name":skill,"type":typ,"icon_url":src,"source":url})
+            # Collect only text between the type label and first level row.
+            desc=[]
+            seen=False
+            for el in h.next_elements:
+                if getattr(el,"name",None)=="h4": break
+                if not isinstance(el,str): continue
+                t=name(el)
+                if not seen:
+                    if t==typ: seen=True
+                    continue
+                if re.match(r"^(Lv\.?\s*\d+|Level\s*\d+)$",t,re.I): break
+                if t: desc.append(t)
+                if sum(map(len,desc))>1500: break
+            description=" ".join(desc)[:1500]
+            # Heuristic tags, not authoritative skill roles. Multiple roles allowed.
+            tags=[]
+            if typ=="Active":
+                if re.search(r"\b(attack|damage|dmg|hit|strike|shoot|inflict)\b",description,re.I): tags.append("Attack")
+                if re.search(r"\b(heal|restore|recover|recovers|restores|regenerate|recuperate)\b",description,re.I) and re.search(r"\b(hp|health|heal)\b",description,re.I): tags.append("Heal")
+                if re.search(r"\b(raise|raises|increase|increases|boost|strengthen|strengthens|reduce|reduces|buff|enhance|protect|defense)\b",description,re.I): tags.append("Buff")
+                if not tags: tags=["Utility"]
+            else: tags=["Passive"]
+            rows.append({"name":skill,"type":typ,"icon_url":src,"source":url,"description":description,"suggested_roles":tags})
         if not rows: raise ValueError("No skill rows parsed")
         return job,rows,None
     except Exception as e: return job,[],str(e)
@@ -77,7 +99,7 @@ def main():
     paths={u:p for u,p,e in files if p}
     for rows in classes.values():
         for r in rows:r["icon"]=paths.get(r["icon_url"])
-    report={"source":ROOT,"classes":len(classes),"successful_classes":len(classes)-1-len(errors),"adventurer_note":"Class guide has no separate Adventurer skill page","skill_rows":sum(map(len,classes.values())),"icons":len(paths),"class_errors":errors,"icon_errors":{u:e for u,p,e in files if e}}
+    report={"source":ROOT,"classes":len(classes),"successful_classes":len(classes)-1-len(errors),"adventurer_note":"Class guide has no separate Adventurer skill page","skill_rows":sum(map(len,classes.values())),"icons":len(paths),"described_rows":sum(bool(r["description"]) for rows in classes.values() for r in rows),"class_errors":errors,"icon_errors":{u:e for u,p,e in files if e}}
     (OUT/"catalog.json").write_text(json.dumps({"classes":classes,"report":report},ensure_ascii=False),encoding="utf-8")
     (OUT/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report,indent=2))
