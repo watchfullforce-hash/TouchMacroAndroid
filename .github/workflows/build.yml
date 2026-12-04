@@ -30,7 +30,7 @@ jobs:
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Iruna-Assistant-v0.3.28
+          name: Iruna-Assistant-v0.3.29
           path: app/build/outputs/apk/debug/app-debug.apk
 
-# Retry v0.3.28 build
+# Retry v0.3.29 build
