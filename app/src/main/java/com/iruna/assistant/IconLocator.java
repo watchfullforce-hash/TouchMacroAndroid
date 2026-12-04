@@ -4,8 +4,8 @@ import java.util.*;
 /** Experimental visual search, with ambiguity rejection. Not a confidence probability. */
 final class IconLocator {
  static final class Match {
- final float x,y;final double similarity,margin;final Bitmap preview;
- Match(float x,float y,double similarity,double margin,Bitmap preview){this.x=x;this.y=y;this.similarity=similarity;this.margin=margin;this.preview=preview;}
+ final float x,y,width,height;final double similarity,margin;final Bitmap preview;
+ Match(float x,float y,float width,float height,double similarity,double margin,Bitmap preview){this.x=x;this.y=y;this.width=width;this.height=height;this.similarity=similarity;this.margin=margin;this.preview=preview;}
  boolean usable(){return similarity>=88&&margin>=4;}
  }
  private static final class Candidate {int x,y,s;double v=-1;}
@@ -28,7 +28,7 @@ final class IconLocator {
  Canvas canvas=new Canvas(crop);Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(0xff39ff88);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(3);
  float rx=crop.getWidth()/(float)frame.getWidth(),ry=crop.getHeight()/(float)frame.getHeight();
  canvas.drawRect(x*rx,y*ry,(x+sw)*rx,(y+sh)*ry,paint);
- return new Match((best.x+best.s/2f)/w,(best.y+best.s/2f)/h,best.v,best.v-Math.max(0,other.v),crop);
+ return new Match((best.x+best.s/2f)/w,(best.y+best.s/2f)/h,sw/(float)frame.getWidth(),sh/(float)frame.getHeight(),best.v,best.v-Math.max(0,other.v),crop);
  }
  private static Candidate refine(int[] image,int w,int h,int[] t,int count,Candidate seed){
  Candidate best=seed;int radius=Math.max(2,seed.s/5);
