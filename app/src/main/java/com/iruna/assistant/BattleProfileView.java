@@ -10,7 +10,7 @@ final class BattleProfileView extends LinearLayout {
  private final Runnable[] assign;
  private final WikiCatalog wiki;
  private final Capture capture;
- private final LinearLayout slots,classArea;
+ private final LinearLayout slots,classArea,inventoryArea; private TextView inventoryStatus;
  private int profile; private EditText searchField; private TextView setupStatus; private Button saveMatches; private boolean reviewRequested=false;
  private String job;
  private LinearLayout openChoices; private Button openTrigger; private String openTitle;
@@ -19,22 +19,43 @@ final class BattleProfileView extends LinearLayout {
  BattleProfileView(Context c,Runnable[] actions){
  super(c);assign=actions;capture=(Capture)c;wiki=new WikiCatalog(c);prefs=c.getSharedPreferences("smart_battle_profile",0);job=prefs.getString("class","Adventurer");setOrientation(VERTICAL);setPadding(dp(10),dp(10),dp(10),dp(10));setBackground(bg(0xff0b100e,0xff365442));
  TextView heading=label("Skill setup",green,18);heading.setTypeface(Typeface.DEFAULT_BOLD);addView(heading);
- addView(label("Pick your class and skills. Scan, review, then save.",muted,12));
+ addView(label("Pick your class, then scan the shortcuts visible in game.",muted,12));
  profile=prefs.getInt("profile",0);if(profile<0||profile>2)profile=0;
  LinearLayout profiles=new LinearLayout(c);profiles.setOrientation(HORIZONTAL);addView(profiles);Button[] buttons=new Button[3];
  for(int i=0;i<3;i++){final int p=i;Button b=button("Profile "+(i+1));buttons[i]=b;profiles.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setTextColor(i==profile?green:fg);b.setOnClickListener(v->{if(p==profile)return;saveProfile();closeChoices();for(int k=0;k<5;k++)capture.clearProfileShortcut(k);profile=p;job=prefs.getString("saved:"+p+":class","Adventurer");SharedPreferences.Editor ed=prefs.edit().putInt("profile",p).putString("class",job);for(int k=0;k<5;k++)ed.putString(job+":"+k,prefs.getString("saved:"+p+":"+k,"Not selected"));ed.apply();for(int k=0;k<3;k++)buttons[k].setTextColor(k==profile?green:fg);renderClass();render();});}
  addView(label("CHARACTER CLASS",muted,12));
  slots=new LinearLayout(c);slots.setOrientation(VERTICAL);
  classArea=new LinearLayout(c);classArea.setOrientation(VERTICAL);addView(classArea);renderClass();
- setupStatus=label("Select skills to begin",muted,12);addView(setupStatus);
- Button scanAll=button("Scan selected skills");scanAll.setTextColor(green);addView(scanAll);scanAll.setOnClickListener(v->scanSelected());
- saveMatches=button("Save reviewed matches");saveMatches.setVisibility(GONE);addView(saveMatches);saveMatches.setOnClickListener(v->{int count=0;for(Button b:confirms)if(b!=null&&b.getVisibility()==VISIBLE&&b.hasOnClickListeners()){b.performClick();count++;}reviewRequested=false;refreshSetup();if(count>0)Toast.makeText(getContext(),"Review saved shortcut status below",Toast.LENGTH_SHORT).show();});
- addView(slots);render();
+ Button inventoryScan=button("Scan visible shortcuts");inventoryScan.setTextColor(green);addView(inventoryScan);inventoryStatus=label("Choose your class and scan the screen",muted,12);addView(inventoryStatus);inventoryArea=new LinearLayout(c);inventoryArea.setOrientation(VERTICAL);addView(inventoryArea);inventoryScan.setOnClickListener(v->scanInventory());
+ Button manual=button("Manual skill setup ▾");addView(manual);LinearLayout manualArea=new LinearLayout(c);manualArea.setOrientation(VERTICAL);manualArea.setVisibility(GONE);addView(manualArea);manual.setOnClickListener(v->{boolean show=manualArea.getVisibility()!=VISIBLE;manualArea.setVisibility(show?VISIBLE:GONE);manual.setText(show?"Manual skill setup ▴":"Manual skill setup ▾");});
+ setupStatus=label("Select skills to begin",muted,12);manualArea.addView(setupStatus);
+ Button scanAll=button("Scan selected skills");scanAll.setTextColor(green);manualArea.addView(scanAll);scanAll.setOnClickListener(v->scanSelected());
+ saveMatches=button("Save reviewed matches");saveMatches.setVisibility(GONE);manualArea.addView(saveMatches);saveMatches.setOnClickListener(v->{int count=0;for(Button b:confirms)if(b!=null&&b.getVisibility()==VISIBLE&&b.hasOnClickListeners()){b.performClick();count++;}reviewRequested=false;refreshSetup();if(count>0)Toast.makeText(getContext(),"Review saved shortcut status below",Toast.LENGTH_SHORT).show();});
+ manualArea.addView(slots);render();
  }
  void refreshSetup(){if(setupStatus==null)return;int selected=0,ready=0,review=0;for(int i=0;i<5;i++){if(!prefs.getString(job+":"+i,"Not selected").equals("Not selected")){selected++;if(capture.shortcutAssigned(i))ready++;}if(confirms[i]!=null&&confirms[i].getVisibility()==VISIBLE)review++;}
  String msg=selected==0?"1. Choose your skills below":review>0?"3. Review "+review+" outlined match"+(review==1?"":"es")+" below, then save":ready==selected?"Setup ready · "+ready+"/"+selected+" selected shortcuts saved":"2. "+ready+"/"+selected+" selected shortcuts saved";
  if(!msg.contentEquals(setupStatus.getText()))setupStatus.setText(msg);
  saveMatches.setVisibility(review>0&&reviewRequested?VISIBLE:GONE);}
+ private void scanInventory(){
+ closeChoices();inventoryArea.removeAllViews();inventoryStatus.setText("Scanning visible shortcut icons…");final String scanJob=job;final int scanProfile=profile;
+ java.util.LinkedHashMap<String,Bitmap> refs=new java.util.LinkedHashMap<>();for(String skill:wiki.skills(job).keySet()){Bitmap b=referenceIcon(skill);if(b!=null)refs.put(skill,b);}
+ capture.scanInventory(refs,(results,message)->{for(Bitmap b:refs.values())if(b!=null&&!b.isRecycled())b.recycle();if(!scanJob.equals(job)||profile!=scanProfile)return;
+ inventoryArea.removeAllViews();if(results==null){inventoryStatus.setText(message);return;}
+ int suggested=0;for(IconLocator.VisibleSkill r:results)if(r.suggested())suggested++;
+ inventoryStatus.setText(results.size()+" visible slots · "+suggested+" suggested matches · "+refs.size()+" class references");
+ if(results.isEmpty()){inventoryArea.addView(label("No supported shortcut grid detected. Open the shortcut page and retry.",muted,12));return;}
+ for(IconLocator.VisibleSkill r:results){
+ LinearLayout card=new LinearLayout(getContext());card.setOrientation(VERTICAL);card.setPadding(dp(8),dp(6),dp(8),dp(6));card.setBackground(bg(0xff151e19,0xff293b31));LayoutParams lp=new LayoutParams(-1,-2);lp.topMargin=dp(6);inventoryArea.addView(card,lp);
+ LinearLayout line=new LinearLayout(getContext());line.setOrientation(HORIZONTAL);line.setGravity(android.view.Gravity.CENTER_VERTICAL);card.addView(line);ImageView icon=new ImageView(getContext());icon.setImageBitmap(r.image);line.addView(icon,new LayoutParams(dp(44),dp(44)));LinearLayout info=new LinearLayout(getContext());info.setOrientation(VERTICAL);line.addView(info,new LayoutParams(0,-2,1));
+ TextView identity=label("Slot "+r.number+" · "+(r.suggested()?r.name:"Unidentified"),r.suggested()?green:0xffffcf72,14);info.addView(identity);
+ if(!r.name.isEmpty())info.addView(label((r.suggested()?"Suggested · ":"Closest candidate: "+r.name+" · ")+Math.round(r.score)+" similarity",muted,11));
+ if(!r.suggested()&&!r.alternative.isEmpty())info.addView(label("Alternative: "+r.alternative,muted,11));
+ java.util.LinkedHashSet<String> names=new java.util.LinkedHashSet<>();names.add("Unidentified");names.addAll(wiki.skills(job).keySet());names.add("Other shortcut");picker(card,r.suggested()?r.name:"Unidentified",names.toArray(new String[0]),name->{identity.setText("Slot "+r.number+" · "+name+" (reviewed)");identity.setTextColor(name.equals("Unidentified")?0xffffcf72:green);});
+ }
+ inventoryArea.addView(label("Review names visually. This list is an inventory only; no shortcut assignments are changed.",muted,11));
+ });
+ }
  private Bitmap referenceIcon(String skill){Bitmap learned=capture.learnedIcon(job,skill);return learned!=null?learned:wiki.icon(job,skill);}
  private void scanSelected(){closeChoices();Bitmap[] icons=new Bitmap[5];boolean found=false;reviewRequested=true;for(int i=0;i<5;i++){String skill=prefs.getString(job+":"+i,"Not selected");icons[i]=referenceIcon(skill);confirms[i].setVisibility(GONE);confirms[i].setOnClickListener(null);previews[i].setVisibility(GONE);states[i].setText(icons[i]!=null?"Ready to scan":skill.equals("Not selected")?"Not selected":"No reference icon; use Teach from game.");found|=icons[i]!=null;}if(found)capture.scanSlots(icons,states.clone(),previews.clone(),confirms.clone());else Toast.makeText(getContext(),"Choose skills with reference icons, or use manual assignment",Toast.LENGTH_LONG).show();refreshSetup();}
  private void saveProfile(){SharedPreferences.Editor ed=prefs.edit().putString("saved:"+profile+":class",job);for(int i=0;i<5;i++)ed.putString("saved:"+profile+":"+i,prefs.getString(job+":"+i,"Not selected"));ed.apply();}
@@ -64,7 +85,7 @@ final class BattleProfileView extends LinearLayout {
  }
  private void renderChoices(Button trigger){Object draw=trigger.getTag();if(draw instanceof Runnable)((Runnable)draw).run();}
  private void render(){
- closeChoices();reviewRequested=false;slots.removeAllViews();String[] names={"Attack","Buff 1","Buff 2","Buff 3","Heal · Highest priority"};int[] colors={0xffff9999,0xffc4a5ff,0xffc4a5ff,0xffc4a5ff,green};
+ if(inventoryArea!=null){inventoryArea.removeAllViews();inventoryStatus.setText("Scan visible shortcuts for "+job);}closeChoices();reviewRequested=false;slots.removeAllViews();String[] names={"Attack","Buff 1","Buff 2","Buff 3","Heal · Highest priority"};int[] colors={0xffff9999,0xffc4a5ff,0xffc4a5ff,0xffc4a5ff,green};
  for(int i=0;i<5;i++){final int index=i;final String key=job+":"+i;LinearLayout card=new LinearLayout(getContext());card.setOrientation(VERTICAL);card.setPadding(dp(9),dp(6),dp(9),dp(6));card.setBackground(bg(0xff151e19,0xff293b31));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);slots.addView(card,lp);TextView title=label(names[i],colors[i],15);title.setTypeface(Typeface.DEFAULT_BOLD);card.addView(title);
  String value=prefs.getString(key,"Not selected");TextView state=label(capture.shortcutAssigned(index)?"Shortcut saved · ready to enable":value.equals("Not selected")?"Choose a skill":"Find or assign shortcut",muted,12);
  ImageView preview=new ImageView(getContext());preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setVisibility(GONE);
