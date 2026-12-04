@@ -19,11 +19,26 @@ final class IconLocator {
  if(count<12||max-min<65)return null;
  Candidate best=search(scene,w,h,template,count,null);
  if(best.v<0)return null;
+ best=refine(scene,w,h,template,count,best);
  Candidate other=search(scene,w,h,template,count,best);
  int x=Math.max(0,(int)(best.x*frame.getWidth()/(float)w)),y=Math.max(0,(int)(best.y*frame.getHeight()/(float)h));
  int sw=Math.min(frame.getWidth()-x,Math.max(1,Math.round(best.s*frame.getWidth()/(float)w))),sh=Math.min(frame.getHeight()-y,Math.max(1,Math.round(best.s*frame.getHeight()/(float)h)));
- Bitmap crop=Bitmap.createBitmap(frame,x,y,sw,sh);
+ // Show full game context with a marked candidate, not a misleading isolated crop.
+ Bitmap crop=Bitmap.createScaledBitmap(frame,Math.min(frame.getWidth(),900),Math.max(1,Math.round(frame.getHeight()*Math.min(frame.getWidth(),900)/(float)frame.getWidth())),true).copy(Bitmap.Config.ARGB_8888,true);
+ Canvas canvas=new Canvas(crop);Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(0xff39ff88);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(3);
+ float rx=crop.getWidth()/(float)frame.getWidth(),ry=crop.getHeight()/(float)frame.getHeight();
+ canvas.drawRect(x*rx,y*ry,(x+sw)*rx,(y+sh)*ry,paint);
  return new Match((best.x+best.s/2f)/w,(best.y+best.s/2f)/h,best.v,best.v-Math.max(0,other.v),crop);
+ }
+ private static Candidate refine(int[] image,int w,int h,int[] t,int count,Candidate seed){
+ Candidate best=seed;int radius=Math.max(2,seed.s/5);
+ for(int s=Math.max(6,seed.s-3);s<=seed.s+3;s++)
+ for(int y=Math.max(0,seed.y-radius);y<=Math.min(h-s,seed.y+radius);y++)
+ for(int x=Math.max(0,seed.x-radius);x<=Math.min(w-s,seed.x+radius);x++){
+ int delta=0;
+ for(int j=0;j<49;j++){int a=t[j];if((a>>>24)<200)continue;int px=x+Math.min(s-1,(int)((j%7+.5)*s/7)),py=y+Math.min(s-1,(int)((j/7+.5)*s/7));int b=image[py*w+px];delta+=Math.abs(((a>>16)&255)-((b>>16)&255))+Math.abs(((a>>8)&255)-((b>>8)&255))+Math.abs((a&255)-(b&255));}
+ double v=100*(1-delta/(765.0*count));if(v>best.v){Candidate c=new Candidate();c.x=x;c.y=y;c.s=s;c.v=v;best=c;}
+ }return best;
  }
  private static Candidate search(int[] image,int w,int h,int[] template,int count,Candidate exclude){
  Candidate best=new Candidate();
