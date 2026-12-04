@@ -17,7 +17,7 @@ final class BattleProfileView extends LinearLayout {
  BattleProfileView(Context c,Runnable[] actions){
  super(c);assign=actions;capture=(Capture)c;wiki=new WikiCatalog(c);prefs=c.getSharedPreferences("smart_battle_profile",0);job=prefs.getString("class","Adventurer");setOrientation(VERTICAL);setPadding(dp(10),dp(10),dp(10),dp(10));setBackground(bg(0xff0b100e,0xff365442));
  TextView heading=label("SMART BATTLE  /  PROFILE",green,18);heading.setTypeface(Typeface.DEFAULT_BOLD);addView(heading);
- addView(label("Choose a class and skills, then scan all selected icons together. Confirm each marked shortcut. Changing class or skill clears affected shortcut assignments.",muted,12));
+ addView(label("1. Pick class   2. Pick skills   3. Scan all",muted,12));
  addView(label(wiki.summary(),muted,12));addView(label("CHARACTER CLASS",muted,12));
  slots=new LinearLayout(c);slots.setOrientation(VERTICAL);
  picker(this,job,SkillCatalog.CLASSES,s->{if(!job.equals(s)){for(int i=0;i<5;i++)capture.clearProfileShortcut(i);job=s;prefs.edit().putString("class",job).apply();render();}});
@@ -39,11 +39,11 @@ final class BattleProfileView extends LinearLayout {
  Button confirm=button("Confirm match and save shortcut");confirm.setVisibility(GONE);states[i]=state;previews[i]=preview;confirms[i]=confirm;
  ImageView reference=new ImageView(getContext());reference.setScaleType(ImageView.ScaleType.FIT_CENTER);Bitmap ref=wiki.icon(job,value);reference.setImageBitmap(ref);reference.setVisibility(ref==null?GONE:VISIBLE);card.addView(reference,new LinearLayout.LayoutParams(-1,dp(52)));
  picker(card,value,wiki.options(job,i==0?0:i==4?2:1),s->{if(!prefs.getString(key,"Not selected").equals(s))capture.clearProfileShortcut(index);prefs.edit().putString(key,s).apply();Bitmap b=wiki.icon(job,s);reference.setImageBitmap(b);reference.setVisibility(b==null?GONE:VISIBLE);confirm.setVisibility(GONE);confirm.setOnClickListener(null);preview.setVisibility(GONE);state.setText("Selection saved. Find or assign shortcut before enabling.");});
- Button scan=button("Find selected icon");card.addView(scan);card.addView(state);card.addView(preview,new LinearLayout.LayoutParams(-1,dp(155)));card.addView(confirm);
+ Button scan=button("Scan again");card.addView(state);card.addView(preview,new LinearLayout.LayoutParams(-1,dp(155)));card.addView(confirm);
  scan.setOnClickListener(v->{String skill=prefs.getString(key,"Not selected");confirm.setVisibility(GONE);preview.setVisibility(GONE);Bitmap icon=wiki.icon(job,skill);if(icon==null){state.setText("No reference icon available. Use manual shortcut assignment.");return;}capture.scanSlot(index,icon,state,preview,confirm);});
- Button link=button("Assign shortcut manually");card.addView(link);link.setOnClickListener(v->{confirm.setVisibility(GONE);v.setEnabled(false);try{assign[index].run();}finally{v.setEnabled(true);}});
+ LinearLayout extras=new LinearLayout(getContext());extras.setOrientation(VERTICAL);extras.setVisibility(GONE);Button more=button("More options ▾");card.addView(more);card.addView(extras);more.setOnClickListener(v->{boolean show=extras.getVisibility()!=VISIBLE;extras.setVisibility(show?VISIBLE:GONE);more.setText(show?"More options ▴":"More options ▾");});extras.addView(scan);Button link=button("Assign shortcut manually");extras.addView(link);link.setOnClickListener(v->{confirm.setVisibility(GONE);v.setEnabled(false);try{assign[index].run();}finally{v.setEnabled(true);}});
  }
  addFooter();
  }
- private void addFooter(){slots.addView(label("Source: Iruna Wiki (irunawiki.com), non-commercial. Role suggestions are not exhaustive; all inherited active skills are available for each slot. Matching is experimental. Confirm the displayed shortcut; enable actions separately in the existing Battle controls.",muted,11));}
+ private void addFooter(){slots.addView(label("Confirm the matched shortcuts, then enable actions on the Battle tab. Changing class or skill clears the affected assignments. Reference data: irunawiki.com.",muted,11));}
 }
