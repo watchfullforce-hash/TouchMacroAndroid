@@ -1,2 +1,2 @@
 plugins { id 'com.android.application' version '8.7.3' }
-android { namespace 'com.iruna.assistant'; compileSdk 35; defaultConfig { applicationId 'com.iruna.assistant'; minSdk 26; targetSdk 34; versionCode 19; versionName '0.3.19' } }
+android { namespace 'com.iruna.assistant'; compileSdk 35; defaultConfig { applicationId 'com.iruna.assistant'; minSdk 26; targetSdk 34; versionCode 20; versionName '0.3.20' } }
