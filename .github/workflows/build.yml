@@ -19,3 +19,5 @@ jobs:
         with:
           name: Iruna-Assistant-v0.3.20
           path: app/build/outputs/apk/debug/app-debug.apk
+
+# Retry v0.3.20 build
