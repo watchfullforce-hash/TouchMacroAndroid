@@ -6,7 +6,7 @@ final class IconLocator {
  static final class Match {
  final float x,y,width,height;final double similarity,margin;final Bitmap preview;
  Match(float x,float y,float width,float height,double similarity,double margin,Bitmap preview){this.x=x;this.y=y;this.width=width;this.height=height;this.similarity=similarity;this.margin=margin;this.preview=preview;}
- boolean usable(){return similarity>=88&&margin>=4;}
+ double verification=-1;boolean usable(){return similarity>=88&&margin>=4&&verification>=84;}
  }
  private static final class Candidate {int x,y,s;double v=-1;}
  static Match find(Bitmap frame,Bitmap icon){
@@ -30,6 +30,17 @@ final class IconLocator {
  canvas.drawRect(x*rx,y*ry,(x+sw)*rx,(y+sh)*ry,paint);
  return new Match((best.x+best.s/2f)/w,(best.y+best.s/2f)/h,sw/(float)frame.getWidth(),sh/(float)frame.getHeight(),best.v,best.v-Math.max(0,other.v),crop);
  }
+ static double verify(Bitmap frame,Bitmap icon,Match match){
+ if(frame==null||icon==null||match==null)return -1;
+ int n=11;Bitmap ref=Bitmap.createScaledBitmap(icon,n,n,true);
+ int[] a=new int[n*n],b=new int[n*n];ref.getPixels(a,0,n,0,0,n,n);if(ref!=icon)ref.recycle();
+ double diff=0,edges=0;int count=0,pairs=0;
+ for(int y=0;y<n;y++)for(int x=0;x<n;x++){int i=y*n+x;int px=(int)((match.x+((x+.5f)/n-.5f)*match.width)*frame.getWidth()),py=(int)((match.y+((y+.5f)/n-.5f)*match.height)*frame.getHeight());if(px<0||py<0||px>=frame.getWidth()||py>=frame.getHeight())return -1;b[i]=frame.getPixel(px,py);if(Color.alpha(a[i])>=200){diff+=distance(a[i],b[i]);count++;}}
+ for(int y=0;y<n;y++)for(int x=0;x<n;x++){int i=y*n+x;if(Color.alpha(a[i])<200)continue;if(x+1<n&&Color.alpha(a[i+1])>=200){edges+=Math.abs(luma(a[i])-luma(a[i+1])-luma(b[i])+luma(b[i+1]));pairs++;}if(y+1<n&&Color.alpha(a[i+n])>=200){edges+=Math.abs(luma(a[i])-luma(a[i+n])-luma(b[i])+luma(b[i+n]));pairs++;}}
+ if(count<30||pairs<20)return -1;return 100*Math.max(0,1-.75*diff/(765*count)-.25*edges/(510*pairs));
+ }
+ private static int distance(int a,int b){return Math.abs(Color.red(a)-Color.red(b))+Math.abs(Color.green(a)-Color.green(b))+Math.abs(Color.blue(a)-Color.blue(b));}
+ private static int luma(int a){return (Color.red(a)*3+Color.green(a)*6+Color.blue(a))/10;}
  private static Candidate refine(int[] image,int w,int h,int[] t,int count,Candidate seed){
  Candidate best=seed;int radius=Math.max(2,seed.s/5);
  for(int s=Math.max(6,seed.s-3);s<=seed.s+3;s++)
