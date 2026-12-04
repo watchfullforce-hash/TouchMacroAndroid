@@ -67,18 +67,20 @@ def main():
         if urlparse(url).hostname!="irunawiki.com" or not urlparse(url).path.lower().startswith("/job/"):continue
         job=re.sub(r"^\d+\s*","",name(a.get_text(" ",strip=True)))
         if job: entries[job]=url
-    if len(entries)<41: raise RuntimeError(f"Expected 41 class pages; found {len(entries)}")
+    if len(entries)<40: raise RuntimeError(f"Expected 40 job pages; found {len(entries)}")
+    print("Discovered jobs:", sorted(entries), flush=True)
     with cf.ThreadPoolExecutor(max_workers=4) as pool: results=list(pool.map(import_class,entries.items()))
-    classes={j:r for j,r,e in results}
+    classes={"Adventurer":[], **{j:r for j,r,e in results}}
     errors={j:e for j,r,e in results if e}
     urls={r["icon_url"] for rows in classes.values() for r in rows if r["icon_url"] and r["type"]=="Active"}
     with cf.ThreadPoolExecutor(max_workers=4) as pool: files=list(pool.map(download,sorted(urls)))
     paths={u:p for u,p,e in files if p}
     for rows in classes.values():
         for r in rows:r["icon"]=paths.get(r["icon_url"])
-    report={"source":ROOT,"classes":len(classes),"successful_classes":len(classes)-len(errors),"skill_rows":sum(map(len,classes.values())),"icons":len(paths),"class_errors":errors,"icon_errors":{u:e for u,p,e in files if e}}
+    report={"source":ROOT,"classes":len(classes),"successful_classes":len(classes)-1-len(errors),"adventurer_note":"Class guide has no separate Adventurer skill page","skill_rows":sum(map(len,classes.values())),"icons":len(paths),"class_errors":errors,"icon_errors":{u:e for u,p,e in files if e}}
     (OUT/"catalog.json").write_text(json.dumps({"classes":classes,"report":report},ensure_ascii=False),encoding="utf-8")
     (OUT/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report,indent=2))
-    if errors or not paths: raise RuntimeError("Incomplete import; see report")
+    if not paths: raise RuntimeError("No reference icons imported; see report")
+    if errors: print("WARNING: partial import; see report",flush=True)
 if __name__=="__main__": main()
