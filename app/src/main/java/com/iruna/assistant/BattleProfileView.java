@@ -12,6 +12,7 @@ final class BattleProfileView extends LinearLayout {
  private final Capture capture;
  private final LinearLayout slots;
  private String job;
+ private LinearLayout openChoices; private Button openTrigger; private String openTitle;
  private final TextView[] states=new TextView[5];private final ImageView[] previews=new ImageView[5];private final Button[] confirms=new Button[5];
  private final int green=0xff39ff88, fg=0xffe5f4eb, muted=0xffa3b7ab;
  BattleProfileView(Context c,Runnable[] actions){
@@ -28,17 +29,28 @@ final class BattleProfileView extends LinearLayout {
  private GradientDrawable bg(int color,int edge){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(10));d.setStroke(dp(1),edge);return d;}
  private TextView label(String s,int color,int size){TextView t=new TextView(getContext());t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setPadding(dp(6),dp(5),dp(6),dp(5));return t;}
  private Button button(String s){Button b=new Button(getContext());b.setText(s);b.setAllCaps(false);b.setTextColor(fg);b.setTextSize(13);b.setMinHeight(dp(44));b.setBackground(bg(0xff19251e,0xff365442));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(4),0,dp(4));b.setLayoutParams(p);return b;}
+ private void closeChoices(){if(openChoices!=null)openChoices.setVisibility(GONE);if(openTrigger!=null)openTrigger.setText(openTitle+"  ▾");openChoices=null;openTrigger=null;openTitle=null;}
  private void picker(LinearLayout parent,String current,String[] options,Choice cb){
- Button trigger=button(current+"  ▾");parent.addView(trigger);LinearLayout choices=new LinearLayout(getContext());choices.setOrientation(VERTICAL);choices.setVisibility(GONE);parent.addView(choices);trigger.setOnClickListener(v->{if(choices.getVisibility()==VISIBLE){choices.setVisibility(GONE);return;}choices.removeAllViews();for(String s:options){Button b=button(s);choices.addView(b);b.setOnClickListener(w->{trigger.setText(s+"  ▾");choices.setVisibility(GONE);cb.selected(s);});}choices.setVisibility(VISIBLE);});
+ final String[] selected={current};final int[] page={0};final int size=7;
+ Button trigger=button(current+"  ▾");parent.addView(trigger);LinearLayout choices=new LinearLayout(getContext());choices.setOrientation(VERTICAL);choices.setVisibility(GONE);parent.addView(choices);
+ Runnable draw=()->{choices.removeAllViews();int total=Math.max(1,(options.length+size-1)/size);int from=page[0]*size,to=Math.min(options.length,from+size);
+ TextView info=label((from+1)+"–"+to+" of "+options.length,muted,11);choices.addView(info);
+ for(int j=from;j<to;j++){final String value=options[j];Button b=button((value.equals(selected[0])?"✓  ":"")+value);if(value.equals(selected[0]))b.setTextColor(green);choices.addView(b);b.setOnClickListener(w->{selected[0]=value;openTitle=value;closeChoices();trigger.setText(value+"  ▾");cb.selected(value);});}
+ if(total>1){LinearLayout nav=new LinearLayout(getContext());nav.setOrientation(HORIZONTAL);Button prev=button("‹ Previous"),next=button("Next ›");prev.setEnabled(page[0]>0);next.setEnabled(page[0]+1<total);nav.addView(prev,new LinearLayout.LayoutParams(0,-2,1));nav.addView(next,new LinearLayout.LayoutParams(0,-2,1));choices.addView(nav);
+ prev.setOnClickListener(v->{page[0]--;renderChoices(trigger);});next.setOnClickListener(v->{page[0]++;renderChoices(trigger);});}
+ };
+ trigger.setTag(draw);
+ trigger.setOnClickListener(v->{if(openChoices==choices){closeChoices();return;}closeChoices();openChoices=choices;openTrigger=trigger;openTitle=selected[0];int index=java.util.Arrays.asList(options).indexOf(selected[0]);page[0]=Math.max(0,index)/size;trigger.setText(selected[0]+"  ▴");choices.setVisibility(VISIBLE);draw.run();});
  }
+ private void renderChoices(Button trigger){Object draw=trigger.getTag();if(draw instanceof Runnable)((Runnable)draw).run();}
  private void render(){
- slots.removeAllViews();String[] names={"Attack","Buff 1","Buff 2","Buff 3","Heal · Highest priority"};int[] colors={0xffff9999,0xffc4a5ff,0xffc4a5ff,0xffc4a5ff,green};
+ closeChoices();slots.removeAllViews();String[] names={"Attack","Buff 1","Buff 2","Buff 3","Heal · Highest priority"};int[] colors={0xffff9999,0xffc4a5ff,0xffc4a5ff,0xffc4a5ff,green};
  for(int i=0;i<5;i++){final int index=i;final String key=job+":"+i;LinearLayout card=new LinearLayout(getContext());card.setOrientation(VERTICAL);card.setPadding(dp(9),dp(6),dp(9),dp(6));card.setBackground(bg(0xff151e19,0xff293b31));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);slots.addView(card,lp);TextView title=label(names[i],colors[i],15);title.setTypeface(Typeface.DEFAULT_BOLD);card.addView(title);
- String value=prefs.getString(key,"Not selected");TextView state=label("Choose a skill, then find its icon.",muted,12);
+ String value=prefs.getString(key,"Not selected");TextView state=label(capture.shortcutAssigned(index)?"Shortcut saved · ready to enable":value.equals("Not selected")?"Choose a skill":"Find or assign shortcut",muted,12);
  ImageView preview=new ImageView(getContext());preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setVisibility(GONE);
  Button confirm=button("Confirm match and save shortcut");confirm.setVisibility(GONE);states[i]=state;previews[i]=preview;confirms[i]=confirm;
- ImageView reference=new ImageView(getContext());reference.setScaleType(ImageView.ScaleType.FIT_CENTER);Bitmap ref=wiki.icon(job,value);reference.setImageBitmap(ref);reference.setVisibility(ref==null?GONE:VISIBLE);card.addView(reference,new LinearLayout.LayoutParams(-1,dp(52)));
- picker(card,value,wiki.options(job,i==0?0:i==4?2:1),s->{if(!prefs.getString(key,"Not selected").equals(s))capture.clearProfileShortcut(index);prefs.edit().putString(key,s).apply();Bitmap b=wiki.icon(job,s);reference.setImageBitmap(b);reference.setVisibility(b==null?GONE:VISIBLE);confirm.setVisibility(GONE);confirm.setOnClickListener(null);preview.setVisibility(GONE);state.setText("Selection saved. Find or assign shortcut before enabling.");});
+ LinearLayout selectionRow=new LinearLayout(getContext());selectionRow.setOrientation(HORIZONTAL);selectionRow.setGravity(android.view.Gravity.CENTER_VERTICAL);card.addView(selectionRow);ImageView reference=new ImageView(getContext());reference.setScaleType(ImageView.ScaleType.FIT_CENTER);Bitmap ref=wiki.icon(job,value);reference.setImageBitmap(ref);reference.setVisibility(ref==null?GONE:VISIBLE);selectionRow.addView(reference,new LinearLayout.LayoutParams(dp(40),dp(40)));LinearLayout pickerColumn=new LinearLayout(getContext());pickerColumn.setOrientation(VERTICAL);selectionRow.addView(pickerColumn,new LinearLayout.LayoutParams(0,-2,1));
+ picker(pickerColumn,value,wiki.options(job,i==0?0:i==4?2:1),s->{if(!prefs.getString(key,"Not selected").equals(s))capture.clearProfileShortcut(index);prefs.edit().putString(key,s).apply();Bitmap b=wiki.icon(job,s);reference.setImageBitmap(b);reference.setVisibility(b==null?GONE:VISIBLE);confirm.setVisibility(GONE);confirm.setOnClickListener(null);preview.setVisibility(GONE);state.setText("Selection saved. Find or assign shortcut before enabling.");});
  Button scan=button("Scan again");card.addView(state);card.addView(preview,new LinearLayout.LayoutParams(-1,dp(155)));card.addView(confirm);
  scan.setOnClickListener(v->{String skill=prefs.getString(key,"Not selected");confirm.setVisibility(GONE);preview.setVisibility(GONE);Bitmap icon=wiki.icon(job,skill);if(icon==null){state.setText("No reference icon available. Use manual shortcut assignment.");return;}capture.scanSlot(index,icon,state,preview,confirm);});
  LinearLayout extras=new LinearLayout(getContext());extras.setOrientation(VERTICAL);extras.setVisibility(GONE);Button more=button("More options ▾");card.addView(more);card.addView(extras);more.setOnClickListener(v->{boolean show=extras.getVisibility()!=VISIBLE;extras.setVisibility(show?VISIBLE:GONE);more.setText(show?"More options ▴":"More options ▾");});extras.addView(scan);Button link=button("Assign shortcut manually");extras.addView(link);link.setOnClickListener(v->{confirm.setVisibility(GONE);v.setEnabled(false);try{assign[index].run();}finally{v.setEnabled(true);}});
