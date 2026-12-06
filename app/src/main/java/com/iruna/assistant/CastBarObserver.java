@@ -9,27 +9,21 @@ final class CastBarObserver {
   String label(){return phase+" ~"+percent+"%";}
  }
  private Reading previous;
- private int previousEpoch=-1;private RectF locked,anchor;private int lockedWidth,lockedHeight;private long lastSearch;volatile long lastSeen=0,fastSamples=0,fullSearches=0;volatile RectF trackedBox;volatile int trackedEpoch=-1;volatile boolean confirmedRegion=false;volatile long initialSamples=0,initialHits=0;volatile long lastScan=0,recoveries=0,misses=0,bitmapSamples=0,bitmapHits=0;private long lastLocalSearch,lastBitmapSearch;private Rect cachedViewport;
+ private int previousEpoch=-1;private RectF locked,anchor;private int lockedWidth,lockedHeight;private long lastSearch;volatile long lastSeen=0,fastSamples=0,fullSearches=0;volatile RectF trackedBox;volatile int trackedEpoch=-1;volatile long lastScan=0,recoveries=0,misses=0,bitmapSamples=0,bitmapHits=0;private long lastLocalSearch,lastBitmapSearch;private Rect cachedViewport;
  private static boolean cyan(int c){int r=Color.red(c),g=Color.green(c),b=Color.blue(c);return g>85&&b>85&&g-r>40&&b-r>35&&Math.abs(g-b)<65;}
  private static boolean dark(int c){return Math.max(Color.red(c),Math.max(Color.green(c),Color.blue(c)))<48;}
  private static int pixel(Bitmap b,float x,float y){return b.getPixel(Math.max(0,Math.min(b.getWidth()-1,Math.round(x))),Math.max(0,Math.min(b.getHeight()-1,Math.round(y))));}
  private static final float[] SAMPLE_ROWS={.32f,.50f,.68f};
  private interface Pixels{int get(float x,float y);}
  private static final class Candidate{RectF box;int percent;float score;Candidate(RectF r,int p,float s){box=r;percent=p;score=s;}}
- private Candidate search(Pixels pixels,int width,int height,Rect v){return search(pixels,width,height,v,false);}
- private Candidate search(Pixels pixels,int width,int height,Rect v,boolean initial){
+ private Candidate search(Pixels pixels,int width,int height,Rect v){
   float w=v.width(),h=v.height(),cx=v.exactCenterX(),cy=v.top+.319f*h;
   Candidate best=null;
-  for(float scale:initial?new float[]{1,.85f,1.15f}:new float[]{1,.85f,1.15f,.70f,1.30f})for(float basis:new float[]{w*.0855f,h*.185f}){
+  for(float scale:new float[]{1,.85f,1.15f,.70f,1.30f})for(float basis:new float[]{w*.0855f,h*.185f}){
    float bw=basis*scale,bh=h*.0167f*scale;
-   for(int ix=initial?0:-2;ix<=2;ix++)for(int iy=initial?-1:-3;iy<=(initial?1:3);iy++){
+   for(int ix=-2;ix<=2;ix++)for(int iy=-3;iy<=3;iy++){
     float x=cx+ix*w*.004f,y=cy+iy*h*.003f,l=x-bw/2,r=x+bw/2,t=y-bh/2,bot=y+bh/2;
     if(l<0||t<0||r>=width||bot>=height)continue;
-    // The existing detector requires four consecutive filled columns at the
-    // left edge. Reject impossible candidates before checking the remaining 44.
-    boolean startOk=true;
-    for(int k=0;k<4&&startOk;k++){float px=l+bw*(k+.5f)/48;int hits=0;for(float f:SAMPLE_ROWS)if(cyan(pixels.get(px,t+bh*f)))hits++;if(hits<2)startOk=false;}
-    if(!startOk)continue;
     int n=48,fill=0,black=0,edge=0;boolean ended=false;int holes=0;
     for(int k=0;k<n;k++){
      float px=l+bw*(k+.5f)/n;int c=0,d=0;
@@ -44,11 +38,10 @@ final class CastBarObserver {
    }
   }return best;
  }
- void resetTracking(){previousEpoch=-1;locked=null;anchor=null;previous=null;trackedBox=null;trackedEpoch=-1;confirmedRegion=false;cachedViewport=null;lastSearch=0;lastLocalSearch=0;lastBitmapSearch=0;lastSeen=0;misses=0;}
+ void resetTracking(){previousEpoch=-1;locked=null;anchor=null;previous=null;trackedBox=null;trackedEpoch=-1;cachedViewport=null;lastSearch=0;lastLocalSearch=0;lastBitmapSearch=0;lastSeen=0;misses=0;}
  private void prepare(int w,int h,int epoch){
- if(previousEpoch!=epoch||lockedWidth!=w||lockedHeight!=h){previous=null;locked=null;anchor=null;trackedBox=null;lastSeen=0;lastSearch=0;lastLocalSearch=0;lastBitmapSearch=0;trackedEpoch=-1;confirmedRegion=false;cachedViewport=null;previousEpoch=epoch;lockedWidth=w;lockedHeight=h;if(w>h)predict(w,h,epoch);}
+ if(previousEpoch!=epoch||lockedWidth!=w||lockedHeight!=h){previous=null;locked=null;anchor=null;trackedBox=null;lastSeen=0;lastSearch=0;lastLocalSearch=0;lastBitmapSearch=0;trackedEpoch=-1;cachedViewport=null;previousEpoch=epoch;lockedWidth=w;lockedHeight=h;}
  }
- private void predict(int w,int h,int epoch){float bw=Math.min(w*.0855f,h*.185f)/w,bh=.0167f;trackedBox=new RectF(.508f-bw/2,.319f-bh/2,.508f+bw/2,.319f+bh/2);trackedEpoch=epoch;confirmedRegion=false;}
  boolean isLocked(int w,int h,int epoch){return locked!=null&&lockedWidth==w&&lockedHeight==h&&previousEpoch==epoch;}
  private Candidate sampleLocked(Pixels pixels,int w,int h,boolean wider){
  if(locked==null)return null;
@@ -77,14 +70,14 @@ final class CastBarObserver {
  }
  private void lock(Candidate c,int w,int h,int epoch,boolean fromFullSearch){
  if(locked!=null)recoveries++;
- locked=new RectF(c.box.left/w,c.box.top/h,c.box.right/w,c.box.bottom/h);trackedBox=new RectF(locked);trackedEpoch=epoch;confirmedRegion=true;if(fromFullSearch||anchor==null)anchor=new RectF(locked);
+ locked=new RectF(c.box.left/w,c.box.top/h,c.box.right/w,c.box.bottom/h);trackedBox=new RectF(locked);trackedEpoch=epoch;if(fromFullSearch||anchor==null)anchor=new RectF(locked);
  }
  Reading observePlane(android.media.Image.Plane plane,int w,int h,long now,int epoch){
- if(w<=h)return null;prepare(w,h,epoch);
+ if(w<=h||!isLocked(w,h,epoch))return null;
  java.nio.ByteBuffer buf=plane.getBuffer();int stride=plane.getRowStride(),pixelStride=plane.getPixelStride(),base=buf.position(),limit=buf.limit();
  if(pixelStride<4||stride<=0)return null;
  fastSamples++;
- Pixels p=(x,y)->{int xx=Math.max(0,Math.min(w-1,Math.round(x))),yy=Math.max(0,Math.min(h-1,Math.round(y)));int i=base+yy*stride+xx*pixelStride;if(i<base||i+2>=limit)return 0;return 0xff000000|((buf.get(i)&255)<<16)|((buf.get(i+1)&255)<<8)|(buf.get(i+2)&255);};lastScan=now;Candidate c;if(!isLocked(w,h,epoch)){initialSamples++;c=search(p,w,h,new Rect(0,0,w,h),true);if(c!=null){initialHits++;}}else c=sampleLocked(p,w,h,false);if(c==null){misses++;return null;}misses=0;return reading(c,w,h,now,epoch);
+ Pixels p=(x,y)->{int xx=Math.max(0,Math.min(w-1,Math.round(x))),yy=Math.max(0,Math.min(h-1,Math.round(y)));int i=base+yy*stride+xx*pixelStride;if(i<base||i+2>=limit)return 0;return 0xff000000|((buf.get(i)&255)<<16)|((buf.get(i+1)&255)<<8)|(buf.get(i+2)&255);};lastScan=now;Candidate c=sampleLocked(p,w,h,false);if(c==null){misses++;return null;}misses=0;return reading(c,w,h,now,epoch);
  }
  Reading observe(Bitmap b,long now,int epoch){
  if(b==null||b.getWidth()<=b.getHeight())return null;
