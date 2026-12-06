@@ -183,7 +183,7 @@ void updateMasterControls(){
  if(masterStatus!=null)masterStatus.setText(battleRunning?"● BATTLE STARTED":"○ BATTLE STOPPED");
  }
  void stopBattle(){
- battleRunning=false;smartCastActive=false;castGate.reset();castRole=-1;castPackage="";healOn=false;attackOn=false;java.util.Arrays.fill(buffOn,false);remaining=0;action="";nextTap=Math.max(SystemClock.elapsedRealtime(),lastHeal+150);
+ battleRunning=false;smartCastActive=false;castSample=null;castGate.reset();castRole=-1;castPackage="";healOn=false;attackOn=false;java.util.Arrays.fill(buffOn,false);remaining=0;action="";nextTap=Math.max(SystemClock.elapsedRealtime(),lastHeal+150);
  if(healSwitch!=null)healSwitch.setChecked(false);if(attackSwitch!=null)attackSwitch.setChecked(false);for(Switch sw:bs)if(sw!=null)sw.setChecked(false);updateMasterControls();
  if(battleStatus!=null)battleStatus.setText("Battle stopped");
  }
@@ -201,11 +201,11 @@ String castRoleName(int role){return role==0?"Attack":role==4?"Heal":"Buff "+rol
  void smartTick(HealService svc,String pkg,long now,int[] a){
  if(!displayUsable()){if(battleRunning)stopBattle();battleStatus.setText("Screen unavailable or locked");return;}
  if(!battleRunning){battleStatus.setText("Battle stopped");return;}
- if(!running||draggingBubble||picker!=null||expanded||quickMenu||scanBusy||activeSearch!=null||(diagnosticPopup!=null&&diagnosticPopup.isShowing())){battleStatus.setText("Paused — close menu");return;}
- if(svc==null||pkg.isEmpty()||a==null||a[0]<=0||now-last>1500||!verifiedLayout(pkg)){battleStatus.setText("Waiting for verified live game HUD");return;}
+ if(!running||draggingBubble||picker!=null||expanded||quickMenu||scanBusy||activeSearch!=null||(diagnosticPopup!=null&&diagnosticPopup.isShowing())){castGate.poll(now,0,false,false);castSample=null;battleStatus.setText("Paused — close menu");return;}
+ if(svc==null||pkg.isEmpty()||a==null||a[0]<=0||now-last>1500||!verifiedLayout(pkg)){castGate.poll(now,0,false,false);castSample=null;battleStatus.setText("Waiting for verified live game HUD");return;}
  if(castGate.pending()&&!pkg.equals(castPackage)){stopBattle();battleStatus.setText("Battle stopped — game changed");return;}
  CastSample sample=castSample;boolean valid=sample!=null&&sample.epoch==layoutEpoch&&now-sample.time<=1000;
- if(!valid){battleStatus.setText("Waiting for fresh cast-bar observation");return;}
+ if(!valid){castGate.poll(now,0,false,false);battleStatus.setText("Waiting for fresh cast-bar observation");return;}
  int step=castGate.poll(now,sample.time,sample.reading!=null,true);
  if(step==CastGate.FAILED){String name=castRoleName(castRole);stopBattle();battleStatus.setText(name+" — no cast bar confirmed. Restart Battle or choose timer mode.");Toast.makeText(this,name+": no cast bar detected. Battle stopped to avoid repeated taps.",Toast.LENGTH_LONG).show();return;}
  if(step==CastGate.COMPLETE){int completed=castRole;castActivations++;if(completed>=1&&completed<=3){due[completed-1]=now+cooldown[completed-1]*1000L;turn=completed%3;}castRole=-1;castPackage="";battleStatus.setText("Cast and cooldown finished");return;}
