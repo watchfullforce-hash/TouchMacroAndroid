@@ -146,17 +146,40 @@ String estimate(Bitmap b,String k){String s=getSharedPreferences("regions",0).ge
 static boolean hue(int c,int type){int r=Color.red(c),g=Color.green(c),b=Color.blue(c);return type==0?r>90&&r>g*1.45&&r>b*1.45:type==1?b>80&&b>r*1.45&&g>r*1.15:g>65&&g>r*1.2&&g>b*1.2;}
 int barPercent(Bitmap b,float l,float r,float y,int type){int last=0;for(int i=0;i<100;i++){int votes=0;for(int j=-1;j<=1;j++){float yy=y+j*(type==2?.001f:.006f);if(hue(pixel(b,l+(r-l)*(i+.5f)/100,yy),type))votes++;}if(votes>=2)last=i+1;}return last;}
 int missingFrames=0,matchFrames=0;boolean locked=false;
+ volatile float[][] hudBoxes;int hudWidth=0,hudHeight=0;float[][] hudCandidate;
+ float[][] locateHud(Bitmap b){
+ float aspect=b.getWidth()/(float)b.getHeight(),hs=2.16667f/aspect;float best=-1;float[][] result=null;
+ for(float sx:new float[]{1,hs,(1+hs)/2})for(float z:new float[]{.85f,1,1.15f})for(float dx:new float[]{-.045f,-.02f,0,.02f,.045f})for(float dy:new float[]{0,.015f,.03f}){
+ float xscale=sx*z,yscale=xscale/hs;float l=1-(1-.507f)*xscale+dx,r=l+.126f*xscale,ml=l+.139f*xscale,mr=ml+.126f*xscale,top=.010f*yscale+dy,bot=.057f*yscale+dy,y=(top+bot)/2;
+ if(l<.15f||mr>.99f||bot>.17f||r-l<.06f)continue;
+ int edge=0,fill=0;for(int i=1;i<20;i++){float u=i/20f;for(int j=0;j<2;j++){float x=(j==0?l:ml)+(r-l)*u;if(frameEdge(b,x,top)||frameEdge(b,x,bot))edge++;if(hue(pixel(b,x,y),j))fill++;}}
+ if(edge<25||fill<6||!hue(pixel(b,l+(r-l)*.07f,y),0)||!hue(pixel(b,ml+(r-l)*.07f,y),1))continue;
+ float score=edge+fill*1.5f-Math.abs(dx)*15-Math.abs(z-1)*3;
+ if(score>best){best=score;result=new float[][]{{l,top,r,bot},{ml,top,mr,bot}};}
+ }return result;
+ }
+ boolean sameHud(float[][] a,float[][] b){if(a==null||b==null)return false;for(int j=0;j<2;j++)for(int i=0;i<4;i++)if(Math.abs(a[j][i]-b[j][i])>.012f)return false;return true;}
+ int dynamicPercent(Bitmap b,float[] r,int type){int value=0;for(int i=0;i<100;i++){int votes=0;for(int j=1;j<=3;j++)if(hue(pixel(b,r[0]+(r[2]-r[0])*(i+.5f)/100,r[1]+(r[3]-r[1])*j/4),type))votes++;if(votes>=2)value=i+1;}return value;}
+ boolean hudEdges(Bitmap b,float[][] boxes){int hits=0;for(float[] r:boxes)for(int i=1;i<20;i++){float x=r[0]+(r[2]-r[0])*i/20;if(frameEdge(b,x,r[1])||frameEdge(b,x,r[3]))hits++;}return hits>=24;}
+
 boolean frameEdge(Bitmap b,float x,float y){int c=pixel(b,x,y);int r=Color.red(c),g=Color.green(c),bl=Color.blue(c);return r>65&&g>45&&r>=g&&g>=bl&&r-bl>12;}
 boolean barFrame(Bitmap b,float l,float r){int hits=0;for(int i=1;i<20;i++){float x=l+(r-l)*i/20;if(frameEdge(b,x,.012f)||frameEdge(b,x,.054f))hits++;}return hits>=12;}
 String autoHud(Bitmap b){
- if(b.getWidth()<b.getHeight()){homeHud=null;detected=null;locked=false;matchFrames=0;return "Searching: waiting for landscape HUD";}
- int hp=barPercent(b,.507f,.633f,.032f,0),mp=barPercent(b,.646f,.772f,.032f,1);
- boolean borders=barFrame(b,.507f,.633f)&&barFrame(b,.646f,.772f);
- boolean fills=hp>=8&&mp>=8&&hue(pixel(b,.515f,.032f),0)&&hue(pixel(b,.654f,.032f),1);
- boolean match=borders||fills;
- if(!match){homeHud=null;detected=null;matchFrames=0;missingFrames++;if(missingFrames>=3)locked=false;return "Searching for HUD — automatic recovery active";}
- missingFrames=0;if(!locked&&++matchFrames<2){homeHud=null;detected=null;return "HUD found — confirming";}locked=true;
- detected=new int[]{hp,mp};homeHud=detected;return "HUD detected (estimated)\nHP: "+hp+"% | MP: "+mp+"%";
+ if(b.getWidth()!=hudWidth||b.getHeight()!=hudHeight){hudWidth=b.getWidth();hudHeight=b.getHeight();hudBoxes=null;hudCandidate=null;locked=false;matchFrames=0;}
+ if(hudWidth<=hudHeight){homeHud=null;detected=null;hudBoxes=null;return "Waiting for landscape game";}
+ float[][] boxes=hudBoxes;
+ if(boxes==null){
+ float aspect=hudWidth/(float)hudHeight;float[][] next=null;
+ if(Math.abs(aspect-2.16667f)<.06f){int hp=barPercent(b,.507f,.633f,.032f,0),mp=barPercent(b,.646f,.772f,.032f,1);if((barFrame(b,.507f,.633f)&&barFrame(b,.646f,.772f))||(hp>=8&&mp>=8&&hue(pixel(b,.515f,.032f),0)&&hue(pixel(b,.654f,.032f),1)))next=new float[][]{{.506f,.010f,.634f,.057f},{.645f,.010f,.774f,.057f}};}
+ if(next==null)next=locateHud(b);
+ if(next==null||!sameHud(next,hudCandidate)){hudCandidate=next;homeHud=null;detected=null;return "Automatically locating HUD";}
+ hudBoxes=boxes=next;locked=true;missingFrames=0;
+ }
+ int hp=dynamicPercent(b,boxes[0],0),mp=dynamicPercent(b,boxes[1],1);
+ if(!hudEdges(b,boxes)&&!(hp>=8&&mp>=8&&hue(pixel(b,boxes[0][0]+.008f,(boxes[0][1]+boxes[0][3])/2),0)&&hue(pixel(b,boxes[1][0]+.008f,(boxes[1][1]+boxes[1][3])/2),1))){
+ homeHud=null;detected=null;if(++missingFrames>=3){hudBoxes=null;hudCandidate=null;locked=false;}return "Searching for HUD — automatic recovery";
+ }
+ missingFrames=0;detected=new int[]{hp,mp};homeHud=detected;return "HUD detected (estimated)\nHP: "+hp+"% | MP: "+mp+"%";
 }
 android.graphics.drawable.GradientDrawable surface(int color,int stroke){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(dip(16));d.setStroke(dip(1),stroke);return d;}
 LinearLayout section(LinearLayout parent,String name,int color){LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dip(12),dip(6),dip(12),dip(6));card.setBackground(surface(0xff151d19,0xff293b31));parent.addView(card,new LinearLayout.LayoutParams(-1,-2));TextView header=new TextView(this);header.setText(name+"   ▾");header.setTextColor(color);header.setTextSize(16);header.setTypeface(Typeface.DEFAULT_BOLD);header.setPadding(0,dip(12),0,dip(12));card.addView(header);LinearLayout body=new LinearLayout(this);body.setOrientation(1);card.addView(body);body.setVisibility(View.GONE);header.setOnClickListener(v->{boolean open=body.getVisibility()!=View.VISIBLE;body.setVisibility(open?View.VISIBLE:View.GONE);header.setText(name+(open?"   ▴":"   ▾"));if(open)spaceChildren(body);});return body;}
@@ -164,7 +187,7 @@ int dip(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
 class HudMarks extends View{
  final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);final int[] loc=new int[2];final RectF rect=new RectF();
  final int[] colors={0xffff7474,0xff69b9ff};final String[] names={"HP","MP"};final String[] roles={"ATK","B1","B2","B3","HEAL"};
- final float[][] boxes={{.506f,.010f,.634f,.057f},{.645f,.010f,.774f,.057f}};
+ 
  HudMarks(){super(Capture.this);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
  void corners(Canvas c,float l,float t,float r,float b,float length,float stroke,int color){
  paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
@@ -179,7 +202,7 @@ class HudMarks extends View{
  }
  protected void onDraw(Canvas c){int[] a=detected;long now=SystemClock.elapsedRealtime();if(a==null||now-last>1500||getWidth()<getHeight()||picker!=null||scanBusy)return;
  android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);float w=dm.widthPixels,ht=dm.heightPixels,d=dm.density;getLocationOnScreen(loc);c.save();c.translate(-loc[0],-loc[1]);
- if(marksEnabled)for(int i=0;i<2;i++){float[] r=boxes[i];float gap=2*d;float l=r[0]*w-gap,t=Math.max(1,r[1]*ht-gap),right=r[2]*w+gap,b=r[3]*ht+gap;int color=colors[i];corners(c,l,t,right,b,9*d,1.4f*d,color);if(overlayLabels)pill(c,names[i]+" ~"+a[i]+"%",(l+right)/2,b+3*d,w,ht,d,color);}
+ float[][] boxes=hudBoxes;if(marksEnabled&&boxes!=null)for(int i=0;i<2;i++){float[] r=boxes[i];float gap=2*d;float l=r[0]*w-gap,t=Math.max(1,r[1]*ht-gap),right=r[2]*w+gap,b=r[3]*ht+gap;int color=colors[i];corners(c,l,t,right,b,9*d,1.4f*d,color);if(overlayLabels)pill(c,names[i]+" ~"+a[i]+"%",(l+right)/2,b+3*d,w,ht,d,color);}
  if(skillMarksEnabled){boolean has=false;for(int j=0;j<5;j++)if(skillMarks[j]!=null&&now<skillMarkUntil[j])has=true;HealService svc=HealService.instance;String pkg=has&&svc!=null?svc.gamePackage():"";
  for(int j=0;j<5;j++){IconLocator.Match m=skillMarks[j];if(m==null||now>=skillMarkUntil[j]||!pkg.equals(skillMarkPackage[j])||dm.widthPixels!=skillMarkWidth[j]||dm.heightPixels!=skillMarkHeight[j])continue;
  float gap=1*d,l=Math.max(1,(m.x-m.width/2)*w-gap),t=Math.max(1,(m.y-m.height/2)*ht-gap),r=Math.min(w-1,(m.x+m.width/2)*w+gap),b=Math.min(ht-1,(m.y+m.height/2)*ht+gap);
