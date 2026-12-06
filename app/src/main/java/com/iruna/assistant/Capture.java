@@ -210,7 +210,7 @@ String castRoleName(int role){return role==0?"Attack":role==4?"Heal":"Buff "+rol
  if(step==CastGate.COMPLETE){int completed=castRole;castActivations++;if(completed>=1&&completed<=3){due[completed-1]=now+cooldown[completed-1]*1000L;turn=completed%3;}castRole=-1;castPackage="";step=CastGate.READY;}
  int role=-1;boolean emergency=false,retry=false;
  // Healing is allowed to preempt an outstanding non-heal cast and does not depend on cast-bar recognition.
- if(urgent){if(now-lastPair<CastGate.HEAL_RETRY_MS){battleStatus.setText("Heal priority · HP "+a[0]+"%");return;}role=4;emergency=true;}
+ if(urgent){if(now-lastPair<(castRole==4?CastGate.HEAL_RETRY_MS:180)){battleStatus.setText("Heal priority · HP "+a[0]+"%");return;}role=4;emergency=true;}
  else {
  if(!valid){battleStatus.setText("Waiting for fresh cast-bar observation");return;}
  if(step==CastGate.WAIT){String name=castRole>=0?castRoleName(castRole):"Skill";battleStatus.setText(sample.reading!=null?name+" · "+sample.reading.label():castGate.pending()?name+" · waiting for cast":"Waiting for clear cast bar");return;}
