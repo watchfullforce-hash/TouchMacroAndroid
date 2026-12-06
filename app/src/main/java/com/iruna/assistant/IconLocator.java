@@ -58,8 +58,7 @@ final class IconLocator {
  }
  private static Match findGrid(Bitmap f,Bitmap icon){
  int[] t=gridTemplate(icon);if(t==null)return null;float aspect=f.getWidth()/(float)f.getHeight();double best=-1,second=-1;float bx=0,by=0,bd=0,bc=0;int slots=0;
- for(int row=0;row<3;row++)for(int col=0;col<3;col++){
- float baseX=.772f+.071f*col,baseY=.192f+.154f*row;Circle circle=locateCircle(f,baseX,baseY);
+ for(Circle circle:detectGrid(f,f)){
  if(circle==null)continue;slots++;double slotBest=-1;float x=circle.x,y=circle.y,d=circle.d,core=.8f;
  for(int ix=-1;ix<=1;ix++)for(int iy=-1;iy<=1;iy++)for(float c:new float[]{.60f,.72f,.84f,.96f,1.04f}){
  float cx=circle.x+ix*.0015f,cy=circle.y+iy*.0015f*aspect;double score=gridScore(f,t,cx,cy,d*c);
@@ -112,18 +111,20 @@ final class IconLocator {
  float best=-1;Circle[] result=new Circle[9];float sxBest=1,syBest=1,dxBest=0,dyBest=0;
  if(Math.abs(aspect-2.16667f)<.06f){int count=0;for(int j=0;j<9;j++){Circle c=locateCircle(a,.772f+.071f*(j%3),.192f+.154f*(j/3));if(c!=null&&rim(b,c.x,c.y,c.d)>=6){result[j]=c;count++;}}if(count>=5)return result;result=new Circle[9];}
 
- for(float scale:new float[]{1,heightScale,(1+heightScale)/2})for(float zoom:new float[]{.85f,1f,1.15f})for(float dx:new float[]{-.025f,0,.025f})for(float dy:new float[]{-.025f,0,.025f}){
+ // Allow independent offsets and pitch changes for wider, taller and tablet layouts.
+ float pitchBest=1;
+ for(float scale:new float[]{1,heightScale,(1+heightScale)/2})for(float zoom:new float[]{.75f,.9f,1f,1.1f,1.25f})for(float dx:new float[]{-.06f,-.03f,0,.03f,.06f})for(float dy:new float[]{-.045f,0,.045f,.09f})for(float pitch:new float[]{.9f,1f,1.1f}){
  float sx=scale*zoom,sy=sx/heightScale;float diameter=.046f*sx;
- if(diameter>.12f||diameter<.025f)continue;
+ if(diameter>.14f||diameter<.022f)continue;
  float score=0;int count=0;
- for(int j=0;j<9;j++){float x=1-(1-(.772f+.071f*(j%3)))*sx+dx,y=(.192f+.154f*(j/3))*sy+dy;if(x<.45f||x>.98f||y<.08f||y>.86f)continue;
- int hit=Math.min(rim(a,x,y,diameter),rim(b,x,y,diameter));if(hit>=7){count++;score+=hit;}}
- score+=count*12-Math.abs(zoom-1)*4;
- if(count>=5&&score>best){best=score;sxBest=sx;syBest=sy;dxBest=dx;dyBest=dy;}
+ for(int j=0;j<9;j++){float x=1-(1-.914f)*sx+(j%3-2)*.071f*sx*pitch+dx,y=.192f*sy+(j/3)*.154f*sy*pitch+dy;if(x<.40f||x>.98f||y<.07f||y>.92f)continue;
+ int first=rim(a,x,y,diameter);if(first<7)continue;int hit=Math.min(first,rim(b,x,y,diameter));if(hit>=7){count++;score+=hit;}}
+ score+=count*15-Math.abs(zoom-1)*4-Math.abs(pitch-1)*4;
+ if(count>=5&&score>best){best=score;sxBest=sx;syBest=sy;dxBest=dx;dyBest=dy;pitchBest=pitch;}
  }
  // Original geometry remains a candidate on the supported baseline layout.
  if(best<0&&Math.abs(aspect-2.16667f)>.08f)return result;
- int count=0;for(int j=0;j<9;j++){float x=1-(1-(.772f+.071f*(j%3)))*sxBest+dxBest,y=(.192f+.154f*(j/3))*syBest+dyBest;
+ int count=0;for(int j=0;j<9;j++){float x=1-(1-.914f)*sxBest+(j%3-2)*.071f*sxBest*pitchBest+dxBest,y=.192f*syBest+(j/3)*.154f*syBest*pitchBest+dyBest;
  Circle c=locateCircle(a,x,y,.046f*sxBest);if(c!=null&&rim(b,c.x,c.y,c.d)>=7){result[j]=c;count++;}}
  return count>=5?result:new Circle[9];
  }
