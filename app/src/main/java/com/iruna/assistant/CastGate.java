@@ -11,8 +11,11 @@ final class CastGate {
  boolean pending(){return pending;}
  boolean sawBar(){return sawBar;}
  void begin(long now){pending=true;sawBar=false;startedAt=now;clearFrames=0;firstClear=0;}
- int poll(long now,long frameTime,boolean present,boolean valid){
+ int poll(long now,long frameTime,boolean present,boolean valid){return poll(now,frameTime,present,valid,present?frameTime:0);}
+ int poll(long now,long frameTime,boolean present,boolean valid,long observedAt){
   if(!valid||frameTime<=0||now-frameTime>600){clearFrames=0;firstClear=0;return WAIT;}
+  // A short cast may have appeared and vanished between scheduler ticks.
+  if(observedAt>lastPresent&&observedAt<=frameTime){lastPresent=observedAt;clearFrames=0;firstClear=0;if(pending&&observedAt>startedAt)sawBar=true;}
   if(frameTime!=seenFrame){
    seenFrame=frameTime;
    if(present){lastPresent=frameTime;clearFrames=0;firstClear=0;if(pending&&frameTime>startedAt)sawBar=true;}
