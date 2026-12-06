@@ -58,8 +58,10 @@ String inventoryPackage="";int inventoryWidth=0,inventoryHeight=0;long inventory
  HealService svc=HealService.instance;String pkg=svc==null?"":svc.gamePackage();if(pkg.isEmpty()||pkg.equals(getPackageName()))return;
  android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);Bitmap b=latest;
  if(b==null||dm.widthPixels!=b.getWidth()||dm.heightPixels!=b.getHeight()||dm.widthPixels<=dm.heightPixels)return;
- if(layoutReady&&verifiedWidth==dm.widthPixels&&verifiedHeight==dm.heightPixels&&verifiedPackage.equals(pkg))return;
- if(SystemClock.elapsedRealtime()<nextAutoScan)return;nextAutoScan=SystemClock.elapsedRealtime()+7000;layoutReady=false;remaining=0;action="";
+ boolean same=layoutReady&&verifiedWidth==dm.widthPixels&&verifiedHeight==dm.heightPixels&&verifiedPackage.equals(pkg);
+ if(same&&(!expanded||!profileView.isShown()||SystemClock.elapsedRealtime()<inventoryUntil))return;
+ if(diagnosticPopup!=null&&diagnosticPopup.isShowing())return;
+ if(SystemClock.elapsedRealtime()<nextAutoScan)return;nextAutoScan=SystemClock.elapsedRealtime()+7000;if(!same)layoutReady=false;remaining=0;action="";
  profileView.autoScan();
  }
  boolean verifiedLayout(String pkg){if(!layoutReady||!verifiedPackage.equals(pkg))return false;android.util.DisplayMetrics dm=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(dm);Bitmap b=latest;return dm.widthPixels==verifiedWidth&&dm.heightPixels==verifiedHeight&&b!=null&&b.getWidth()==verifiedWidth&&b.getHeight()==verifiedHeight;}
