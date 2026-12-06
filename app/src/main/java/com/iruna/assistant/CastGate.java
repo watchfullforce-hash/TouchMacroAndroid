@@ -14,9 +14,12 @@ final class CastGate {
  int poll(long now,long frameTime,boolean present,boolean valid){return poll(now,frameTime,present,valid,present?frameTime:0);}
  int poll(long now,long frameTime,boolean present,boolean valid,long observedAt){
   if(!valid||frameTime<=0||now-frameTime>600){clearFrames=0;firstClear=0;return WAIT;}
+  if(frameTime<seenFrame)return WAIT;
   // A short cast may have appeared and vanished between scheduler ticks.
   if(observedAt>lastPresent&&observedAt<=frameTime){lastPresent=observedAt;clearFrames=0;firstClear=0;if(pending&&observedAt>startedAt)sawBar=true;}
   if(frameTime!=seenFrame){
+   // Never infer continuous clearance across a capture stall.
+   if(seenFrame>=0&&frameTime-seenFrame>350){clearFrames=0;firstClear=0;}
    seenFrame=frameTime;
    if(present){lastPresent=frameTime;clearFrames=0;firstClear=0;if(pending&&frameTime>startedAt)sawBar=true;}
    else if(!pending||frameTime>startedAt){if(clearFrames==0)firstClear=frameTime;clearFrames++;}
