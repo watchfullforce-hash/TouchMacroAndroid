@@ -9,7 +9,7 @@ final class CastBarObserver {
   String label(){return phase+" ~"+percent+"%";}
  }
  private Reading previous;
- private int previousEpoch=-1;private RectF locked;private int lockedWidth,lockedHeight;private long lastSearch;volatile long lastSeen=0,fastSamples=0,fullSearches=0;volatile RectF trackedBox;volatile int trackedEpoch=-1;volatile long lastScan=0,recoveries=0,misses=0;private long lastLocalSearch;private Rect cachedViewport;
+ private int previousEpoch=-1;private RectF locked;private int lockedWidth,lockedHeight;private long lastSearch;volatile long lastSeen=0,fastSamples=0,fullSearches=0;volatile RectF trackedBox;volatile int trackedEpoch=-1;volatile long lastScan=0,recoveries=0,misses=0,bitmapSamples=0,bitmapHits=0;private long lastLocalSearch,lastBitmapSearch;private Rect cachedViewport;
  private static boolean cyan(int c){int r=Color.red(c),g=Color.green(c),b=Color.blue(c);return g>85&&b>85&&g-r>40&&b-r>35&&Math.abs(g-b)<65;}
  private static boolean dark(int c){return Math.max(Color.red(c),Math.max(Color.green(c),Color.blue(c)))<48;}
  private static int pixel(Bitmap b,float x,float y){return b.getPixel(Math.max(0,Math.min(b.getWidth()-1,Math.round(x))),Math.max(0,Math.min(b.getHeight()-1,Math.round(y))));}
@@ -38,9 +38,9 @@ final class CastBarObserver {
    }
   }return best;
  }
- void resetTracking(){previousEpoch=-1;locked=null;previous=null;trackedBox=null;trackedEpoch=-1;cachedViewport=null;lastSearch=0;lastLocalSearch=0;lastSeen=0;misses=0;}
+ void resetTracking(){previousEpoch=-1;locked=null;previous=null;trackedBox=null;trackedEpoch=-1;cachedViewport=null;lastSearch=0;lastLocalSearch=0;lastBitmapSearch=0;lastSeen=0;misses=0;}
  private void prepare(int w,int h,int epoch){
- if(previousEpoch!=epoch||lockedWidth!=w||lockedHeight!=h){previous=null;locked=null;trackedBox=null;lastSeen=0;lastSearch=0;lastLocalSearch=0;trackedEpoch=-1;cachedViewport=null;previousEpoch=epoch;lockedWidth=w;lockedHeight=h;}
+ if(previousEpoch!=epoch||lockedWidth!=w||lockedHeight!=h){previous=null;locked=null;trackedBox=null;lastSeen=0;lastSearch=0;lastLocalSearch=0;lastBitmapSearch=0;trackedEpoch=-1;cachedViewport=null;previousEpoch=epoch;lockedWidth=w;lockedHeight=h;}
  }
  boolean isLocked(int w,int h,int epoch){return locked!=null&&lockedWidth==w&&lockedHeight==h&&previousEpoch==epoch;}
  private Candidate sampleLocked(Pixels pixels,int w,int h,boolean wider){
@@ -72,39 +72,30 @@ final class CastBarObserver {
  if(locked!=null)recoveries++;
  locked=new RectF(c.box.left/w,c.box.top/h,c.box.right/w,c.box.bottom/h);trackedBox=new RectF(locked);trackedEpoch=epoch;
  }
- // Cheap colour preflight avoids spending the full search budget on empty frames.
- private boolean hint(Pixels p,Rect v){
- float w=v.width(),h=v.height(),cx=v.exactCenterX(),cy=v.top+.319f*h;
- for(int y=-8;y<=8;y++)for(int x=-12;x<=3;x++)
- if(cyan(p.get(cx+x*w*.005f,cy+y*h*.003f)))return true;
- return false;
- }
- private Reading track(Pixels p,int w,int h,long now,int epoch,Rect viewport){
- prepare(w,h,epoch);lastScan=now;
- Candidate c=sampleLocked(p,w,h,false);
- if(c!=null){misses=0;return reading(c,w,h,now,epoch);}
- misses++;
- if(locked!=null&&now-lastLocalSearch>=120){
- lastLocalSearch=now;c=sampleLocked(p,w,h,true);
- if(c!=null){lock(c,w,h,epoch);misses=0;return reading(c,w,h,now,epoch);}
- }
- Rect full=new Rect(0,0,w,h);
- if(now-lastSearch>=150&&(hint(p,full)||(viewport!=null&&hint(p,viewport)))){
- lastSearch=now;fullSearches++;c=search(p,w,h,full);
- if(c==null&&viewport!=null)c=search(p,w,h,viewport);
- if(c!=null){lock(c,w,h,epoch);misses=0;return reading(c,w,h,now,epoch);}
- }
- return null;
- }
  Reading observePlane(android.media.Image.Plane plane,int w,int h,long now,int epoch){
- if(w<=h)return null;
+ if(w<=h||!isLocked(w,h,epoch))return null;
  java.nio.ByteBuffer buf=plane.getBuffer();int stride=plane.getRowStride(),pixelStride=plane.getPixelStride(),base=buf.position(),limit=buf.limit();
  if(pixelStride<4||stride<=0)return null;
  fastSamples++;
- return track((x,y)->{int xx=Math.max(0,Math.min(w-1,Math.round(x))),yy=Math.max(0,Math.min(h-1,Math.round(y)));int i=base+yy*stride+xx*pixelStride;if(i<base||i+2>=limit)return 0;return 0xff000000|((buf.get(i)&255)<<16)|((buf.get(i+1)&255)<<8)|(buf.get(i+2)&255);},w,h,now,epoch,cachedViewport);
+ Pixels p=(x,y)->{int xx=Math.max(0,Math.min(w-1,Math.round(x))),yy=Math.max(0,Math.min(h-1,Math.round(y)));int i=base+yy*stride+xx*pixelStride;if(i<base||i+2>=limit)return 0;return 0xff000000|((buf.get(i)&255)<<16)|((buf.get(i+1)&255)<<8)|(buf.get(i+2)&255);};lastScan=now;Candidate c=sampleLocked(p,w,h,false);if(c==null){misses++;return null;}misses=0;return reading(c,w,h,now,epoch);
  }
  Reading observe(Bitmap b,long now,int epoch){
  if(b==null||b.getWidth()<=b.getHeight())return null;
- prepare(b.getWidth(),b.getHeight(),epoch);Rect viewport=ScreenGeometry.viewport(b);cachedViewport=ScreenGeometry.inset(viewport,b)?viewport:null;return track((x,y)->pixel(b,x,y),b.getWidth(),b.getHeight(),now,epoch,cachedViewport);
+ int w=b.getWidth(),h=b.getHeight();prepare(w,h,epoch);lastScan=now;bitmapSamples++;
+ Pixels p=(x,y)->pixel(b,x,y);
+ Candidate c=sampleLocked(p,w,h,false);
+ if(c==null&&locked!=null&&now-lastLocalSearch>=120){
+ lastLocalSearch=now;c=sampleLocked(p,w,h,true);if(c!=null)lock(c,w,h,epoch);
+ }
+ // Restore the original bitmap search. It must not be blocked by the fast
+ // plane scanner's timestamps or by a colour preflight that can miss small fills.
+ if(c==null&&now-lastBitmapSearch>=120){
+ lastBitmapSearch=now;fullSearches++;
+ Rect full=new Rect(0,0,w,h);c=search(p,w,h,full);
+ if(c==null){Rect viewport=ScreenGeometry.viewport(b);if(ScreenGeometry.inset(viewport,b))c=search(p,w,h,viewport);}
+ if(c!=null)lock(c,w,h,epoch);
+ }
+ if(c==null){misses++;return null;}
+ bitmapHits++;misses=0;return reading(c,w,h,now,epoch);
  }
 }
