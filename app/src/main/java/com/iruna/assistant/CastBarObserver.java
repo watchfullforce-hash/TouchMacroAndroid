@@ -16,7 +16,27 @@ final class CastBarObserver {
  private static final float[] SAMPLE_ROWS={.32f,.50f,.68f};
  private interface Pixels{int get(float x,float y);}
  private static final class Candidate{RectF box;int percent;float score;Candidate(RectF r,int p,float s){box=r;percent=p;score=s;}}
+ /** Sample inside the fill, not the black outline. Calibrated against a
+  * 2340x1080 cast trace; all dimensions are relative to the viewport. */
+ private Candidate sampleTraceBar(Pixels pixels,float l,float t,float bw,float bh,int w,int h){
+  if(bw<24||bh<6||l<0||t<0||l+bw>=w||t+bh>=h)return null;
+  final int n=64;int fill=0,black=0,edge=0,holes=0;boolean ended=false;
+  for(int k=0;k<n;k++){
+   float x=l+bw*(.025f+.95f*(k+.5f)/n);int c=0,d=0;
+   for(float f:SAMPLE_ROWS){int p=pixels.get(x,t+bh*f);if(cyan(p))c++;if(dark(p))d++;}
+   if(c>=2){if(ended)holes++;else fill++;}else{ended=true;if(d>=2)black++;}
+   if(dark(pixels.get(x,t)))edge++;
+   if(dark(pixels.get(x,t+bh*.90f)))edge++;
+  }
+  if(fill<2||holes>1||black<(n-fill)*.80f||edge<90)return null;
+  return new Candidate(new RectF(l,t,l+bw,t+bh),Math.min(100,Math.round(fill*100f/n)),edge+black+fill);
+ }
+ private Candidate sampleTraceViewport(Pixels pixels,int w,int h,Rect v){
+  float bw=v.width()*.085f,bh=v.height()*.0167f;
+  return sampleTraceBar(pixels,v.exactCenterX()-bw/2,v.top+v.height()*.319f-bh/2,bw,bh,w,h);
+ }
  private Candidate search(Pixels pixels,int width,int height,Rect v){
+  Candidate calibrated=sampleTraceViewport(pixels,width,height,v);if(calibrated!=null)return calibrated;
   float w=v.width(),h=v.height(),cx=v.exactCenterX(),cy=v.top+.319f*h;
   Candidate best=null;
   for(float scale:new float[]{1,.85f,1.15f,.70f,1.30f})for(float basis:new float[]{w*.0855f,h*.185f}){
@@ -46,6 +66,7 @@ final class CastBarObserver {
  private Candidate sampleLocked(Pixels pixels,int w,int h,boolean wider){
  if(locked==null)return null;
  float l=locked.left*w,t=locked.top*h,bw=locked.width()*w,bh=locked.height()*h;
+ Candidate calibrated=sampleTraceBar(pixels,l,t,bw,bh,w,h);if(calibrated!=null)return calibrated;
  Candidate best=null;
  for(float dx:wider?new float[]{0,-.05f,.05f,-.12f,.12f}:new float[]{0,-.02f,.02f})for(float dy:wider?new float[]{0,-.25f,.25f,-.60f,.60f,-1f,1f}:new float[]{0,-.10f,.10f}){
  float x=l+dx*bw,y=t+dy*bh;int fill=0,darkRest=0,edge=0,holes=0;boolean ended=false;
