@@ -84,7 +84,7 @@ final class CastBarObserver {
  java.nio.ByteBuffer buf=plane.getBuffer();int stride=plane.getRowStride(),pixelStride=plane.getPixelStride(),base=buf.position(),limit=buf.limit();
  if(pixelStride<4||stride<=0)return null;
  fastSamples++;
- Pixels p=(x,y)->{int xx=Math.max(0,Math.min(w-1,Math.round(x))),yy=Math.max(0,Math.min(h-1,Math.round(y)));int i=base+yy*stride+xx*pixelStride;if(i<base||i+2>=limit)return 0;return 0xff000000|((buf.get(i)&255)<<16)|((buf.get(i+1)&255)<<8)|(buf.get(i+2)&255);};lastScan=now;Candidate c;if(!isLocked(w,h,epoch)){initialSamples++;c=search(p,w,h,new Rect(0,0,w,h),true);if(c!=null){initialHits++;lock(c,w,h,epoch,true);}}else c=sampleLocked(p,w,h,false);if(c==null){misses++;return null;}misses=0;return reading(c,w,h,now,epoch);
+ Pixels p=(x,y)->{int xx=Math.max(0,Math.min(w-1,Math.round(x))),yy=Math.max(0,Math.min(h-1,Math.round(y)));int i=base+yy*stride+xx*pixelStride;if(i<base||i+2>=limit)return 0;return 0xff000000|((buf.get(i)&255)<<16)|((buf.get(i+1)&255)<<8)|(buf.get(i+2)&255);};lastScan=now;Candidate c;if(!isLocked(w,h,epoch)){initialSamples++;c=search(p,w,h,new Rect(0,0,w,h),true);if(c!=null){initialHits++;}}else c=sampleLocked(p,w,h,false);if(c==null){misses++;return null;}misses=0;return reading(c,w,h,now,epoch);
  }
  Reading observe(Bitmap b,long now,int epoch){
  if(b==null||b.getWidth()<=b.getHeight())return null;
