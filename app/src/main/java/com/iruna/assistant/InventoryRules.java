@@ -14,10 +14,11 @@ final class InventoryRules {
   name=clean(name);if(!valid(name))return;JSONObject o=read(p,"rules");try{if("review".equals(rule))o.remove(key(name));else o.put(key(name),new JSONObject().put("name",name).put("rule",rule));p.edit().putString("rules",o.toString()).apply();}catch(JSONException e){throw new IllegalStateException(e);}
  }
  static String ruleFor(SharedPreferences p,String name){JSONObject o=read(p,"rules").optJSONObject(key(name));return o==null?"review":o.optString("rule","review");}
- static synchronized void observe(SharedPreferences p,String name,String source){
+ static void observe(SharedPreferences p,String name,String source){observe(p,name,source,0);}
+ static synchronized void observe(SharedPreferences p,String name,String source,int quantity){
   name=clean(name);if(!valid(name))return;JSONObject o=read(p,"history");try{
    JSONObject prev=o.optJSONObject(key(name));if(prev==null)prev=new JSONObject().put("name",name).put("first",System.currentTimeMillis());
-   prev.put("last",System.currentTimeMillis()).put("source",source);o.put(key(name),prev);
+   prev.put("last",System.currentTimeMillis()).put("source",source).put("lastQuantity",quantity>=1&&quantity<=99?quantity:0);if(quantity>=1&&quantity<=99)prev.put("reportedQuantity",prev.optLong("reportedQuantity",0)+quantity);o.put(key(name),prev);
    p.edit().putString("history",o.toString()).apply();
   }catch(JSONException e){throw new IllegalStateException(e);}
  }
