@@ -19,6 +19,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Test cast timing controller
+        run: |
+          mkdir -p "$RUNNER_TEMP/cast-tests"
+          javac -d "$RUNNER_TEMP/cast-tests" app/src/main/java/com/iruna/assistant/CastGate.java tools/CastGateTest.java
+          java -cp "$RUNNER_TEMP/cast-tests" com.iruna.assistant.CastGateTest
       - name: Import wiki references
         timeout-minutes: 12
         continue-on-error: false
@@ -76,7 +81,7 @@ jobs:
           gh release upload assistant-updates update.json --repo "$GITHUB_REPOSITORY" --clobber
       - uses: actions/upload-artifact@v4
         with:
-          name: Iruna-Assistant-v0.3.60
+          name: Iruna-Assistant-v0.3.61
           path: app/build/outputs/apk/debug/app-debug.apk
 
 # Retry v0.3.43 build
