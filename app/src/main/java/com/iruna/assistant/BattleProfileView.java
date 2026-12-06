@@ -17,16 +17,16 @@ final class BattleProfileView extends LinearLayout {
  private final TextView[] states=new TextView[5];private final ImageView[] previews=new ImageView[5];private final Button[] confirms=new Button[5];
  private final int green=0xff39ff88, fg=0xffe5f4eb, muted=0xffa3b7ab;
  BattleProfileView(Context c,Runnable[] actions){
- super(c);assign=actions;capture=(Capture)c;wiki=new WikiCatalog(c);prefs=c.getSharedPreferences("smart_battle_profile",0);job=prefs.getString("class","Adventurer");setOrientation(VERTICAL);setPadding(dp(4),dp(4),dp(4),dp(4));setBackground(bg(0xff0b100e,0xff0b100e));
+ super(c);assign=actions;capture=(Capture)c;wiki=new WikiCatalog(c);prefs=c.getSharedPreferences("smart_battle_profile",0);job=prefs.getString("class","Adventurer");setOrientation(VERTICAL);setPadding(dp(4),dp(4),dp(4),dp(4));setBackgroundColor(0xff000000);
  TextView heading=label("Shortcut studio",fg,22);heading.setTypeface(Typeface.DEFAULT_BOLD);addView(heading);
- addView(label("Shortcuts are scanned automatically when the game opens. Choose your class only if you want skill-name suggestions.",muted,12));
+ addView(label("Automatic shortcut detection · optional class selection",muted,12));
  profile=prefs.getInt("profile",0);if(profile<0||profile>2)profile=0;
  LinearLayout profiles=new LinearLayout(c);profiles.setOrientation(HORIZONTAL);addView(profiles);profiles.setVisibility(GONE);Button[] buttons=new Button[3];
  for(int i=0;i<3;i++){final int p=i;Button b=button("Profile "+(i+1));buttons[i]=b;profiles.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setTextColor(i==profile?green:fg);b.setOnClickListener(v->{if(p==profile)return;saveProfile();closeChoices();for(int k=0;k<5;k++)capture.clearProfileShortcut(k);profile=p;job=prefs.getString("saved:"+p+":class","Adventurer");SharedPreferences.Editor ed=prefs.edit().putInt("profile",p).putString("class",job);for(int k=0;k<5;k++)ed.putString(job+":"+k,prefs.getString("saved:"+p+":"+k,"Not selected"));ed.apply();for(int k=0;k<3;k++)buttons[k].setTextColor(k==profile?green:fg);renderClass();render();});}
  addView(label("CHARACTER CLASS · OPTIONAL",muted,12));
  slots=new LinearLayout(c);slots.setOrientation(VERTICAL);
  classArea=new LinearLayout(c);classArea.setOrientation(VERTICAL);addView(classArea);renderClass();
- Button inventoryScan=button("⌖  Refresh detected shortcuts");inventoryScan.setTextColor(0xff071c12);inventoryScan.setBackground(bg(green,green));addView(inventoryScan);inventoryStatus=label("Waiting for the automatic game scan",muted,12);addView(inventoryStatus);inventoryArea=new LinearLayout(c);inventoryArea.setOrientation(VERTICAL);addView(inventoryArea);inventoryScan.setOnClickListener(v->scanInventory());
+ Button inventoryScan=button("⌖  Refresh detected shortcuts");EmeraldUi.primaryButton(inventoryScan);addView(inventoryScan);inventoryStatus=label("Waiting for the automatic game scan",muted,12);addView(inventoryStatus);inventoryArea=new LinearLayout(c);inventoryArea.setOrientation(VERTICAL);addView(inventoryArea);inventoryScan.setOnClickListener(v->scanInventory());
  Button manual=button("Manual skill setup ▾");addView(manual);LinearLayout manualArea=new LinearLayout(c);manualArea.setOrientation(VERTICAL);manualArea.setVisibility(GONE);addView(manualArea);manual.setOnClickListener(v->{boolean show=manualArea.getVisibility()!=VISIBLE;manualArea.setVisibility(show?VISIBLE:GONE);manual.setText(show?"Manual skill setup ▴":"Manual skill setup ▾");});
  setupStatus=label("Select skills to begin",muted,12);manualArea.addView(setupStatus);
  Button scanAll=button("Scan selected skills");scanAll.setTextColor(green);manualArea.addView(scanAll);scanAll.setOnClickListener(v->scanSelected());
@@ -93,9 +93,9 @@ final class BattleProfileView extends LinearLayout {
  void closeSearch(){closeChoices();closeRoleMenu();}
  interface Choice{void selected(String s);}
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
- private GradientDrawable bg(int color,int edge){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(14));d.setStroke(dp(1),edge);return d;}
+ private GradientDrawable bg(int color,int edge){return EmeraldUi.glass(getContext(),color,edge,14);}
  private TextView label(String s,int color,int size){TextView t=new TextView(getContext());t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setPadding(dp(4),dp(3),dp(4),dp(3));return t;}
- private Button button(String s){Button b=new Button(getContext());b.setText(s);b.setAllCaps(false);b.setTextColor(fg);b.setTextSize(12);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setMinHeight(dp(40));b.setMinimumHeight(dp(40));b.setPadding(dp(6),dp(6),dp(6),dp(6));b.setBackgroundTintList(null);b.setBackground(bg(0xff19251e,0xff2b3d32));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(4),0,dp(4));b.setLayoutParams(p);return b;}
+ private Button button(String s){Button b=new Button(getContext());b.setText(s);b.setAllCaps(false);b.setTextColor(fg);b.setTextSize(12);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setMinHeight(dp(40));b.setMinimumHeight(dp(40));b.setPadding(dp(6),dp(6),dp(6),dp(6));b.setBackgroundTintList(null);b.setBackground(bg(0xff0b1c13,0xff286247));b.setStateListAnimator(null);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(4),0,dp(4));b.setLayoutParams(p);return b;}
  private void closeChoices(){if(searchField!=null){capture.endSearchInput(searchField);searchField=null;}if(openChoices!=null)openChoices.setVisibility(GONE);if(openTrigger!=null)openTrigger.setText(openTitle+"  ▾");openChoices=null;openTrigger=null;openTitle=null;}
  private void picker(LinearLayout parent,String current,String[] options,Choice cb){
  final String[] selected={current};final int[] page={0};final int size=6;
