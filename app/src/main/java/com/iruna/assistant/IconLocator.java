@@ -110,6 +110,8 @@ final class IconLocator {
  static Circle[] detectGrid(Bitmap a,Bitmap b){
  float aspect=a.getWidth()/(float)a.getHeight(),heightScale=2.16667f/aspect;
  float best=-1;Circle[] result=new Circle[9];float sxBest=1,syBest=1,dxBest=0,dyBest=0;
+ if(Math.abs(aspect-2.16667f)<.06f){int count=0;for(int j=0;j<9;j++){Circle c=locateCircle(a,.772f+.071f*(j%3),.192f+.154f*(j/3));if(c!=null&&rim(b,c.x,c.y,c.d)>=6){result[j]=c;count++;}}if(count>=5)return result;result=new Circle[9];}
+
  for(float scale:new float[]{1,heightScale,(1+heightScale)/2})for(float zoom:new float[]{.85f,1f,1.15f})for(float dx:new float[]{-.025f,0,.025f})for(float dy:new float[]{-.025f,0,.025f}){
  float sx=scale*zoom,sy=sx/heightScale;float diameter=.046f*sx;
  if(diameter>.12f||diameter<.025f)continue;
