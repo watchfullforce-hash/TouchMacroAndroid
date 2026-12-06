@@ -25,6 +25,11 @@ final class CastBarObserver {
    for(int ix=initial?0:-2;ix<=2;ix++)for(int iy=initial?-1:-3;iy<=(initial?1:3);iy++){
     float x=cx+ix*w*.004f,y=cy+iy*h*.003f,l=x-bw/2,r=x+bw/2,t=y-bh/2,bot=y+bh/2;
     if(l<0||t<0||r>=width||bot>=height)continue;
+    // The existing detector requires four consecutive filled columns at the
+    // left edge. Reject impossible candidates before checking the remaining 44.
+    boolean startOk=true;
+    for(int k=0;k<4&&startOk;k++){float px=l+bw*(k+.5f)/48;int hits=0;for(float f:SAMPLE_ROWS)if(cyan(pixels.get(px,t+bh*f)))hits++;if(hits<2)startOk=false;}
+    if(!startOk)continue;
     int n=48,fill=0,black=0,edge=0;boolean ended=false;int holes=0;
     for(int k=0;k<n;k++){
      float px=l+bw*(k+.5f)/n;int c=0,d=0;
