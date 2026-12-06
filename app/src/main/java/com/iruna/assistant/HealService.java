@@ -22,5 +22,10 @@ public class HealService extends AccessibilityService {
  android.view.accessibility.AccessibilityNodeInfo root=getRootInActiveWindow();if(root!=null){String p=root.getPackageName()==null?"":root.getPackageName().toString();root.recycle();if(!p.equals(getPackageName()))return p;}
  }catch(Exception ignored){}return "";
  }
+ boolean tapPair(float x,float y){
+ Path p=new Path();p.moveTo(x,y);
+ GestureDescription g=new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,50)).addStroke(new GestureDescription.StrokeDescription(p,90,50)).build();
+ return dispatchGesture(g,new GestureResultCallback(){public void onCompleted(GestureDescription g){gestureResult="Two taps completed";}public void onCancelled(GestureDescription g){gestureResult="Tap pair cancelled by Android";}},null);
+ }
  String gestureResult="No taps yet"; boolean tap(float x,float y){Path p=new Path();p.moveTo(x,y);return dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p,0,60)).build(),new GestureResultCallback(){public void onCompleted(GestureDescription g){gestureResult="Tap completed";}public void onCancelled(GestureDescription g){gestureResult="Tap cancelled by Android";}},null);}
 }
