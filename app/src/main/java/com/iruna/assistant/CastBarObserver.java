@@ -9,7 +9,7 @@ final class CastBarObserver {
   String label(){return phase+" ~"+percent+"%";}
  }
  private Reading previous;
- private int previousEpoch=-1;private RectF locked;private int lockedWidth,lockedHeight;private long lastSearch;volatile long lastSeen=0,fastSamples=0,fullSearches=0;volatile RectF trackedBox;volatile int trackedEpoch=-1;volatile long lastScan=0,recoveries=0,misses=0,bitmapSamples=0,bitmapHits=0;private long lastLocalSearch,lastBitmapSearch;private Rect cachedViewport;
+ private int previousEpoch=-1;private RectF locked,anchor;private int lockedWidth,lockedHeight;private long lastSearch;volatile long lastSeen=0,fastSamples=0,fullSearches=0;volatile RectF trackedBox;volatile int trackedEpoch=-1;volatile long lastScan=0,recoveries=0,misses=0,bitmapSamples=0,bitmapHits=0;private long lastLocalSearch,lastBitmapSearch;private Rect cachedViewport;
  private static boolean cyan(int c){int r=Color.red(c),g=Color.green(c),b=Color.blue(c);return g>85&&b>85&&g-r>40&&b-r>35&&Math.abs(g-b)<65;}
  private static boolean dark(int c){return Math.max(Color.red(c),Math.max(Color.green(c),Color.blue(c)))<48;}
  private static int pixel(Bitmap b,float x,float y){return b.getPixel(Math.max(0,Math.min(b.getWidth()-1,Math.round(x))),Math.max(0,Math.min(b.getHeight()-1,Math.round(y))));}
@@ -38,9 +38,9 @@ final class CastBarObserver {
    }
   }return best;
  }
- void resetTracking(){previousEpoch=-1;locked=null;previous=null;trackedBox=null;trackedEpoch=-1;cachedViewport=null;lastSearch=0;lastLocalSearch=0;lastBitmapSearch=0;lastSeen=0;misses=0;}
+ void resetTracking(){previousEpoch=-1;locked=null;anchor=null;previous=null;trackedBox=null;trackedEpoch=-1;cachedViewport=null;lastSearch=0;lastLocalSearch=0;lastBitmapSearch=0;lastSeen=0;misses=0;}
  private void prepare(int w,int h,int epoch){
- if(previousEpoch!=epoch||lockedWidth!=w||lockedHeight!=h){previous=null;locked=null;trackedBox=null;lastSeen=0;lastSearch=0;lastLocalSearch=0;lastBitmapSearch=0;trackedEpoch=-1;cachedViewport=null;previousEpoch=epoch;lockedWidth=w;lockedHeight=h;}
+ if(previousEpoch!=epoch||lockedWidth!=w||lockedHeight!=h){previous=null;locked=null;anchor=null;trackedBox=null;lastSeen=0;lastSearch=0;lastLocalSearch=0;lastBitmapSearch=0;trackedEpoch=-1;cachedViewport=null;previousEpoch=epoch;lockedWidth=w;lockedHeight=h;}
  }
  boolean isLocked(int w,int h,int epoch){return locked!=null&&lockedWidth==w&&lockedHeight==h&&previousEpoch==epoch;}
  private Candidate sampleLocked(Pixels pixels,int w,int h,boolean wider){
@@ -68,9 +68,9 @@ final class CastBarObserver {
  RectF normalized=new RectF(c.box.left/w,c.box.top/h,c.box.right/w,c.box.bottom/h);
  lastSeen=now;previous=new Reading(normalized,c.percent,phase,w,h,epoch,now);return previous;
  }
- private void lock(Candidate c,int w,int h,int epoch){
+ private void lock(Candidate c,int w,int h,int epoch,boolean fromFullSearch){
  if(locked!=null)recoveries++;
- locked=new RectF(c.box.left/w,c.box.top/h,c.box.right/w,c.box.bottom/h);trackedBox=new RectF(locked);trackedEpoch=epoch;
+ locked=new RectF(c.box.left/w,c.box.top/h,c.box.right/w,c.box.bottom/h);trackedBox=new RectF(locked);trackedEpoch=epoch;if(fromFullSearch||anchor==null)anchor=new RectF(locked);
  }
  Reading observePlane(android.media.Image.Plane plane,int w,int h,long now,int epoch){
  if(w<=h||!isLocked(w,h,epoch))return null;
@@ -85,7 +85,7 @@ final class CastBarObserver {
  Pixels p=(x,y)->pixel(b,x,y);
  Candidate c=sampleLocked(p,w,h,false);
  if(c==null&&locked!=null&&now-lastLocalSearch>=120){
- lastLocalSearch=now;c=sampleLocked(p,w,h,true);if(c!=null)lock(c,w,h,epoch);
+ lastLocalSearch=now;c=sampleLocked(p,w,h,true);if(c!=null&&anchor!=null&&(Math.abs(c.box.centerX()/w-anchor.centerX())>anchor.width()*.35f||Math.abs(c.box.centerY()/h-anchor.centerY())>anchor.height()*1.5f))c=null;if(c!=null)lock(c,w,h,epoch,false);
  }
  // Restore the original bitmap search. It must not be blocked by the fast
  // plane scanner's timestamps or by a colour preflight that can miss small fills.
@@ -93,7 +93,7 @@ final class CastBarObserver {
  lastBitmapSearch=now;fullSearches++;
  Rect full=new Rect(0,0,w,h);c=search(p,w,h,full);
  if(c==null){Rect viewport=ScreenGeometry.viewport(b);if(ScreenGeometry.inset(viewport,b))c=search(p,w,h,viewport);}
- if(c!=null)lock(c,w,h,epoch);
+ if(c!=null)lock(c,w,h,epoch,true);
  }
  if(c==null){misses++;return null;}
  bitmapHits++;misses=0;return reading(c,w,h,now,epoch);
