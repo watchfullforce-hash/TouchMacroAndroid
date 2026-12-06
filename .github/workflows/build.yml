@@ -1,5 +1,10 @@
 name: Build Iruna Assistant
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
+concurrency:
+  group: iruna-build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -30,9 +35,48 @@ jobs:
           path: app/src/main/assets/wiki/
           if-no-files-found: warn
       - run: gradle :app:assembleDebug
+      - name: Permanent signing and publication
+        if: github.ref == 'refs/heads/main'
+        env:
+          KEY_B64: ${{ secrets.IRUNA_SIGNING_KEY_B64 }}
+          STORE_PASSWORD: ${{ secrets.IRUNA_SIGNING_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEY_B64" ] || [ -z "$STORE_PASSWORD" ]; then
+            echo "::warning::Permanent signing secrets not configured. Debug artifact only; update feed unchanged."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/iruna-signing.p12"
+          trap 'rm -f "$key"' EXIT
+          umask 077
+          printf '%s' "$KEY_B64" | base64 --decode > "$key"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" sign --ks "$key" --ks-type PKCS12 --ks-key-alias iruna --ks-pass env:STORE_PASSWORD --key-pass env:STORE_PASSWORD --out "$RUNNER_TEMP/signed.apk" "$apk"
+          "$signer" verify --verbose "$RUNNER_TEMP/signed.apk"
+          mv "$RUNNER_TEMP/signed.apk" "$apk"
+          mkdir -p "$RUNNER_TEMP/updates"
+          export APK="$apk" OUT="$RUNNER_TEMP/updates"
+          python - <<'PY'
+          import os, re, json, hashlib, shutil, pathlib
+          source=pathlib.Path('app/build.gradle').read_text()
+          code=int(re.search(r'versionCode\s+(\d+)',source).group(1))
+          version=re.search(r"versionName\s+'([^']+)'",source).group(1)
+          asset=f'Iruna-Assistant-{code}.apk'
+          out=pathlib.Path(os.environ['OUT'])
+          shutil.copyfile(os.environ['APK'],out/asset)
+          (out/'update.json').write_text(json.dumps(dict(versionCode=code,versionName=version,asset=asset,sha256=hashlib.sha256((out/asset).read_bytes()).hexdigest())))
+          PY
+          cd "$RUNNER_TEMP/updates"
+          if ! gh release view assistant-updates --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create assistant-updates --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Iruna Assistant updates" --notes "Signed APK update feed" --latest=false
+          fi
+          gh release upload assistant-updates Iruna-Assistant-*.apk --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload assistant-updates update.json --repo "$GITHUB_REPOSITORY" --clobber
       - uses: actions/upload-artifact@v4
         with:
-          name: Iruna-Assistant-v0.3.43
+          name: Iruna-Assistant-v0.3.44
           path: app/build/outputs/apk/debug/app-debug.apk
 
 # Retry v0.3.43 build
