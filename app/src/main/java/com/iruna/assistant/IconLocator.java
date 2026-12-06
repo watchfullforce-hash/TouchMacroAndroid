@@ -107,6 +107,19 @@ final class IconLocator {
  }
  // Search layout hypotheses anchored to the right edge; require multiple matching rims on two frames.
  static Circle[] detectGrid(Bitmap a,Bitmap b){
+ // On foldables and compatibility-mode displays, search inside the visible game first.
+ // All returned centres and diameters are mapped back to the original full display.
+ Rect ra=ScreenGeometry.viewport(a),rb=ScreenGeometry.viewport(b);
+ if(ScreenGeometry.inset(ra,a)&&ScreenGeometry.inset(rb,b)&&ScreenGeometry.agrees(ra,rb,a.getWidth(),a.getHeight())){
+ Bitmap ca=null,cb=null;try{
+ ca=ScreenGeometry.crop(a,ra);cb=ScreenGeometry.crop(b,ra);Circle[] local=detectGridCore(ca,cb);
+ int count=0;for(Circle c:local)if(c!=null)count++;
+ if(count>=5){Circle[] mapped=new Circle[9];for(int i=0;i<9;i++){Circle c=local[i];if(c!=null)mapped[i]=new Circle((ra.left+c.x*ra.width())/a.getWidth(),(ra.top+c.y*ra.height())/a.getHeight(),c.d*ra.width()/a.getWidth());}return mapped;}
+ }finally{if(ca!=null&&ca!=a)ca.recycle();if(cb!=null&&cb!=b)cb.recycle();}
+ }
+ return detectGridCore(a,b);
+ }
+ private static Circle[] detectGridCore(Bitmap a,Bitmap b){
  float aspect=a.getWidth()/(float)a.getHeight(),heightScale=2.16667f/aspect;
  float best=-1;Circle[] result=new Circle[9];float sxBest=1,syBest=1,dxBest=0,dyBest=0;
  if(Math.abs(aspect-2.16667f)<.06f){int count=0;for(int j=0;j<9;j++){Circle c=locateCircle(a,.772f+.071f*(j%3),.192f+.154f*(j/3));if(c!=null&&rim(b,c.x,c.y,c.d)>=6){result[j]=c;count++;}}if(count>=5)return result;result=new Circle[9];}
