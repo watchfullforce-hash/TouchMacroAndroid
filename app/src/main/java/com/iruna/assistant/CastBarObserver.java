@@ -13,6 +13,7 @@ final class CastBarObserver {
  private static boolean cyan(int c){int r=Color.red(c),g=Color.green(c),b=Color.blue(c);return g>85&&b>85&&g-r>40&&b-r>35&&Math.abs(g-b)<65;}
  private static boolean dark(int c){return Math.max(Color.red(c),Math.max(Color.green(c),Color.blue(c)))<48;}
  private static int pixel(Bitmap b,float x,float y){return b.getPixel(Math.max(0,Math.min(b.getWidth()-1,Math.round(x))),Math.max(0,Math.min(b.getHeight()-1,Math.round(y))));}
+ private static final float[] SAMPLE_ROWS={.32f,.50f,.68f};
  private interface Pixels{int get(float x,float y);}
  private static final class Candidate{RectF box;int percent;float score;Candidate(RectF r,int p,float s){box=r;percent=p;score=s;}}
  private Candidate search(Bitmap b,Rect v){
@@ -26,7 +27,7 @@ final class CastBarObserver {
     int n=48,fill=0,black=0,edge=0;boolean ended=false;int holes=0;
     for(int k=0;k<n;k++){
      float px=l+bw*(k+.5f)/n;int c=0,d=0;
-     for(float f:new float[]{.32f,.50f,.68f}){int p=pixel(b,px,t+bh*f);if(cyan(p))c++;if(dark(p))d++;}
+     for(float f:SAMPLE_ROWS){int p=pixel(b,px,t+bh*f);if(cyan(p))c++;if(dark(p))d++;}
      if(c>=2){if(ended){holes++;}else fill++;}else{ended=true;if(d>=2)black++;}
      if(dark(pixel(b,px,t+bh*.04f)))edge++;if(dark(pixel(b,px,bot-bh*.04f)))edge++;
     }
@@ -49,7 +50,7 @@ final class CastBarObserver {
  float x=l+dx*bw,y=t+dy*bh;int fill=0,darkRest=0,edge=0,holes=0;boolean ended=false;
  for(int k=0;k<48;k++){
  float px=x+bw*(k+.5f)/48;int c=0,d=0;
- for(float frac:new float[]{.32f,.50f,.68f}){int p=pixels.get(px,y+bh*frac);if(cyan(p))c++;if(dark(p))d++;}
+ for(float frac:SAMPLE_ROWS){int p=pixels.get(px,y+bh*frac);if(cyan(p))c++;if(dark(p))d++;}
  if(c>=2){if(ended)holes++;else fill++;}else{ended=true;if(d>=2)darkRest++;}
  if(dark(pixels.get(px,y+bh*.04f)))edge++;if(dark(pixels.get(px,y+bh*.96f)))edge++;
  }
