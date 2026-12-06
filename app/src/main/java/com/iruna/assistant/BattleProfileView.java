@@ -19,14 +19,14 @@ final class BattleProfileView extends LinearLayout {
  BattleProfileView(Context c,Runnable[] actions){
  super(c);assign=actions;capture=(Capture)c;wiki=new WikiCatalog(c);prefs=c.getSharedPreferences("smart_battle_profile",0);job=prefs.getString("class","Adventurer");setOrientation(VERTICAL);setPadding(dp(4),dp(4),dp(4),dp(4));setBackground(bg(0xff0b100e,0xff0b100e));
  TextView heading=label("Shortcut studio",fg,22);heading.setTypeface(Typeface.DEFAULT_BOLD);addView(heading);
- addView(label("Pick your class, then scan the shortcuts visible in game.",muted,12));
+ addView(label("Shortcuts are scanned automatically when the game opens. Choose your class only if you want skill-name suggestions.",muted,12));
  profile=prefs.getInt("profile",0);if(profile<0||profile>2)profile=0;
- LinearLayout profiles=new LinearLayout(c);profiles.setOrientation(HORIZONTAL);addView(profiles);Button[] buttons=new Button[3];
+ LinearLayout profiles=new LinearLayout(c);profiles.setOrientation(HORIZONTAL);addView(profiles);profiles.setVisibility(GONE);Button[] buttons=new Button[3];
  for(int i=0;i<3;i++){final int p=i;Button b=button("Profile "+(i+1));buttons[i]=b;profiles.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setTextColor(i==profile?green:fg);b.setOnClickListener(v->{if(p==profile)return;saveProfile();closeChoices();for(int k=0;k<5;k++)capture.clearProfileShortcut(k);profile=p;job=prefs.getString("saved:"+p+":class","Adventurer");SharedPreferences.Editor ed=prefs.edit().putInt("profile",p).putString("class",job);for(int k=0;k<5;k++)ed.putString(job+":"+k,prefs.getString("saved:"+p+":"+k,"Not selected"));ed.apply();for(int k=0;k<3;k++)buttons[k].setTextColor(k==profile?green:fg);renderClass();render();});}
- addView(label("CHARACTER CLASS",muted,12));
+ addView(label("CHARACTER CLASS · OPTIONAL",muted,12));
  slots=new LinearLayout(c);slots.setOrientation(VERTICAL);
  classArea=new LinearLayout(c);classArea.setOrientation(VERTICAL);addView(classArea);renderClass();
- Button inventoryScan=button("⌖  Scan visible shortcuts");inventoryScan.setTextColor(0xff071c12);inventoryScan.setBackground(bg(green,green));addView(inventoryScan);inventoryStatus=label("Choose your class and scan the screen",muted,12);addView(inventoryStatus);inventoryArea=new LinearLayout(c);inventoryArea.setOrientation(VERTICAL);addView(inventoryArea);inventoryScan.setOnClickListener(v->scanInventory());
+ Button inventoryScan=button("⌖  Refresh detected shortcuts");inventoryScan.setTextColor(0xff071c12);inventoryScan.setBackground(bg(green,green));addView(inventoryScan);inventoryStatus=label("Waiting for the automatic game scan",muted,12);addView(inventoryStatus);inventoryArea=new LinearLayout(c);inventoryArea.setOrientation(VERTICAL);addView(inventoryArea);inventoryScan.setOnClickListener(v->scanInventory());
  Button manual=button("Manual skill setup ▾");addView(manual);LinearLayout manualArea=new LinearLayout(c);manualArea.setOrientation(VERTICAL);manualArea.setVisibility(GONE);addView(manualArea);manual.setOnClickListener(v->{boolean show=manualArea.getVisibility()!=VISIBLE;manualArea.setVisibility(show?VISIBLE:GONE);manual.setText(show?"Manual skill setup ▴":"Manual skill setup ▾");});
  setupStatus=label("Select skills to begin",muted,12);manualArea.addView(setupStatus);
  Button scanAll=button("Scan selected skills");scanAll.setTextColor(green);manualArea.addView(scanAll);scanAll.setOnClickListener(v->scanSelected());
@@ -37,6 +37,7 @@ final class BattleProfileView extends LinearLayout {
  String msg=selected==0?"1. Choose your skills below":review>0?"3. Review "+review+" outlined match"+(review==1?"":"es")+" below, then save":ready==selected?"Setup ready · "+ready+"/"+selected+" selected shortcuts saved":"2. "+ready+"/"+selected+" selected shortcuts saved";
  if(!msg.contentEquals(setupStatus.getText()))setupStatus.setText(msg);
  saveMatches.setVisibility(review>0&&reviewRequested?VISIBLE:GONE);}
+ void autoScan(){scanInventory();}
  private void scanInventory(){
  closeChoices();closeRoleMenu();inventoryRefresh.clear();inventoryArea.removeAllViews();inventoryStatus.setText("Scanning visible shortcut icons…");final String scanJob=job;final int scanProfile=profile;
  java.util.LinkedHashMap<String,Bitmap> refs=new java.util.LinkedHashMap<>();for(String skill:wiki.skills(job).keySet()){Bitmap b=referenceIcon(skill);if(b!=null)refs.put(skill,b);}
@@ -80,7 +81,7 @@ final class BattleProfileView extends LinearLayout {
  });
  }
  refreshInventoryRoles();
- inventoryArea.addView(label("Tap the correct captured icon, choose its role, then enable it in Battle. Scan again if you change shortcut pages. Existing roles are replaced only when you choose them.",muted,11));
+ inventoryArea.addView(label("Choose each role once. The assistant remembers the captured icon and tries to restore its position on future sessions. Review unmatched roles and enable them in Battle. Refresh after changing shortcut pages.",muted,11));
  });
  }
  private void closeRoleMenu(){if(openRoleMenu!=null){openRoleMenu.setVisibility(GONE);openRoleMenu=null;}}
@@ -88,7 +89,7 @@ final class BattleProfileView extends LinearLayout {
  private Bitmap referenceIcon(String skill){Bitmap learned=capture.learnedIcon(job,skill);return learned!=null?learned:wiki.icon(job,skill);}
  private void scanSelected(){closeChoices();Bitmap[] icons=new Bitmap[5];boolean found=false;reviewRequested=true;for(int i=0;i<5;i++){String skill=prefs.getString(job+":"+i,"Not selected");icons[i]=referenceIcon(skill);confirms[i].setVisibility(GONE);confirms[i].setOnClickListener(null);previews[i].setVisibility(GONE);states[i].setText(icons[i]!=null?"Ready to scan":skill.equals("Not selected")?"Not selected":"No reference icon; use Teach from game.");found|=icons[i]!=null;}if(found)capture.scanSlots(icons,states.clone(),previews.clone(),confirms.clone());else Toast.makeText(getContext(),"Choose skills with reference icons, or use manual assignment",Toast.LENGTH_LONG).show();refreshSetup();}
  private void saveProfile(){SharedPreferences.Editor ed=prefs.edit().putString("saved:"+profile+":class",job);for(int i=0;i<5;i++)ed.putString("saved:"+profile+":"+i,prefs.getString(job+":"+i,"Not selected"));ed.apply();}
- private void renderClass(){classArea.removeAllViews();picker(classArea,job,SkillCatalog.CLASSES,s->{if(!job.equals(s)){for(int i=0;i<5;i++)capture.clearProfileShortcut(i);job=s;prefs.edit().putString("class",job).apply();saveProfile();render();}});}
+ private void renderClass(){classArea.removeAllViews();picker(classArea,job,SkillCatalog.CLASSES,s->{if(!job.equals(s)){for(int i=0;i<5;i++)capture.clearProfileShortcut(i);job=s;prefs.edit().putString("class",job).apply();saveProfile();render();capture.nextAutoScan=0;capture.layoutReady=false;}});}
  void closeSearch(){closeChoices();closeRoleMenu();}
  interface Choice{void selected(String s);}
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -114,7 +115,7 @@ final class BattleProfileView extends LinearLayout {
  }
  private void renderChoices(Button trigger){Object draw=trigger.getTag();if(draw instanceof Runnable)((Runnable)draw).run();}
  private void render(){
- if(inventoryArea!=null){closeRoleMenu();inventoryRefresh.clear();inventoryArea.removeAllViews();inventoryStatus.setText("Scan visible shortcuts for "+job);}renderManual();}
+ if(inventoryArea!=null){closeRoleMenu();inventoryRefresh.clear();inventoryArea.removeAllViews();inventoryStatus.setText("Waiting for automatic scan · "+job);}renderManual();}
  private void renderManual(){closeChoices();reviewRequested=false;slots.removeAllViews();String[] names={"Attack","Buff 1","Buff 2","Buff 3","Heal · Highest priority"};int[] colors={0xffff9999,0xffc4a5ff,0xffc4a5ff,0xffc4a5ff,green};
  for(int i=0;i<5;i++){final int index=i;final String key=job+":"+i;LinearLayout card=new LinearLayout(getContext());card.setOrientation(VERTICAL);card.setPadding(dp(9),dp(6),dp(9),dp(6));card.setBackground(bg(0xff151e19,0xff293b31));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);slots.addView(card,lp);TextView title=label(names[i],colors[i],15);title.setTypeface(Typeface.DEFAULT_BOLD);card.addView(title);
  String value=prefs.getString(key,"Not selected");TextView state=label(capture.shortcutAssigned(index)?"Shortcut saved · ready to enable":value.equals("Not selected")?"Choose a skill":"Find or assign shortcut",muted,12);
