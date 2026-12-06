@@ -31,7 +31,7 @@ final class InventoryPanel extends LinearLayout {
    Button keep=button("Always keep",()->{String n=name.getText().toString();if(!InventoryRules.valid(n)){name.setError("Enter an item name");return;}InventoryRules.rule(prefs,n,"keep");name.setText("");});
    Button discard=button("Approve discard",()->{String n=name.getText().toString();if(!InventoryRules.valid(n)){name.setError("Enter an item name");return;}InventoryRules.rule(prefs,n,"discard");name.setText("");});
    buttons.addView(keep,new LayoutParams(0,-2,1));buttons.addView(discard,new LayoutParams(0,-2,1));
-   addView(button("Record a manual discard",()->{String n=name.getText().toString();if(!InventoryRules.valid(n)){name.setError("Enter the discarded item name");return;}InventoryRules.observe(prefs,n,"Manually reported");name.setText("");}));
+   EditText quantity=new EditText(c);quantity.setSingleLine(true);quantity.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);quantity.setHint("Discarded stack quantity (optional)");quantity.setTextColor(EmeraldUi.TEXT);quantity.setHintTextColor(EmeraldUi.MUTED);addView(quantity);addView(button("Record a manual discard",()->{String n=name.getText().toString();if(!InventoryRules.valid(n)){name.setError("Enter the discarded item name");return;}int q=0;String value=quantity.getText().toString().trim();if(!value.isEmpty()){try{q=Integer.parseInt(value);}catch(Exception ignored){}if(q<1||q>99){quantity.setError("Enter 1–99 per stack");return;}}InventoryRules.observe(prefs,n,"Manually reported",q);name.setText("");quantity.setText("");}));
   }else addView(label("Add item names from the main app's Settings. Existing rules can also be changed below.",EmeraldUi.MUTED,12,false));
   LinearLayout tabs=new LinearLayout(c);addView(tabs);
   String[] labels={"Visible","History","Keep","Discard"};
@@ -56,7 +56,7 @@ final class InventoryPanel extends LinearLayout {
    LinearLayout card=new LinearLayout(getContext());card.setOrientation(VERTICAL);card.setPadding(dp(8),dp(4),dp(8),dp(6));card.setBackground(EmeraldUi.glass(getContext(),0xff071c13,0xff286348,14));LayoutParams lp=new LayoutParams(-1,-2);lp.topMargin=dp(6);items.addView(card,lp);
    card.addView(label(name,EmeraldUi.TEXT,15,true));
    String info=rule.equals("keep")?"Protected":rule.equals("discard")?"Approved for future discard":"Review / untouched";
-   if(tab==0)info+=" · observed stack: "+entry.optInt("quantity")+" (last scan)";if(tab==1)info+=" · "+entry.optString("source")+"\nLast recorded "+java.text.DateFormat.getDateTimeInstance().format(new Date(entry.optLong("last")))+" · quantity unknown";
+   if(tab==0)info+=" · observed stack: "+entry.optInt("quantity")+" (last scan)";if(tab==1)info+=" · "+entry.optString("source")+"\nLast recorded "+java.text.DateFormat.getDateTimeInstance().format(new Date(entry.optLong("last")))+(entry.optInt("lastQuantity")>0?" · stack "+entry.optInt("lastQuantity"):" · quantity unknown")+(entry.optLong("reportedQuantity")>0?"\nManually reported total: "+entry.optLong("reportedQuantity"):"");
    card.addView(label(info,EmeraldUi.MUTED,11,false));
    LinearLayout actions=new LinearLayout(getContext());card.addView(actions);
    actions.addView(button("Keep",()->InventoryRules.rule(prefs,name,"keep")),new LayoutParams(0,-2,1));
