@@ -70,15 +70,16 @@ final class IconLocator {
  Match m=new Match(bx,by,bd,bd*aspect,best,best-Math.max(0,second),preview);m.core=bc;return m;
  }
  static final class Circle{final float x,y,d;Circle(float x,float y,float d){this.x=x;this.y=y;this.d=d;}}
- static Circle locateCircle(Bitmap f,float baseX,float baseY){
+ static Circle locateCircle(Bitmap f,float baseX,float baseY){return locateCircle(f,baseX,baseY,.046f);}
+ static Circle locateCircle(Bitmap f,float baseX,float baseY,float expected){
  float aspect=f.getWidth()/(float)f.getHeight(),bx=0,by=0,bd=0;double best=-1;int hits=0;
- for(int ix=-3;ix<=3;ix++)for(int iy=-3;iy<=3;iy++)for(float d:new float[]{.042f,.044f,.046f,.048f,.050f}){
+ for(int ix=-3;ix<=3;ix++)for(int iy=-3;iy<=3;iy++)for(float d:new float[]{expected*.91f,expected*.96f,expected,expected*1.04f,expected*1.09f}){
  float x=baseX+ix*.0015f,y=baseY+iy*.0015f*aspect;int ring=rim(f,x,y,d);if(ring<7)continue;
  double edge=0;int count=0;
  for(int k=0;k<24;k++){double angle=k*Math.PI/12;if(angle>.30&&angle<1.35)continue;float dx=(float)Math.cos(angle)*d/2,dy=(float)Math.sin(angle)*d/2*aspect;
  int center=luma(pixelAt(f,x+dx,y+dy)),inner=luma(pixelAt(f,x+dx*.85f,y+dy*.85f)),outer=luma(pixelAt(f,x+dx*1.14f,y+dy*1.14f));
  edge+=Math.max(0,Math.min(100,center-(inner+outer)*.5));count++;}
- double score=edge/count-.8*(Math.abs(ix)+Math.abs(iy))-.4*Math.abs(d-.046f)/.002f;
+ double score=edge/count+ring*.8-.8*(Math.abs(ix)+Math.abs(iy))-.4*Math.abs(d-expected)/Math.max(.001f,expected*.043f);
  if(score>best){best=score;hits=ring;bx=x;by=y;bd=d;}
  }
  return hits>=7?new Circle(bx,by,bd):null;
@@ -92,21 +93,47 @@ final class IconLocator {
  static ArrayList<VisibleSkill> inventory(Bitmap first,Bitmap second,Map<String,Bitmap> refs){
  ArrayList<VisibleSkill> out=new ArrayList<>();if(first==null||second==null||first.getWidth()!=second.getWidth()||first.getHeight()!=second.getHeight()||first.getWidth()<=first.getHeight())return out;
  LinkedHashMap<String,int[]> templates=new LinkedHashMap<>();for(Map.Entry<String,Bitmap> e:refs.entrySet()){int[] t=gridTemplate(e.getValue());if(t!=null)templates.put(e.getKey(),t);}
- for(int row=0;row<3;row++)for(int col=0;col<3;col++){
- Circle c=locateCircle(first,.772f+.071f*col,.192f+.154f*row);if(c==null||rim(second,c.x,c.y,c.d)<6)continue;
- Bitmap image=learnIcon(first,c.x,c.y);if(image==null)continue;
+ Circle[] grid=detectGrid(first,second);
+ for(int index=0;index<9;index++){
+ Circle c=grid[index];if(c==null)continue;
+ Bitmap image=cropCircle(first,c);if(image==null)continue;
  String name="",alternative="";double best=-1,next=-1,verification=-1;
  for(Map.Entry<String,int[]> e:templates.entrySet()){
  double score=-1,verified=-1;for(float factor:new float[]{.60f,.72f,.80f,.88f,.96f,1.04f}){double a=gridScore(first,e.getValue(),c.x,c.y,c.d*factor),b=gridScore(second,e.getValue(),c.x,c.y,c.d*factor);double combined=Math.min(a,b);if(combined>score){score=combined;verified=b;}}
  if(score>best){next=best;alternative=name;best=score;name=e.getKey();verification=verified;}else if(score>next){next=score;alternative=e.getKey();}
  }
- out.add(new VisibleSkill(row*3+col+1,c,image,name,alternative,best,best-Math.max(0,next),verification));
+ out.add(new VisibleSkill(index+1,c,image,name,alternative,best,best-Math.max(0,next),verification));
  }
  return out;
  }
+ // Search layout hypotheses anchored to the right edge; require multiple matching rims on two frames.
+ static Circle[] detectGrid(Bitmap a,Bitmap b){
+ float aspect=a.getWidth()/(float)a.getHeight(),heightScale=2.16667f/aspect;
+ float best=-1;Circle[] result=new Circle[9];float sxBest=1,syBest=1,dxBest=0,dyBest=0;
+ for(float scale:new float[]{1,heightScale,(1+heightScale)/2})for(float zoom:new float[]{.85f,1f,1.15f})for(float dx:new float[]{-.025f,0,.025f})for(float dy:new float[]{-.025f,0,.025f}){
+ float sx=scale*zoom,sy=sx/heightScale;float diameter=.046f*sx;
+ if(diameter>.12f||diameter<.025f)continue;
+ float score=0;int count=0;
+ for(int j=0;j<9;j++){float x=1-(1-(.772f+.071f*(j%3)))*sx+dx,y=(.192f+.154f*(j/3))*sy+dy;if(x<.45f||x>.98f||y<.08f||y>.86f)continue;
+ int hit=Math.min(rim(a,x,y,diameter),rim(b,x,y,diameter));if(hit>=7){count++;score+=hit;}}
+ score+=count*12-Math.abs(zoom-1)*4;
+ if(count>=5&&score>best){best=score;sxBest=sx;syBest=sy;dxBest=dx;dyBest=dy;}
+ }
+ // Original geometry remains a candidate on the supported baseline layout.
+ if(best<0&&Math.abs(aspect-2.16667f)>.08f)return result;
+ int count=0;for(int j=0;j<9;j++){float x=1-(1-(.772f+.071f*(j%3)))*sxBest+dxBest,y=(.192f+.154f*(j/3))*syBest+dyBest;
+ Circle c=locateCircle(a,x,y,.046f*sxBest);if(c!=null&&rim(b,c.x,c.y,c.d)>=7){result[j]=c;count++;}}
+ return count>=5?result:new Circle[9];
+ }
+ static double learnedSimilarity(Bitmap a,Bitmap b){
+ Bitmap p=Bitmap.createScaledBitmap(a,16,16,true),q=Bitmap.createScaledBitmap(b,16,16,true);double delta=0,edge=0;int n=0;
+ for(int y=2;y<14;y++)for(int x=2;x<14;x++){if((x-7.5)*(x-7.5)+(y-7.5)*(y-7.5)>36)continue;int u=p.getPixel(x,y),v=q.getPixel(x,y);delta+=distance(u,v);edge+=Math.abs(luma(u)-luma(p.getPixel(x+1,y))-luma(v)+luma(q.getPixel(x+1,y)));n++;}
+ if(p!=a)p.recycle();if(q!=b)q.recycle();return 100*(1-.7*delta/(765*n)-.3*edge/(510*n));
+ }
  static Bitmap learnIcon(Bitmap f,float x,float y){
  if(f==null||f.getWidth()<=f.getHeight())return null;Circle circle=locateCircle(f,x,y);
- if(circle==null)return null;
+ if(circle==null)return null;return cropCircle(f,circle);}
+ static Bitmap cropCircle(Bitmap f,Circle circle){
  int size=Math.max(12,Math.round(circle.d*f.getWidth()*.80f));int left=Math.round(circle.x*f.getWidth()-size/2f),top=Math.round(circle.y*f.getHeight()-size/2f);
  if(left<0||top<0||left+size>f.getWidth()||top+size>f.getHeight())return null;
  Bitmap crop=Bitmap.createBitmap(f,left,top,size,size);Bitmap scaled=Bitmap.createScaledBitmap(crop,48,48,true);if(crop!=f&&crop!=scaled)crop.recycle();return scaled;
