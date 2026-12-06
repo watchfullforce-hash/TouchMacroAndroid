@@ -38,6 +38,27 @@ public class CastGateTest {
  eq(CastGate.WAIT,g.poll(5600,5600,false,true,5500));
  eq(CastGate.WAIT,g.poll(5700,5600,false,true,5500));
  eq(CastGate.COMPLETE,g.poll(5800,5800,false,true,5500));
+ // A long capture gap must not turn one clear frame into a completed cycle.
+ g.reset();
+ eq(CastGate.WAIT,g.poll(6000,6000,false,true));
+ eq(CastGate.WAIT,g.poll(6500,6500,false,true));
+ eq(CastGate.READY,g.poll(6650,6650,false,true));
+ eq(CastGate.WAIT,g.poll(6700,6500,false,true));
+ // Exercise a prolonged session including short and interrupted observations.
+ g.reset();
+ long t=10000;
+ eq(CastGate.WAIT,g.poll(t,t,false,true));
+ eq(CastGate.READY,g.poll(t+150,t+150,false,true));
+ t+=150;
+ for(int i=0;i<10000;i++){
+  g.begin(t);
+  eq(CastGate.WAIT,g.poll(t+100,t+100,true,true));
+  eq(CastGate.WAIT,g.poll(t+150,t+150,false,true));
+  eq(CastGate.WAIT,g.poll(t+200,t+200,true,true));
+  eq(CastGate.WAIT,g.poll(t+300,t+300,false,true));
+  eq(CastGate.COMPLETE,g.poll(t+450,t+450,false,true));
+  t+=450;
+ }
  System.out.println("CastGate tests passed");
  }
 }
