@@ -9,7 +9,7 @@ final class CastBarObserver {
   String label(){return phase+" ~"+percent+"%";}
  }
  private Reading previous;
- private int previousEpoch=-1;private RectF locked;private int lockedWidth,lockedHeight;private long lastSearch;volatile long lastSeen=0,fastSamples=0,fullSearches=0;volatile RectF trackedBox;volatile int trackedEpoch=-1;volatile long lastScan=0,recoveries=0,misses=0;private long lastLocalSearch;
+ private int previousEpoch=-1;private RectF locked;private int lockedWidth,lockedHeight;private long lastSearch;volatile long lastSeen=0,fastSamples=0,fullSearches=0;volatile RectF trackedBox;volatile int trackedEpoch=-1;volatile long lastScan=0,recoveries=0,misses=0;private long lastLocalSearch;private Rect cachedViewport;
  private static boolean cyan(int c){int r=Color.red(c),g=Color.green(c),b=Color.blue(c);return g>85&&b>85&&g-r>40&&b-r>35&&Math.abs(g-b)<65;}
  private static boolean dark(int c){return Math.max(Color.red(c),Math.max(Color.green(c),Color.blue(c)))<48;}
  private static int pixel(Bitmap b,float x,float y){return b.getPixel(Math.max(0,Math.min(b.getWidth()-1,Math.round(x))),Math.max(0,Math.min(b.getHeight()-1,Math.round(y))));}
@@ -38,8 +38,9 @@ final class CastBarObserver {
    }
   }return best;
  }
+ void resetTracking(){previousEpoch=-1;locked=null;previous=null;trackedBox=null;trackedEpoch=-1;cachedViewport=null;lastSearch=0;lastLocalSearch=0;lastSeen=0;misses=0;}
  private void prepare(int w,int h,int epoch){
- if(previousEpoch!=epoch||lockedWidth!=w||lockedHeight!=h){previous=null;locked=null;trackedBox=null;lastSeen=0;lastSearch=0;lastLocalSearch=0;trackedEpoch=-1;previousEpoch=epoch;lockedWidth=w;lockedHeight=h;}
+ if(previousEpoch!=epoch||lockedWidth!=w||lockedHeight!=h){previous=null;locked=null;trackedBox=null;lastSeen=0;lastSearch=0;lastLocalSearch=0;trackedEpoch=-1;cachedViewport=null;previousEpoch=epoch;lockedWidth=w;lockedHeight=h;}
  }
  boolean isLocked(int w,int h,int epoch){return locked!=null&&lockedWidth==w&&lockedHeight==h&&previousEpoch==epoch;}
  private Candidate sampleLocked(Pixels pixels,int w,int h,boolean wider){
@@ -100,10 +101,10 @@ final class CastBarObserver {
  java.nio.ByteBuffer buf=plane.getBuffer();int stride=plane.getRowStride(),pixelStride=plane.getPixelStride(),base=buf.position(),limit=buf.limit();
  if(pixelStride<4||stride<=0)return null;
  fastSamples++;
- return track((x,y)->{int xx=Math.max(0,Math.min(w-1,Math.round(x))),yy=Math.max(0,Math.min(h-1,Math.round(y)));int i=base+yy*stride+xx*pixelStride;if(i<base||i+2>=limit)return 0;return 0xff000000|((buf.get(i)&255)<<16)|((buf.get(i+1)&255)<<8)|(buf.get(i+2)&255);},w,h,now,epoch,null);
+ return track((x,y)->{int xx=Math.max(0,Math.min(w-1,Math.round(x))),yy=Math.max(0,Math.min(h-1,Math.round(y)));int i=base+yy*stride+xx*pixelStride;if(i<base||i+2>=limit)return 0;return 0xff000000|((buf.get(i)&255)<<16)|((buf.get(i+1)&255)<<8)|(buf.get(i+2)&255);},w,h,now,epoch,cachedViewport);
  }
  Reading observe(Bitmap b,long now,int epoch){
  if(b==null||b.getWidth()<=b.getHeight())return null;
- Rect viewport=ScreenGeometry.viewport(b);return track((x,y)->pixel(b,x,y),b.getWidth(),b.getHeight(),now,epoch,ScreenGeometry.inset(viewport,b)?viewport:null);
+ prepare(b.getWidth(),b.getHeight(),epoch);Rect viewport=ScreenGeometry.viewport(b);cachedViewport=ScreenGeometry.inset(viewport,b)?viewport:null;return track((x,y)->pixel(b,x,y),b.getWidth(),b.getHeight(),now,epoch,cachedViewport);
  }
 }
