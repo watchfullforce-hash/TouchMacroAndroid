@@ -1,4 +1,4 @@
 plugins { id 'com.android.application' version '8.7.3' }
-android { namespace 'com.iruna.assistant'; compileSdk 35; defaultConfig { applicationId 'com.iruna.assistant'; minSdk 26; targetSdk 34; versionCode 73; versionName '0.3.73' } }
+android { namespace 'com.iruna.assistant'; compileSdk 35; defaultConfig { applicationId 'com.iruna.assistant'; minSdk 26; targetSdk 34; versionCode 74; versionName '0.3.74' } }
 
 dependencies { implementation "com.google.mlkit:text-recognition:16.0.1" }
