@@ -163,10 +163,50 @@ function adminPage(key,{page,esc}) {
     <section class="card" id="clan-admin-data">${views[key]()}</section>`);
 }
 
-export const version = '0.1.3';
+const manageStyles = `<style>
+.management-controls {margin-top:1rem}
+.management-controls form {display:flex;gap:.85rem;flex-wrap:wrap;align-items:end;margin:.9rem 0}
+.management-controls label {display:grid;gap:.35rem;color:var(--muted);font-size:.88rem}
+.management-controls input,.management-controls select {
+  background:var(--canvas);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.6rem
+}
+.management-controls button {background:var(--gold);color:var(--gold-text);border-color:var(--gold)}
+</style>`;
+
+function managementPanel(key,{esc,management,csrf,notice}) {
+  if (!['clan-events','settings','weekly-reports'].includes(key)) return '';
+  const result = notice ? `<p role="status">${esc(notice.message)}</p>` : '';
+  let data;
+  try { data=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8')); }
+  catch { return result; }
+  if (!management) return '<p>Management controls are waiting for the bot.</p>'+result;
+
+  const options=(values,current)=>values.map(([value,caption])=>
+    `<option value="${esc(value)}"${String(value)===String(current)?' selected':''}>${esc(caption)}</option>`
+  ).join('');
+  const toggle=value=>options([[1,'Enabled'],[0,'Paused']],value?1:0);
+  const form=(action,fields,label)=>`<form method="post" action="/manage">
+    <input type="hidden" name="csrf" value="${esc(csrf)}"><input type="hidden" name="action" value="${action}">
+    ${fields}<button type="submit">${label}</button></form>`;
+  const controls={
+    settings:()=>form('loot-mode',`<label>Loot mode <select name="mode">${options([
+      ['observe','Observe'],['replace','Replace approved loot posts']
+    ],data.settings.mode)}</select></label>`,'Save loot mode'),
+    'clan-events':()=>form('events-schedule',`<label>Discord event posts <select name="enabled">${toggle(data.events?.enabled??true)}</select></label>
+      <label>Check for standings every <select name="minutes">${options([5,15,30,60].map(n=>[n,n+' minutes']),data.events?.minutes??15)}</select></label>`,'Save event schedule')
+      +form('events-refresh','','Refresh Discord standings'),
+    'weekly-reports':()=>form('report-schedule',`<label>Report schedule <select name="enabled">${toggle(data.weekly?.enabled)}</select></label>
+      <label>Posting day <select name="weekday">${options(days.map((day,index)=>[index,day]),data.weekly?.weekday??0)}</select></label>
+      <label>Posting time (UK) <input type="time" name="time" value="${esc(data.weekly?.time||'09:00')}" required></label>`,'Save report schedule')
+  };
+  return `${manageStyles}<section class="card management-controls"><h2>Manage</h2>${result}${controls[key]()}</section>`;
+}
+
+
+export const version = '0.1.4';
 export const routes = Object.fromEntries(areas.map(([key])=>[
   '/'+key,context=>{
-    const themed = {...context,page:(content,status)=>context.page(theme+content,status)};
+    const themed = {...context,page:(content,status)=>context.page(theme+content+managementPanel(key,context),status)};
     return key==='clan-events' ? clanEvents(themed) : adminPage(key,themed);
   }
 ]));
