@@ -49,12 +49,68 @@ const areas = [
   ['audit-log','Audit Log','Recent bot administration activity'],
 ];
 
+const theme = `<style>
+:root{
+  color-scheme:dark;
+  --canvas:#101318;
+  --surface:#191e26;
+  --line:#303945;
+  --ink:#f3f5f7;
+  --muted:#b4bfcc;
+  --gold:#ecc67d;
+  --gold-text:#231906;
+}
+body{background:var(--canvas);color:var(--ink);font-family:system-ui,sans-serif}
+body>header{
+  color:var(--gold);background:#141820;border-color:var(--line);
+  font-size:.83rem;letter-spacing:.12em;padding:1.15rem clamp(1rem,4vw,2.5rem)
+}
+main{max-width:1160px;padding:clamp(1.4rem,4vw,3rem) clamp(1rem,3vw,2rem)}
+h1{font-size:clamp(1.9rem,4vw,2.65rem);letter-spacing:-.045em;line-height:1.12}
+h2{font-size:1.15rem;letter-spacing:-.02em}
+h3{font-size:1.05rem}
+p{color:var(--muted)}
+small{color:var(--gold);font-size:.76rem;letter-spacing:.06em}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(1rem,2.6vw,1.5rem)}
+a,button{
+  border:1px solid #475366;background:#26303d;color:var(--ink);
+  border-radius:8px;padding:.61rem .9rem;font:650 .88rem/1.3 system-ui,sans-serif
+}
+a:hover,button:hover{background:#313e4e;border-color:#64748b}
+a:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+a[href="/website-updates"]{background:var(--gold);border-color:var(--gold);color:var(--gold-text)}
+a[href="/website-updates"]:hover{background:#f3d29a}
+footer{border-top:1px solid var(--line);padding-top:1rem;color:var(--muted)}
+main:has(#escapers-sections)>#bot-update,
+main:has(#escapers-sections)>.grid:not(#escapers-sections),
+main:has(#escapers-sections)>.grid:not(#escapers-sections)+p{display:none}
+main:has(#escapers-sections)>p:has(>a[href="/website-updates"]){margin:1.35rem 0}
+main:has(#escapers-sections)>form{margin-top:1.5rem}
+#escapers-sections{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:.85rem;margin-top:.65rem}
+#escapers-sections .card{display:flex;flex-direction:column;align-items:flex-start;gap:.65rem}
+#escapers-sections h3,#escapers-sections p{margin:0}
+#escapers-sections p{font-size:.92rem;line-height:1.45;margin-bottom:.45rem}
+#escapers-sections a{margin-top:auto;text-decoration:none}
+#escapers-sections a span{margin-left:.35rem;color:var(--gold)}
+#escapers-section-title{margin-top:1.8rem;margin-bottom:.6rem}
+#clan-admin-data{overflow-x:auto}
+#clan-admin-data a{padding:.4rem .55rem}
+th,td{border-color:var(--line);padding:.62rem .45rem}
+th{color:var(--muted);font-size:.81rem}
+tbody tr:nth-child(odd){background:#ffffff04}
+@media (max-width:520px){
+  body>header{padding:.9rem 1rem}
+  main{padding-top:1.25rem}
+  #escapers-sections{gap:.65rem}
+  th,td{padding:.5rem .3rem}
+}
+</style>`;
+
 export function dashboard() {
-  return `<style>main:has(#clan-dashboard-cards) > .grid:not(#clan-dashboard-cards),
-    main:has(#clan-dashboard-cards) > .grid:not(#clan-dashboard-cards) + p{display:none}
-    #clan-admin-data{overflow-x:auto} #clan-admin-data a{padding:.35rem .65rem}</style>
-    <div class="grid" id="clan-dashboard-cards">${areas.map(([path,title,desc]) =>
-      `<section class="card"><h2>${title}</h2><p>${desc}</p><a href="/${path}">Open ${title}</a></section>`
+  return `${theme}<h2 id="escapers-section-title">Clan management</h2>
+    <div class="grid" id="escapers-sections" aria-labelledby="escapers-section-title">${areas.map(([path,title,desc]) =>
+      `<section class="card"><h3>${title}</h3><p>${desc}</p>
+        <a href="/${path}" aria-label="Open ${title}">Open <span aria-hidden="true">→</span></a></section>`
     ).join('')}</div>`;
 }
 
@@ -107,8 +163,11 @@ function adminPage(key,{page,esc}) {
     <section class="card" id="clan-admin-data">${views[key]()}</section>`);
 }
 
-export const version = '0.1.2';
+export const version = '0.1.3';
 export const routes = Object.fromEntries(areas.map(([key])=>[
-  '/'+key,key==='clan-events' ? clanEvents : context=>adminPage(key,context)
+  '/'+key,context=>{
+    const themed = {...context,page:(content,status)=>context.page(theme+content,status)};
+    return key==='clan-events' ? clanEvents(themed) : adminPage(key,themed);
+  }
 ]));
 
