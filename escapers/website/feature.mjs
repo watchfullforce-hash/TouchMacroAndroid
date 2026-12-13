@@ -403,7 +403,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.31';
+export const version = '0.1.32';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
@@ -432,7 +432,7 @@ function automationPage({page,esc,owner,guild,csrf,management,notice}){
  const newTools=card('Reaction roles',form('automation-reaction-toggle',enabled(reactions.enabled),'Save status')+'<p>Choose an existing message and an ordinary self-assign role. Copy the message ID in Discord Developer Mode. New Unicode reactions grant the role while enabled; removing a reaction does not remove a role. No backfill.</p>'+form('automation-reaction-save',choice('channel','Message channel',channels,'')+'<label>Message ID<input name="message" inputmode="numeric" pattern="[0-9]{17,20}" required></label><label>Unicode emoji (e.g. ✅)<input name="emoji" maxlength="24" required></label>'+choice('role','Role to grant',roles,'')+confirm,'Save mapping and add reaction')+reactionRows)+
  card('Anti-spam',form('automation-spam',enabled(spam.enabled)+choice('channel','Monitored channel',channels,spam.channel)+choice('threshold','Number of messages',['5','6','8','10','12'].map(x=>[x,x]),String(spam.threshold))+choice('window','Within seconds',['5','8','10','15'].map(x=>[x,x]),String(spam.window))+choice('mode','Action',[['warn','Warn in channel'],['timeout','Timeout for 1 minute']],spam.mode)+confirm,'Save anti-spam')+'<p>Start with warning mode. Staff, bots and webhooks are excluded. One selected channel; no message deletion or bans.</p>');
 
- return page(theme+shell('automation',text+'<div class="auto-grid">'+noticeCard('welcome','Welcome messages')+noticeCard('goodbye','Goodbye messages')+card('Automatic roles',form('automation-role',enabled(a.autorole.enabled)+choice('role','Join role',roles,a.autorole.role),'Save automatic role')+'<p>New human members only. Staff and managed roles are protected.</p>')+card('Custom commands',form('automation-commands',enabled(a.commands.enabled)+choice('channel','Command channel',channels,a.commands.channel),'Save command settings')+form('automation-command-save','<label>Command name (without !)<input name="trigger" maxlength="24" pattern="[a-z0-9_-]{1,24}" required></label>'+message('response','Reply',''),'Add or update command')+cmds+'<p>Up to 20 exact-match !commands, one configured channel, with cooldowns.</p>')+newTools+'</div>'));
+ return page(theme+shell('automation',text+'<div class="auto-grid">'+noticeCard('welcome','Welcome messages')+noticeCard('goodbye','Goodbye messages')+card('Automatic roles',form('automation-role',enabled(a.autorole.enabled)+choice('role','Join role',roles,a.autorole.role),'Save automatic role')+'<p>New human members only. Staff and managed roles are protected.</p>')+'</div><details class="card portal-advanced-panel" data-advanced-panel><summary>More automation tools (commands, reaction roles and anti-spam)</summary><div class="auto-grid">'+card('Custom commands',form('automation-commands',enabled(a.commands.enabled)+choice('channel','Command channel',channels,a.commands.channel),'Save command settings')+form('automation-command-save','<label>Command name (without !)<input name="trigger" maxlength="24" pattern="[a-z0-9_-]{1,24}" required></label>'+message('response','Reply',''),'Add or update command')+cmds+'<p>Up to 20 exact-match !commands, one configured channel, with cooldowns.</p>')+newTools+'</div></details>'));
 }
 
 

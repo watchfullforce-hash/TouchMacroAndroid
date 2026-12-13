@@ -64,3 +64,9 @@ test('OSRS roster is under Clan Members and loot rankings under Events, with use
  const populated=routes['/member-insights']({page:x=>x,esc,reader:()=>JSON.stringify({schema:1,guild:'123456789012345678',generated:Date.now(),ranking:[{player:'Example player',drops:3,valued:3,gp:1234}]})});
  assert.match(populated,/Example player/);assert.match(populated,/Players with loot/);
 });
+
+test('mobile navigation never appears for ordinary members and all admin tools remain in sidebar',()=>{
+ const get=new Function('esc',section+'\nreturn {portalMobileNav,portalModeBar};')(esc);
+ assert.equal(get.portalMobileNav({admin:false,path:'/bingo'}),'');assert.equal(get.portalModeBar({admin:false,path:'/bingo'},200),'');
+ assert.match(get.portalMobileNav({admin:true,path:'/clan-hub'}),/href="\/clan-hub" aria-current="page"/);assert.equal(get.portalModeBar({admin:true,path:'/'},200),'');assert.match(get.portalModeBar({admin:true,path:'/automation'},200),/Advanced/);
+});
