@@ -75,7 +75,7 @@ export function renderInventory({url,guild,esc,owner=false,ownerId,csrf,notice,r
   records=[...roles.values()].filter(r=>match(r.name,r.id)).sort((a,b)=>b.position-a.position);
   const counts=new Map();for(const m of members)for(const rid of m.roles)counts.set(rid,(counts.get(rid)||0)+1);
   extra='<p>'+records.length+' matching roles · Bot hierarchy '+esc(s.botPosition)+'</p>';
-  create=can?entry('Create role','<p>New roles start without additional permissions.</p>',detail('New role',form('role-create','Create role',input('name','Role name','','text','required maxlength="100"')+input('color','Colour','#e1bb75','color'))),'si-create'):'';
+  create=can?entry('Create role','<p>New roles start without additional permissions. Use a colour and name to identify the rank; permissions can be configured separately.</p>',detail('New role',form('role-create','Create role',input('name','Role name','','text','required maxlength="100"')+input('color','Colour','#e1bb75','color'))),'si-create'):'';
   render=r=>{
    const protectedRole=!ordinary(r),count=r.id===guild?members.length:counts.get(r.id)||0;
    let action='';
@@ -92,7 +92,7 @@ export function renderInventory({url,guild,esc,owner=false,ownerId,csrf,notice,r
   records=[...channels.values()].filter(c=>match(c.name,c.id,channels.get(c.parent)?.name)&&(filter==='all'||String(c.type)===filter)).sort((a,b)=>(channels.get(a.parent)?.position??-1)-(channels.get(b.parent)?.position??-1)||a.position-b.position);
   extra='<p>'+channels.size+' channels and categories · Threads excluded</p>';
   const categorySelect='<label>Category<select name="parent">'+opts(categories)+'</select></label>';
-  create=can?entry('Create channel','<p>Text, voice or category.</p>',detail('New channel',form('channel-create','Create channel',input('name','Name','','text','required maxlength="100"')+select('type','Type',[['0','Text'],['2','Voice'],['4','Category']])+categorySelect)),'si-create'):'';
+  create=can?entry('Create channel','<p>Text is for messages, voice is for calls, and categories group channels together.</p>',detail('New channel',form('channel-create','Create channel',input('name','Name','','text','required maxlength="100"')+select('type','Type',[['0','Text'],['2','Voice'],['4','Category']])+categorySelect)),'si-create'):'';
   render=c=>{
    let action='';
    if(can){
