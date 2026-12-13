@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import http from 'node:http';
 
 export function clanEvents({page,esc}) {
   let snapshot;
@@ -217,9 +218,47 @@ function overviewSummary() {
   const freshness=Date.now()-data.generated>120000?'Snapshot overdue for refresh':'Recent bot snapshot';
   return '<div class="esc-summary">'+stats.map(([label,value])=>'<div class="esc-stat"><span>'+label+'</span><strong>'+(label==='Pending applications'?'<a href="/recruitment">'+value+'</a>':value)+'</strong></div>').join('')+'</div><p class="esc-data-note">'+freshness+' · '+new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(data.generated)+' UK time. These are saved statistics, not a live connection check.</p>';
 }
-export function dashboard({owner=false}={}){
- const content='<div id="escapers-sections"><h2 class="portal-section-label">Clan at a glance</h2>'+overviewSummary()+'<p class="portal-dashboard-note">Check what is switched on or off, then open any feature to change its settings.</p><p><a href="/feature-status" class="portal-primary">View feature status</a></p></div>';
- return theme+shell('',content);
+
+const dashboardSocket='/var/lib/escapers-clan-events/manage.sock';
+const validMemberCount=n=>Number.isSafeInteger(n)&&n>=0;
+export function normalizeDashboardStatus(data,guild,now=Date.now()){
+ const unknown={state:'unknown',total:null,online:null,offline:null,countsAt:null,checkedAt:now};
+ if(!data||data.guild!==guild||typeof data.ready!=='boolean')return unknown;
+ if(!data.ready)return {...unknown,state:'down',reason:'Discord gateway disconnected'};
+ const total=validMemberCount(data.total)?data.total:null;
+ const fresh=Number.isSafeInteger(data.countsAt)&&data.countsAt<=now+5000&&now-data.countsAt<=300000;
+ const online=total!==null&&fresh&&validMemberCount(data.online)&&data.online<=total?data.online:null;
+ return {state:'live',total,online,offline:online===null?null:total-online,countsAt:online===null?null:data.countsAt,checkedAt:now};
+}
+export function dashboardStatus(guild){
+ return new Promise(resolve=>{
+  const unknown={state:'unknown',total:null,online:null,offline:null,countsAt:null,checkedAt:Date.now()};
+  if(!/^\d{17,20}$/.test(guild||''))return resolve(unknown);
+  let settled=false;
+  const done=value=>{if(settled)return;settled=true;clearTimeout(timeout);resolve(value)};
+  const req=http.get({socketPath:dashboardSocket,path:'/health'},res=>{
+   if(res.statusCode!==200){res.resume();return done(unknown)}
+   let body='';res.setEncoding('utf8');
+   res.on('data',chunk=>{body+=chunk;if(body.length>2048){done(unknown);req.destroy()}});
+   res.on('end',()=>{try{done(normalizeDashboardStatus(JSON.parse(body).data,guild))}catch{done(unknown)}});
+   res.on('error',()=>done(unknown));
+  });
+  const timeout=setTimeout(()=>{done(unknown);req.destroy()},2500);
+  req.on('error',err=>done(['ENOENT','ECONNREFUSED'].includes(err.code)?{...unknown,state:'down',reason:'Bot service unavailable'}:unknown));
+ });
+}
+const dashboardLiveCss='<style>.dash-live{border:1px solid #494a52;border-radius:12px;padding:13px 15px;margin:0 0 14px;background:#1a1b20;display:flex;gap:12px;align-items:center;justify-content:space-between}.dash-live[data-state=live]{border-color:#41664e;background:#182920}.dash-live[data-state=down]{border-color:#a14b4b;background:#311c20}.dash-live strong{display:block;font-size:1.12rem}.dash-live[data-state=live] strong{color:#a3dfb7}.dash-live[data-state=down] strong{color:#ffb4b4}.dash-live small{display:block;color:var(--muted);letter-spacing:0;font-weight:400}.dash-dot{width:12px;height:12px;border-radius:50%;background:#a7a7b0;flex:none}.dash-live[data-state=live] .dash-dot{background:#67cf8e;box-shadow:0 0 9px #67cf8e66}.dash-live[data-state=down] .dash-dot{background:#f07474}.dash-live>div{flex:1}.dash-members{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 8px}.dash-members .esc-stat{padding:12px 9px}.dash-members strong{font-size:clamp(1.05rem,4vw,1.6rem);font-variant-numeric:tabular-nums}.dash-members [data-count=online]{color:#a3dfb7}.dash-members [data-count=offline]{color:#b9bbc3}.dash-live-note{font-size:.76rem;margin:0 0 22px}.dash-live-note small{color:var(--muted);letter-spacing:0}</style>';
+function liveOverview(health){
+ const h=health||{state:'unknown'},state=['live','down'].includes(h.state)?h.state:'unknown';
+ const label=state==='live'?'Bot online':state==='down'?'Bot down':'Bot status unknown';
+ const note=state==='live'?'Discord gateway connected':state==='down'?'Bot unavailable or disconnected':'Waiting for a verified connection';
+ const fmt=n=>validMemberCount(n)?new Intl.NumberFormat('en-GB').format(n):'—';
+ return '<section id="dashboard-live" aria-label="Discord live status"><div class="dash-live" data-state="'+state+'" role="status"><span class="dash-dot" aria-hidden="true"></span><div><strong id="dashboard-bot-label">'+label+'</strong><small id="dashboard-bot-note">'+note+'</small></div></div><div class="dash-members">'+[['total','Total members'],['online','Online'],['offline','Offline']].map(([k,label])=>'<div class="esc-stat"><span>'+label+'</span><strong data-count="'+k+'">'+fmt(h[k])+'</strong></div>').join('')+'</div><p class="dash-live-note" id="dashboard-count-note">Discord presence counts are approximate; invisible members appear offline. Updates automatically.</p></section>';
+}
+
+export function dashboard({owner=false,health}={}){
+ const content='<div id="escapers-sections">'+liveOverview(health)+'<h2 class="portal-section-label">Clan at a glance</h2>'+overviewSummary()+'<p class="portal-dashboard-note">Check what is switched on or off, then open any feature to change its settings.</p><p><a href="/feature-status" class="portal-primary">View feature status</a></p></div>';
+ return theme+dashboardLiveCss+shell('',content);
 }
 const date = new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'});
 const number = new Intl.NumberFormat('en-GB');
@@ -354,7 +393,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.18';
+export const version = '0.1.19';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
