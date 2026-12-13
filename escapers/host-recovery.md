@@ -1,0 +1,2 @@
+# Supervised recovery
+The optional ESCAPERS_WATCHDOG_EXIT=1 setting exits the bot with code 75 after ten minutes continuously disconnected. Disabled by default. Confirm the exact host supervisor, restart policy and graceful stop behavior in a test environment before enabling it. If systemd directly supervises Node, consider Restart=on-failure and RestartSec=30s with bounded restart limits. Do not apply blindly to the update manager. An external health monitor is still needed for a frozen event loop. No host service changes are made by this release.

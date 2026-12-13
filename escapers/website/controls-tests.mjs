@@ -49,3 +49,14 @@ test('maintenance routes require owner and setup is available to administrators'
  for(const path of ['/staff-permissions','/backups']){assert.match(routes[path]({page,esc:String,owner:false}),/Owner access required/);assert.equal(code,403)}
  assert.match(routes['/setup-assistant']({page,esc:String,guild:'123456789012345678',owner:false}),/Setup assistant/);
 });
+
+test('production health does not report unverified services healthy',async()=>{
+ const {productionChecks}=await import('./feature.mjs'),now=Date.now();
+ const r=productionChecks({now,owner:true,health:{state:'down'},maintenance:{backups:[],lastError:'failed'},admin:{schema:1,generated:now,events:{group_id:1}},events:{time:now,events:{sotw:{unavailable:true}}}});
+ assert.equal(r.find(x=>x.name==='Discord gateway').state,'error');assert.equal(r.find(x=>x.name==='Database backups').state,'error');assert.equal(r.find(x=>x.name==='Wise Old Man').state,'warning');assert.equal(r.find(x=>x.name==='Automatic recovery').state,'unknown');assert.ok(!productionChecks({owner:false}).some(x=>x.name==='Database backups'));
+});
+test('staff workspace shows only permitted schedules',async()=>{
+ const {staffWorkspace}=await import('./feature.mjs');let status=0;const esc=x=>String(x??'').replace(/</g,'&lt;').replace(/>/g,'&gt;'),page=(html,s=200)=>{status=s;return html};
+ assert.match(staffWorkspace({page,esc,result:{ok:false,message:'<script>'}}),/&lt;script&gt;/);assert.equal(status,403);
+ const html=staffWorkspace({page,esc,csrf:'token',result:{ok:true,data:{events:{enabled:true,minutes:5},weekly:{enabled:false,weekday:1,time:'12:00'},intervals:[5,10]}}});assert.match(html,/staff-events-schedule/);assert.match(html,/staff-report-schedule/);assert.doesNotMatch(html,/name="action" value="loot-mode"/);assert.equal(status,200);
+});
