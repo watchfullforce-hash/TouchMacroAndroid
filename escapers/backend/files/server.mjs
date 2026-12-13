@@ -173,6 +173,7 @@ const portalGroups=[
         "Administration overview"
       ],
       ["/feature-status","Feature status · On / off"],
+      ["/setup-assistant","Setup assistant"],["/feature-tests","Feature tests"],["/staff-permissions","Staff permissions",true],["/backups","Backup & recovery",true],
       [
         "/settings",
         "Bot settings"
@@ -336,6 +337,7 @@ async function discord(path, token) {
 
 const managementSocket = '/var/lib/escapers-clan-events/manage.sock';
 const managementRoutes = new Map([
+  ['staff-policy-save','/staff-permissions'],['maintenance-backup','/backups'],['maintenance-test','/feature-tests'],
   ['rule-save','/automation-rules'],
   ['rule-delete','/automation-rules'],
   ["expansion-economy","/community-tools"],
@@ -413,6 +415,23 @@ async function sendManagement(token, action, fields) {
 function hasPortalAdmin(guild){
  try{return !!guild&&(guild.owner===true||(BigInt(guild.permissions||'0')&8n)!==0n)}catch{return false}
 }
+
+function downloadBackup(res,name){
+ if(typeof name!=='string'||!/^escapers-(?:auto-)?\d{13}-\d+\.sqlite$/.test(name))return page(res,'Invalid backup name.',400);
+ return new Promise(resolve=>{
+  let settled=false;
+  const done=()=>{if(!settled){settled=true;resolve()}};
+  const fail=()=>{if(!res.headersSent)page(res,'Backup unavailable.',503);else res.destroy();done()};
+  const req=http.get({socketPath:managementSocket,path:'/backup-file/'+name},up=>{
+   const size=Number(up.headers['content-length']);
+   if(up.statusCode!==200||!Number.isSafeInteger(size)||size<1||size>128*1024*1024){up.resume();return fail()}
+   res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':size,'Content-Disposition':'attachment; filename="'+name+'"'});
+   up.on('error',fail);up.on('aborted',fail);res.on('close',()=>{up.destroy();done()});res.on('finish',done);up.pipe(res);
+  });
+  req.setTimeout(30000,()=>{req.destroy();fail()});req.on('error',fail);
+ });
+}
+
 const bingoPlayerWrites=new Set(['bingo-claim','bingo-undo']);
 const server = http.createServer(async (req,res) => {
   res.setHeader('Cache-Control','no-store');
@@ -532,6 +551,7 @@ const server = http.createServer(async (req,res) => {
     }
 
     const dashboardApi=url.pathname==='/api/dashboard-status';
+    const ownerDownload=['/backup-download','/settings-export'].includes(url.pathname);
     const manageRoute = req.method === 'POST' && url.pathname === '/manage';
     const controlRoute = url.pathname === '/discord-controls';
     const bingoRoute = url.pathname === '/bingo';
@@ -616,6 +636,16 @@ const server = http.createServer(async (req,res) => {
       return json(res,202,{state:'queued',stage:0});
     }
     const admin = hasPortalAdmin(guild);
+    if(ownerDownload){
+      if(!owner||req.method!=='GET')return page(res,'Owner access required.',403);
+      if(url.pathname==='/settings-export'){
+        const feature=await websiteFeature();let d;try{d=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'))}catch{}
+        const data=typeof feature.settingsExport==='function'?feature.settingsExport(d,guildId):null;
+        if(!data)return page(res,'Settings snapshot unavailable.',503);
+        res.setHeader('Content-Disposition','attachment; filename="escapers-settings.json"');return json(res,200,data);
+      }
+      return downloadBackup(res,url.searchParams.get('file'));
+    }
     if(dashboardApi){
       if(!admin)return json(res,403,{error:'Administrator access required.'});
       if(req.method!=='GET')return json(res,405,{error:'Method not allowed.'});
@@ -666,7 +696,7 @@ const server = http.createServer(async (req,res) => {
       if (typeof csrf !== 'string' || !/^[0-9a-f]{64}$/.test(csrf) ||
           !crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))
         return page(res,'Refresh the page and try again.',403);
-      if (typeof action==='string'&&action.startsWith('automation-')&&!owner) return page(res,'Server owner required.',403);
+      if (typeof action==='string'&&(action.startsWith('automation-')||action.startsWith('maintenance-')||action==='staff-policy-save')&&!owner) return page(res,'Server owner required.',403);
       const redirectTo=managementRoutes.get(action);
       if (!redirectTo) return page(res,'Unknown management action.',400);
       try {
@@ -700,8 +730,11 @@ const server = http.createServer(async (req,res) => {
       const route = feature.routes[url.pathname];
       const notice = session.managementNotice?.route === url.pathname ? session.managementNotice : null;
       if (notice) delete session.managementNotice;
+      if(['/staff-permissions','/backups'].includes(url.pathname)&&!owner)return page(res,'Owner access required.',403);
+      const health=['/setup-assistant','/system-health'].includes(url.pathname)&&typeof feature.dashboardStatus==='function'?await feature.dashboardStatus(guildId):undefined;
+      const maintenance=owner&&['/staff-permissions','/backups'].includes(url.pathname)&&typeof feature.readMaintenance==='function'?await feature.readMaintenance(guildId):undefined;
       return typeof route === 'function'
-        ? route({esc,management:fs.existsSync(managementSocket), csrf:session.csrf, notice,owner,guild:guildId,
+        ? route({esc,management:fs.existsSync(managementSocket), csrf:session.csrf, notice,owner,guild:guildId,health,maintenance,
             page:(content,status) => page(res,content,status)})
         : page(res,'Page not found',404);
     }

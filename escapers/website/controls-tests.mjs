@@ -34,3 +34,18 @@ test('dashboard status rejects invalid or stale presence data and distinguishes 
  assert.match(html,/Bot online/);assert.match(html,/data-count="offline">31/);
  assert.match(dashboard({health:{state:'down'}}),/Bot down/);
 });
+
+test('setup checks identify deleted role and channel selections, without switching features on',async()=>{
+ const {setupChecks,settingsExport}=await import('./feature.mjs');
+ const now=Date.now(),guild='123456789012345678',ch='123456789012345679';
+ const d={guild,schema:1,generated:now,weekly:{enabled:1,channel:ch},applications:[{reason:'private'}],loot:{drops:4}};
+ const inv={guild,generated:now,channels:[],roles:[]};
+ const row=setupChecks(d,inv,true,now).find(r=>r.name==='Weekly reports');
+ assert.equal(row.check,'missing');assert.match(row.detail,/deleted/);
+ const exp=settingsExport(d,guild);assert.equal(exp.weekly.channel,ch);assert.ok(!Object.hasOwn(exp,'applications'));assert.ok(!Object.hasOwn(exp,'loot'));assert.equal(settingsExport(d,'wrong'),null);
+});
+test('maintenance routes require owner and setup is available to administrators',async()=>{
+ const {routes}=await import('./feature.mjs');let code=0;const page=(html,status=200)=>{code=status;return html};
+ for(const path of ['/staff-permissions','/backups']){assert.match(routes[path]({page,esc:String,owner:false}),/Owner access required/);assert.equal(code,403)}
+ assert.match(routes['/setup-assistant']({page,esc:String,guild:'123456789012345678',owner:false}),/Setup assistant/);
+});

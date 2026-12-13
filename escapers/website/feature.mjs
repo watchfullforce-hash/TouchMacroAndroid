@@ -168,9 +168,10 @@ const sectionIcons = {
   'clan-events':'◆','loot-tracker':'◇',recruitment:'◎',giveaways:'★',
   'weekly-reports':'▤',settings:'⚙','audit-log':'≡','member-insights':'◎','system-health':'✚',bingo:'▦',automation:'⚡','discord-members':'◎','discord-roles':'◈','discord-channels':'#','discord-moderation':'⛨','discord-controls':'⚙','website-updates':'↻'
 };
-const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["bingo","clan-events","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["moderation-tools","support-tickets","community-tools","voice-tools","announcements","server-statistics","automation-rules","automation","discord-members","discord-roles","discord-channels","discord-moderation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["feature-status","settings","audit-log","system-health","website-updates"]}];
+const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["bingo","clan-events","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["moderation-tools","support-tickets","community-tools","voice-tools","announcements","server-statistics","automation-rules","automation","discord-members","discord-roles","discord-channels","discord-moderation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["setup-assistant","feature-status","feature-tests","settings","staff-permissions","backups","audit-log","system-health","website-updates"]}];
 const extraAreas=[
  ['feature-status','Feature Status','See enabled, disabled and unconfigured features in one place'],
+ ['setup-assistant','Setup Assistant','Check permissions and missing settings'],['feature-tests','Feature Tests','Preview and send safe test messages'],['backups','Backup & Recovery','Create and download database backups · Owner only'],['staff-permissions','Staff Permissions','Restrict website management by Discord role · Owner only'],
  ['automation-rules','Automation Rules','When an event happens, send a message'],
  ['voice-tools','Voice Rooms','Temporary voice rooms and voice activity'],
  ["moderation-tools","Moderation & Safety","Word filter, warnings and raid alerts"],
@@ -188,7 +189,7 @@ const extraAreas=[
  ['website-updates','Software Updates','Update the bot, website and backend · Owner only']
 ];
 const toolsByKey=new Map([...areas,...extraAreas].map(row=>[row[0],row]));
-const ownerTools=new Set(['automation','discord-controls','website-updates']);
+const ownerTools=new Set(['automation','discord-controls','website-updates','backups','staff-permissions']);
 function navigation(active){
  const group=groups.find(g=>g.items.includes(active));
  return group?'<div class="portal-crumb"><a href="/'+group.key+'">‹ '+(group.key==='administration-hub'?'Settings':group.title)+'</a></div>':'';
@@ -228,7 +229,8 @@ export function normalizeDashboardStatus(data,guild,now=Date.now()){
  const total=validMemberCount(data.total)?data.total:null;
  const fresh=Number.isSafeInteger(data.countsAt)&&data.countsAt<=now+5000&&now-data.countsAt<=300000;
  const online=total!==null&&fresh&&validMemberCount(data.online)&&data.online<=total?data.online:null;
- return {state:'live',total,online,offline:online===null?null:total-online,countsAt:online===null?null:data.countsAt,checkedAt:now};
+ const result={state:'live',total,online,offline:online===null?null:total-online,countsAt:online===null?null:data.countsAt,checkedAt:now};
+ for(const k of ['uptimeSec','pingMs','rssBytes','cpuPct'])if(Number.isFinite(data[k])&&data[k]>=0)result[k]=data[k];return result;
 }
 export function dashboardStatus(guild){
  return new Promise(resolve=>{
@@ -257,8 +259,8 @@ function liveOverview(health){
 }
 
 export function dashboard({owner=false,health}={}){
- const content='<div id="escapers-sections">'+liveOverview(health)+'<h2 class="portal-section-label">Clan at a glance</h2>'+overviewSummary()+'<p class="portal-dashboard-note">Check what is switched on or off, then open any feature to change its settings.</p><p><a href="/feature-status" class="portal-primary">View feature status</a></p></div>';
- return theme+dashboardLiveCss+shell('',content);
+ const content='<div id="escapers-sections">'+liveOverview(health)+'<h2 class="portal-section-label">Clan at a glance</h2>'+overviewSummary()+'<p class="portal-dashboard-note">Check what is switched on or off, then open any feature to change its settings.</p><div class="setup-actions"><a href="/feature-status" class="portal-primary">Feature status</a><a href="/setup-assistant">Setup assistant</a><a href="/system-health">System health</a></div></div>';
+ return theme+dashboardLiveCss+setupCss+shell('',content);
 }
 const date = new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'});
 const number = new Intl.NumberFormat('en-GB');
@@ -273,7 +275,7 @@ const guides={
  settings:['Understand bot modes','Observe records approved drops without replacing messages. Replace can remove approved original posts after the bot successfully publishes and tracks the replacement. Only choose Replace if this is what you intend. Channel and group setup remain in Discord.'],
  'audit-log':['Read the administration history','The audit records come from the bot snapshot. Use the timestamp, actor and action to understand what changed. This page does not delete or edit records.'],
  'member-insights':['Understand player insights','These rankings cover players recorded in the loot snapshot. They are not a complete clan roster or personal member dashboard. No profile is linked to a Discord identity on this page.'],
- 'system-health':['Read the health indicators','A recent snapshot means the bot has recently written website data, not that every Discord action works. The page does not expose tokens, private configuration, or raw logs. Backups and system services are not checked by this module.']
+ 'system-health':['Read the health indicators','The gateway status checks the running bot directly. Snapshots and process metrics have separate freshness; channel-specific permissions and host restart policies are not verified.']
 };
 function pageGuide(key) {
   const entry=guides[key];if(!entry)return '';
@@ -295,10 +297,10 @@ function readHealth(path,kind,now=Date.now()){
   return {status:age>(kind==='admin'?120:1200)?'Refresh overdue':'Recent',time,age};
  }catch{return {status:'Missing or invalid',time:null,age:null}}
 }
-function healthPage({page,esc}) {
+function healthPage({page,esc,health,owner}) {
   const items=[['Clan data',readHealth('/var/lib/escapers-clan-events/admin.json','admin')],['WOM events',readHealth('/var/lib/escapers-clan-events/events.json','events')]];
   const details=items.map(([name,result])=>'<section class="card"><h2>'+esc(name)+'</h2><p><strong>'+esc(result.status)+'</strong></p><p>Last refresh: '+(result.time===null?'Unavailable':esc(date.format(result.time))+' (UK)')+'</p><p>Age: '+(result.age===null?'Unavailable':esc(number.format(result.age))+' seconds')+'</p></section>').join('');
-  return page('<a href="/">Back to dashboard</a><h1>System Health</h1><p>Website data diagnostics</p>'+metrics([['Website module','V'+version],...items.map(([name,result])=>[name,result.status])],esc)+'<div class="grid">'+details+'</div><section class="card"><h2>Software and backups</h2><p>Check the current release and installation progress on your existing updater. This dashboard cannot verify service status or backup integrity.</p><a href="/website-updates">Open software updates</a></section>');
+  return page(setupCss+'<a href="/">Back to dashboard</a><h1>System Health</h1>'+dashboardLiveCss+liveOverview(health)+'<p>Live process diagnostics</p>'+metrics([['Uptime',Number.isFinite(health?.uptimeSec)?Math.floor(health.uptimeSec/3600)+'h '+Math.floor(health.uptimeSec%3600/60)+'m':'Unavailable'],['Discord latency',Number.isFinite(health?.pingMs)?health.pingMs+' ms':'Unavailable'],['Bot RAM',Number.isFinite(health?.rssBytes)?(health.rssBytes/1048576).toFixed(1)+' MB':'Unavailable'],['Bot CPU',Number.isFinite(health?.cpuPct)?health.cpuPct+'%':'Unavailable'],['Website module','V'+version],...items.map(([name,result])=>[name,result.status])],esc)+'<div class="grid">'+details+'</div><section class="card"><h2>Software and backups</h2><p>Process CPU is measured relative to one core; CPU/RAM figures are for the bot, not the entire host. Host automatic restart and backup integrity are not verified by this page.</p>'+(owner?'<div class="setup-actions"><a href="/website-updates">Software updates</a><a href="/backups">Backups</a></div>':'')+'</section>');
 }
 
 function adminPage(key,{page,esc}) {
@@ -393,7 +395,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.19';
+export const version = '0.1.20';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
@@ -593,7 +595,64 @@ function featureStatusPage({page,esc,guild,owner=false,management}){
  return page(theme+shell('feature-status',html));
 }
 
-export const routes = Object.fromEntries([['/feature-status',featureStatusPage],['/automation-rules',rulesPage],['/voice-tools',c=>communityPage('voice-tools',c)],['/moderation-tools',c=>communityPage('moderation-tools',c)],['/support-tickets',c=>communityPage('support-tickets',c)],['/community-tools',c=>communityPage('community-tools',c)],['/announcements',c=>communityPage('announcements',c)],['/server-statistics',c=>communityPage('server-statistics',c)],['/automation',automationPage],...groups.map(group=>['/'+group.key,context=>hubPage(group,context)]),...areas.map(([key])=>[
+
+const validId=v=>typeof v==='string'&&/^\d{17,20}$/.test(v);
+function readSnapshot(path,guild,now=Date.now(),maxAge=180000){
+ try{const d=JSON.parse(fs.readFileSync(path,'utf8'));return d.guild===guild&&Number.isFinite(d.generated)&&d.generated<=now+30000&&now-d.generated<=maxAge?d:null}catch{return null}
+}
+const setupCss='<style>.setup-progress{padding:16px;margin-bottom:16px}.setup-progress progress{width:100%;height:14px;margin:12px 0}.setup-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid var(--line);padding:13px 0}.setup-row p{margin:4px 0;font-size:.83rem}.setup-row a{font-size:.82rem;white-space:nowrap}.setup-label{font-size:.77rem;font-weight:700}.setup-label.ready{color:#a3dfb7}.setup-label.missing{color:#ebca83}.setup-label.unknown{color:var(--muted)}.setup-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}.setup-card{margin:0 0 12px}.setup-card form{display:grid;gap:10px}.setup-card label{display:grid;gap:5px;font-size:.9rem}.setup-card select,.setup-card input,.setup-card textarea{width:100%;max-width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);color:var(--ink);background:#101114;font:inherit}.setup-card textarea{min-height:110px;resize:vertical}.setup-card button{min-height:44px}.setup-actions{display:flex;flex-wrap:wrap;gap:8px}.setup-actions a{font-size:.84rem}.setup-preview{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#111215;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:8px}.setup-note{font-size:.82rem;color:var(--muted)}.setup-card .setup-danger{color:#ffb4b4}@media(max-width:480px){.setup-row{gap:6px}.setup-row a{padding:9px 7px}.setup-card{padding:14px}.setup-card select{min-height:44px}}</style>';
+const staffAreaLabels={bingo:'Bingo',recruitment:'Recruitment and verification',moderation:'Moderation',events:'Events, loot and reports',community:'Community, tickets and announcements',rules:'Automation rules'};
+export function setupChecks(d,inv,owner,now=Date.now()){
+ const rows=featureStatusRows(d,owner,now).filter(r=>r.state!=='manual');
+ const freshInv=inv&&Number.isFinite(inv.generated)&&inv.generated<=now+30000&&now-inv.generated<=720000&&Array.isArray(inv.roles)&&Array.isArray(inv.channels);
+ const channels=new Set(freshInv?inv.channels.map(c=>c.id):[]),roles=new Set(freshInv?inv.roles.map(r=>r.id):[]);
+ const c=d?.community?.config,e=d?.expansion?.config,a=d?.automation,o=d?.onboarding;
+ const refs={'Clan events · SOTW / BOTW':[...(d?.feeds||[]).map(f=>[f.channel,channels,'event channel'])],'Weekly reports':[[d?.weekly?.channel,channels,'report channel']],'Recruitment & verification':[['guest','verified','clanmember','recruit'].map(k=>[o?.[k],roles,k+' role']),['verifyChannel','applyChannel','category'].map(k=>[o?.[k],channels,k])].flat(),'Application intake':[[d?.recruitment?.channel,channels,'application channel'],[d?.recruitment?.role,roles,'application role']],'Join-surge alerts':[[c?.moderation?.channel,channels,'staff alert channel']],'Support tickets':[[c?.tickets?.channel,channels,'support channel'],[c?.tickets?.category,channels,'ticket category']],'Birthday announcements':[[c?.birthdays?.channel,channels,'birthday channel']],'Temporary voice rooms':[[e?.voice?.lobby,channels,'voice lobby']],'Level role rewards':[[c?.xp?.role,roles,'reward role']],'Welcome messages':[[a?.welcome?.channel,channels,'welcome channel']],'Goodbye messages':[[a?.goodbye?.channel,channels,'goodbye channel']],'Automatic join role':[[a?.autorole?.role,roles,'join role']],'Custom commands':[[a?.commands?.channel,channels,'command channel']],'Anti-spam':[[a?.spam?.channel,channels,'monitored channel']]};
+ return rows.map(r=>{const missing=freshInv?(refs[r.name]||[]).filter(([id,set])=>validId(id)&&!set.has(id)).map(([, ,label])=>label):[];const state=r.state==='unknown'?'unknown':missing.length||r.needsSetup||r.state==='setup'?'missing':r.state==='on'?'ready':'optional';return {...r,check:state,detail:missing.length?'Missing or deleted: '+missing.join(', ')+'. Choose replacements.':r.detail}});
+}
+function setupPage({page,esc,guild,owner=false,health}){
+ const d=readSnapshot('/var/lib/escapers-clan-events/admin.json',guild),inv=readSnapshot('/var/lib/escapers-server-inventory/inventory.json',guild,Date.now(),720000);
+ const rows=setupChecks(d,inv,owner),ready=rows.filter(r=>r.check==='ready'||r.check==='optional').length,total=rows.length;
+ const states={ready:'Ready · on',optional:'Configured · off',missing:'Action needed',unknown:'Not verified'};
+ const links=rows.sort((a,b)=>['missing','unknown','ready','optional'].indexOf(a.check)-['missing','unknown','ready','optional'].indexOf(b.check));
+ const perms=Array.isArray(inv?.permissions)?inv.permissions:[];
+ const permissionRows=perms.map(p=>'<div class="setup-row"><strong>'+esc(p.name)+'</strong><span class="setup-label '+(p.allowed?'ready':'missing')+'">'+(p.allowed?'Granted':'Missing')+'</span></div>').join('');
+ const body='<h1>Setup assistant</h1><p>Start here. Resolve the items marked Action needed, then switch on only the features you want.</p><section class="card setup-progress"><strong>'+ready+' of '+total+' configurable features checked</strong><progress max="'+Math.max(1,total)+'" value="'+ready+'">'+ready+'</progress><p class="setup-note">Configured but disabled features do not need enabling. '+(!inv?'Discord role/channel inventory unavailable; deleted selections cannot be checked.':'Roles and channels checked against the latest inventory.')+'</p><div class="setup-actions"><a href="/setup-assistant">Refresh checks</a><a href="/feature-status">View feature status</a></div></section><section class="card setup-card"><h2>1. Bot and permissions</h2><p class="setup-label '+(health?.state==='live'?'ready':'unknown')+'">'+(health?.state==='live'?'Bot connected':'Bot connection not verified')+'</p>'+(permissionRows||'<p>Waiting for Discord inventory.</p>')+'<p class="setup-note">These are server-level permissions, not a guarantee of channel-specific access. Only grant permissions needed by the chosen features.</p><a href="/discord-roles">Review Discord roles</a></section><section class="card setup-card"><h2>2. Feature setup</h2>'+links.map(r=>'<div class="setup-row"><div><strong>'+esc(r.name)+'</strong><p class="setup-label '+r.check+'">'+states[r.check]+'</p><p>'+esc(r.detail)+'</p></div><a href="'+r.path+'">Open settings</a></div>').join('')+'</section><section class="card setup-card"><h2>3. Test and review</h2><p>Preview messages, test delivery and check the live bot before using features in production.</p><div class="setup-actions"><a href="/feature-tests">Test features</a><a href="/system-health">System health</a></div></section>';
+ return page(theme+setupCss+shell('setup-assistant',body));
+}
+const hiddenField=(name,value,esc)=>'<input type="hidden" name="'+name+'" value="'+esc(value)+'">';
+function maintenanceForm(action,body,label,csrf,esc){return '<form method="post" action="/manage">'+hiddenField('action',action,esc)+hiddenField('csrf',csrf,esc)+body+'<label>Type CONFIRM to continue<input name="confirm" required pattern="CONFIRM" autocomplete="off"></label><button type="submit">'+label+'</button></form>'}
+function noticeHtml(notice,esc){return notice?'<p role="status" class="setup-note">'+esc(notice.message)+'</p>':''}
+function featureTestsPage({page,esc,guild,owner,csrf,notice,management}){
+ const inv=readSnapshot('/var/lib/escapers-server-inventory/inventory.json',guild,Date.now(),720000),d=readSnapshot('/var/lib/escapers-clan-events/admin.json',guild);
+ const channels=(inv?.channels||[]).filter(c=>validId(c.id)&&[0,5].includes(c.type)).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
+ const labels={welcome:'Welcome message',goodbye:'Goodbye message',verification:'Verification',announcement:'Announcement'};
+ const samples={welcome:d?.automation?.welcome?.message||'Welcome {user} to {server}!',goodbye:d?.automation?.goodbye?.message||'{user} has left {server}.',verification:'Click Verify to get the Verified role. Apply to join the clan to open an application ticket.',announcement:'Example clan announcement.'};
+ const body='<h1>Feature tests</h1><p>Preview saved text without sending anything to Discord. Real test messages are clearly marked and never mention users or change roles.</p>'+noticeHtml(notice,esc)+'<div class="setup-grid">'+Object.entries(labels).map(([k,v])=>'<section class="card setup-card"><h2>'+v+'</h2><p class="setup-preview">'+esc(String(samples[k]).replace(/\{user\}/g,'Example Member').replace(/\{server\}/g,'Example Server'))+'</p><p class="setup-note">Preview only. '+(k==='verification'?'Does not verify roles, buttons or tickets.':'No message posted.')+'</p></section>').join('')+'</div><section class="card setup-card"><h2>Send a test message</h2>'+(owner&&management&&channels?maintenanceForm('maintenance-test','<label>Test type<select name="kind">'+Object.entries(labels).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label>Destination channel<select name="channel" required><option value="">Choose a test channel</option>'+channels+'</select></label><p class="setup-note">Sends a fixed example, not the saved message. Use a private test channel. Does not enable the feature.</p>','Send test message',csrf,esc):'<p>Configured owner access and current bot/channel inventory required to send tests.</p>')+'</section><div class="setup-actions"><a href="/setup-assistant">Back to setup</a><a href="/recruitment">Verification settings</a><a href="/announcements">Announcement settings</a></div>';
+ return page(theme+setupCss+shell('feature-tests',body));
+}
+export function readMaintenance(guild){
+ return new Promise(resolve=>{let settled=false;const done=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)};const req=http.get({socketPath:dashboardSocket,path:'/maintenance'},res=>{if(res.statusCode!==200){res.resume();return done(null)}let s='';res.setEncoding('utf8');res.on('data',c=>{s+=c;if(s.length>32768){done(null);req.destroy()}});res.on('end',()=>{try{const d=JSON.parse(s).data;done(d?.guild===guild?d:null)}catch{done(null)}});res.on('error',()=>done(null))});const timer=setTimeout(()=>{done(null);req.destroy()},3000);req.on('error',()=>done(null))});
+}
+function staffPage({page,esc,guild,owner,csrf,notice,maintenance}){
+ if(!owner)return page('<h1>Owner access required</h1>',403);
+ const inv=readSnapshot('/var/lib/escapers-server-inventory/inventory.json',guild,Date.now(),720000);
+ const roles=(inv?.roles||[]).filter(r=>validId(r.id)&&r.id!==guild&&!r.managed);
+ const body='<h1>Staff permissions</h1><p>Choose an extra required Discord role for each web management area. Existing administrators keep access unless you set a restriction. The server owner is always exempt.</p>'+noticeHtml(notice,esc)+'<p class="setup-note">These restrictions apply to website changes only. They never grant administrator permissions, do not restrict reading pages, and do not change Discord slash-command permissions or ordinary Bingo claims.</p>'+(maintenance&&inv?Object.entries(staffAreaLabels).map(([key,label])=>{const selected=maintenance.policy?.[key]||'';const opts=[['','All Discord administrators'],...roles.map(r=>[r.id,r.name]),...(selected&&!roles.some(r=>r.id===selected)?[[selected,'Deleted or unavailable role — choose a replacement']]:[])];return '<section class="card setup-card"><h2>'+label+'</h2>'+maintenanceForm('staff-policy-save',hiddenField('area',key,esc)+'<label>Required role<select name="role">'+opts.map(([id,name])=>'<option value="'+esc(id)+'"'+(selected===id?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>','Save permission',csrf,esc)+'</section>'}).join(''):'<p>Waiting for current maintenance and role inventory.</p>');
+ return page(theme+setupCss+shell('staff-permissions',body));
+}
+export function settingsExport(d,guild){
+ if(!d||d.guild!==guild)return null;
+ return {schema:1,guild,exportedAt:Date.now(),events:d.events??null,weekly:d.weekly??null,feeds:d.feeds??[],settings:d.settings??null,automation:d.automation??null,onboarding:d.onboarding??null,community:d.community?.config??null,expansion:d.expansion?.config??null,rules:(d.rules||[]).map(({name,enabled,trigger,channel,body,cooldown})=>({name,enabled,trigger,channel,body,cooldown}))};
+}
+function backupsPage({page,esc,guild,owner,csrf,notice,maintenance}){
+ if(!owner)return page('<h1>Owner access required</h1>',403);
+ const files=(maintenance?.backups||[]).filter(f=>typeof f.name==='string'&&/^escapers-(?:auto-)?\d{13}-\d+\.sqlite$/.test(f.name)&&Number.isSafeInteger(f.size)&&f.size>0&&Number.isFinite(f.created));
+ const body='<h1>Backup and recovery</h1><p>Owner only. Database backups include private clan data. Keep downloaded copies secure.</p>'+noticeHtml(notice,esc)+'<section class="card setup-card"><h2>Automatic backups</h2><p>Every 24 hours while the bot is running. The seven latest automatic backups are retained; manual backups are not automatically deleted.</p>'+(maintenance?'<p class="setup-label '+(maintenance.lastError?'missing':'ready')+'">'+esc(maintenance.lastError||'Backup service responding')+'</p>':'<p>Backup service unavailable.</p>')+(maintenance?maintenanceForm('maintenance-backup','<p>Create a consistent SQLite backup without stopping the bot.</p>','Create backup',csrf,esc):'')+'</section><section class="card setup-card"><h2>Saved backups</h2>'+(files.length?files.map(f=>'<div class="setup-row"><div><strong>'+esc(f.automatic?'Automatic backup':'Manual backup')+'</strong><p>'+esc(date.format(f.created))+' UK · '+esc((f.size/1048576).toFixed(2))+' MB</p></div>'+(f.size<=128*1048576?'<a href="/backup-download?file='+encodeURIComponent(f.name)+'">Download</a>':'<span>Host download only</span>')+'</div>').join(''):'<p>No verified backup files listed.</p>')+'</section><section class="card setup-card"><h2>Settings export</h2><p>Download the current configuration as JSON for reference. Includes role/channel IDs and configured message text, not member application records or bot credentials.</p><a href="/settings-export">Download settings</a></section><section class="card setup-card"><h2>Recovery checklist</h2><p class="setup-danger">Do not replace the database while the bot is running. There is intentionally no one-click live restore.</p><ol><li>Download the desired backup and keep a copy of the current database.</li><li>Have the host operator stop the bot and its automatic supervisor.</li><li>Validate the backup with SQLite integrity_check, then restore it to the configured ESCAPERS_DATA location. Preserve the old database and its WAL/SHM files separately.</li><li>Restart the bot; confirm the Discord connection, settings, roles and Bingo data before resuming normal activity.</li></ol><p class="setup-note">Screenshots and external configuration files are separate. Restoring the SQLite database cannot reverse Discord messages, roles or other external actions.</p></section>';
+ return page(theme+setupCss+shell('backups',body));
+}
+
+export const routes = Object.fromEntries([['/setup-assistant',setupPage],['/feature-tests',featureTestsPage],['/staff-permissions',staffPage],['/backups',backupsPage],['/feature-status',featureStatusPage],['/automation-rules',rulesPage],['/voice-tools',c=>communityPage('voice-tools',c)],['/moderation-tools',c=>communityPage('moderation-tools',c)],['/support-tickets',c=>communityPage('support-tickets',c)],['/community-tools',c=>communityPage('community-tools',c)],['/announcements',c=>communityPage('announcements',c)],['/server-statistics',c=>communityPage('server-statistics',c)],['/automation',automationPage],...groups.map(group=>['/'+group.key,context=>hubPage(group,context)]),...areas.map(([key])=>[
   '/'+key,context=>{
     if(key==='recruitment')return recruitmentPage(context);
     const themed = {...context,page:(content,status)=>context.page(theme+shell(key,content+managementPanel(key,context)+pageGuide(key)),status)};
