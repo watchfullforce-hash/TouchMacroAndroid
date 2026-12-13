@@ -401,7 +401,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.24';
+export const version = '0.1.25';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
@@ -484,7 +484,7 @@ function communityPage(key,{page,esc,guild,csrf,management,notice}){
  const area=(k,label,v='',max=1800)=>'<label>'+label+'<textarea name="'+k+'" maxlength="'+max+'" rows="4">'+esc(v)+'</textarea></label>';
  const form=(action,body,button)=>management?'<form class="cm-form" method="post" action="/manage">'+hidden('csrf',csrf)+hidden('action',action)+body+input('confirm','Type CONFIRM to apply','','required pattern="CONFIRM" autocomplete="off"')+'<button type="submit">'+button+'</button></form>':'<p>Bot connection unavailable.</p>';
  const details=(label,status,body,open=false)=>'<details class="card cm-card"'+(open?' open':'')+'><summary><span>'+label+'</span><span class="cm-status'+(status==='Enabled'?' on':status==='Disabled'?' off':'')+'">'+(status==='Enabled'?'On':status==='Disabled'?'Off':status)+' ▾</span></summary>'+body+'</details>';
- const panel=(label,body)=>'<section class="card cm-card"><h2>'+label+'</h2>'+body+'</section>';
+ const panel=(label,body)=>['Recent support tickets','Scheduled messages'].includes(label)?'<section class="card cm-card"><h2>'+label+'</h2>'+body+'</section>':'<details class="card cm-card"><summary><span>'+label+'</span><span class="cm-status">View ▾</span></summary>'+body+'</details>';
  const rows=(data,fn,empty)=>data.length?data.map(fn).join(''):'<p>'+empty+'</p>';
  const link=(ch,label)=>id(ch)?'<a href="https://discord.com/channels/'+guild+'/'+ch+'">'+label+'</a>':'';
  const chName=x=>channels.find(([v])=>v===x)?.[1]||x||'Not set';
@@ -516,7 +516,7 @@ function communityPage(key,{page,esc,guild,csrf,management,notice}){
   const i=ext.config.invites,it=ext.inviteTotals||{};
   content+=details('Invite tracking',i.enabled?'Enabled':'Disabled',form('expansion-invites',toggle('enabled','Track inferred invite use',i.enabled),'Save invite settings')+'<p class="cm-note">Requires Manage Server. Invite attribution is inferred from use-count changes; ambiguous or missing changes are recorded as unknown. No invite links are displayed.</p>')+panel('Invite activity','<p>'+ (it.inferred||0)+' inferred · '+Math.max(0,(it.total||0)-(it.inferred||0))+' unknown joins</p>'+rows(arr(ext.invites),r=>'<div class="cm-row"><div>'+esc(person(r.inviter))+'</div>'+r.count+' inferred invites</div>','No attributed invites yet.'))+'<p><a href="/voice-tools">Voice activity &amp; rooms</a></p>';
  }
- return wrap(feedback+content+'<p class="cm-note">Discord administrator access required. <a href="/discord-hub">Discord overview</a></p>');
+ return wrap(feedback+content+'<p class="cm-note">Discord administrator access required. <a href="/'+(key==='moderation-tools'?'automation-hub':'community-hub')+'">Back to overview</a></p>');
 }
 
 
@@ -590,13 +590,13 @@ function featureStatusPage({page,esc,guild,owner=false,management}){
  const rows=featureStatusRows(d,owner);
  const count=k=>rows.filter(r=>r.state===k).length;
  const labels={on:'On',off:'Off',setup:'Off · setup needed',unknown:'Unknown',manual:'Per event / tool'};
- const groups=['Clan','Moderation & safety','Community','Automation'];
+ const statusGroups=groups.map(g=>({title:g.title,items:g.items.map(k=>'/'+k)}));const known=new Set(statusGroups.flatMap(g=>g.items));const sections=[...statusGroups,{title:'Other tools',items:rows.filter(r=>!known.has(r.path)).map(r=>r.path)}];
  const totals=[['on','On'],['off','Off'],['setup','Needs setup'],['unknown','Unknown']];
  const html='<h1>Feature status</h1><p>See all saved feature states at a glance. Open settings to change a switch, then save. No feature is switched on or off from this overview accidentally.</p>'+
  '<div class="fs-summary">'+totals.map(([k,label])=>'<section class="card"><strong class="'+k+'">'+count(k)+'</strong><small>'+label+'</small></section>').join('')+'</div>'+
  '<p class="fs-status-note">'+(d&&Number.isFinite(d.generated)?'Last snapshot: '+esc(date.format(d.generated))+' UK. ':'No saved snapshot yet. ')+(management?'Saved configuration, not a live health check.':'Bot management connection unavailable; saved configuration only.')+' Off features retain their existing settings unless explicitly changed. Owner-only controls are shown only to the configured owner.</p>'+
- '<div class="fs-filter"><label for="feature-status-filter">Show features</label><select id="feature-status-filter" hidden><option value="all">All</option><option value="on">On</option><option value="off">Off (configured)</option><option value="setup">Needs setup</option><option value="unknown">Unknown</option><option value="manual">Per event / tool</option></select><a href="/feature-status">Refresh</a></div>'+
- groups.map(group=>{const items=rows.filter(r=>r.group===group);return items.length?'<section class="card fs-group" data-feature-group><h2>'+esc(group)+'</h2>'+items.map(r=>'<div class="fs-row" data-feature-state="'+r.state+'"><div class="fs-info"><strong>'+esc(r.name)+'</strong><small>'+esc(r.detail)+'</small></div><div class="fs-actions"><span class="fs-state '+r.state+'">'+labels[r.state]+(r.needsSetup?' · check setup':'')+'</span><a href="'+r.path+'">'+(r.state==='manual'?'Open':'Settings')+'</a></div></div>').join('')+'</section>':''}).join('')+
+ '<div class="fs-filter"><input id="feature-status-search" type="search" placeholder="Find a feature…" aria-label="Search feature status" maxlength="80" hidden><label for="feature-status-filter">Show features</label><select id="feature-status-filter" hidden><option value="all">All</option><option value="on">On</option><option value="off">Off (configured)</option><option value="setup">Needs setup</option><option value="unknown">Unknown</option><option value="manual">Per event / tool</option></select><a href="/feature-status">Refresh</a></div><p id="feature-status-count" class="fs-count" role="status"></p>'+
+ sections.map(group=>{const items=rows.filter(r=>group.items.includes(r.path));return items.length?'<section class="card fs-group" data-feature-group><h2>'+esc(group.title)+'</h2>'+items.map(r=>'<div class="fs-row" data-feature-state="'+r.state+'"><div class="fs-info"><strong>'+esc(r.name)+'</strong><small>'+esc(r.detail)+'</small></div><div class="fs-actions"><span class="fs-state '+r.state+'">'+labels[r.state]+(r.needsSetup?' · check setup':'')+'</span><a href="'+r.path+'">'+(r.state==='manual'?'Open':'Settings')+'</a></div></div>').join('')+'</section>':''}).join('')+
  '<p id="feature-status-empty" hidden>No features match this filter.</p><p class="fs-status-note">Bingo, giveaways and announcements have individual event controls. Core server management and administration are available tools, not background features to switch off.</p>';
  return page(theme+shell('feature-status',html));
 }
