@@ -9,6 +9,7 @@ const permission=(bits,n)=>(bits&8n)!==0n||(bits&(1n<<BigInt(n)))!==0n;
 const elevated=[1,2,3,4,5,7,13,17,19,22,23,24,27,28,29,30,33,34,40,41,43,44,48,51,52];
 const sensitive=bits=>elevated.some(n=>(bits&(1n<<BigInt(n)))!==0n);
 const clean=(v,min,max)=>typeof v==='string'&&v.length>=min&&v.length<=max&&!/[\x00-\x1f\x7f]/.test(v);
+const ordinaryBits=["6","9","10","11","14","15","16","18","20","21","25","26","31","35","36","37","38","42"];
 const actions={
  'nickname':{fields:['member','nickname'],permission:27},
  'role-add':{fields:['member','role'],permission:28},
@@ -17,9 +18,13 @@ const actions={
  'role-rename':{fields:['role','name'],permission:28},
  'role-edit':{fields:['role','name','color','hoist','mentionable'],permission:28},
  'role-delete':{fields:['role'],permission:28,confirm:true},
+ 'role-permission':{fields:['role','bit','enabled'],permission:28,confirm:true},
  'channel-create':{fields:['name','type','parent'],permission:4},
  'channel-rename':{fields:['channel','name'],permission:4},
  'channel-edit':{fields:['channel','name','topic','slowmode','nsfw'],permission:4},
+ 'channel-move':{fields:['channel','parent'],permission:4,confirm:true},
+ 'channel-position':{fields:['channel','position'],permission:4,confirm:true},
+ 'voice-edit':{fields:['channel','name','limit'],permission:4},
  'timeout':{fields:['member','minutes'],permission:40,confirm:true},
  'timeout-clear':{fields:['member'],permission:40},
  'kick':{fields:['member'],permission:1,confirm:true},
@@ -80,6 +85,15 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
   editRole(fields.role);
   requireIt(clean(fields.name.trim(),1,100)&&/^#[0-9a-fA-F]{6}$/.test(fields.color)&&['0','1'].includes(fields.hoist)&&['0','1'].includes(fields.mentionable),'Invalid role appearance.');
   await call(g+'/roles/'+fields.role,'PATCH',{name:fields.name.trim(),color:parseInt(fields.color.slice(1),16),hoist:fields.hoist==='1',mentionable:fields.mentionable==='1'},reason);break;
+ case 'role-permission':{
+  const role=editRole(fields.role);
+  requireIt(ordinaryBits.includes(fields.bit)&&['0','1'].includes(fields.enabled),'Only listed ordinary permissions are editable.');
+  const bit=BigInt(fields.bit),before=BigInt(role.permissions);
+  requireIt(fields.enabled==='0'||permission(bits(own),Number(bit)),'The bot does not have this permission.');
+  const next=fields.enabled==='1'?before|(1n<<bit):before&~(1n<<bit);
+  requireIt(!sensitive(next),'Privileged permissions are protected.');
+  await call(g+'/roles/'+fields.role,'PATCH',{permissions:String(next)},reason);break;
+ }
  case 'role-delete':{
   editRole(fields.role);
   const channels=await call(g+'/channels');
@@ -113,6 +127,25 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
   const c=await call('/channels/'+fields.channel);
   requireIt(c.guild_id===guild&&c.type===0,'These settings are supported for text channels only.');
   await call('/channels/'+fields.channel,'PATCH',{name:fields.name.trim(),topic:fields.topic||null,rate_limit_per_user:Number(fields.slowmode),nsfw:fields.nsfw==='1'},reason);break;
+ }
+ case 'channel-move':{
+  requireIt(id(fields.channel)&&(fields.parent===''||id(fields.parent)),'Invalid channel or category.');
+  const c=await call('/channels/'+fields.channel);
+  requireIt(c.guild_id===guild&&[0,2].includes(c.type),'Only text and voice channels in this server can be moved.');
+  if(fields.parent){const parent=await call('/channels/'+fields.parent);requireIt(parent.guild_id===guild&&parent.type===4,'Destination category must belong to this server.');}
+  await call(g+'/channels','PATCH',[{id:c.id,parent_id:fields.parent||null,lock_permissions:false}],reason);break;
+ }
+ case 'channel-position':{
+  requireIt(id(fields.channel)&&/^\d{1,3}$/.test(fields.position)&&Number(fields.position)<=499,'Choose a position from 0 to 499.');
+  const c=await call('/channels/'+fields.channel);
+  requireIt(c.guild_id===guild&&[0,2,4].includes(c.type),'Only text, voice and category channels in this server are supported.');
+  await call(g+'/channels','PATCH',[{id:c.id,position:Number(fields.position)}],reason);break;
+ }
+ case 'voice-edit':{
+  requireIt(id(fields.channel)&&clean(fields.name.trim(),1,100)&&/^\d{1,2}$/.test(fields.limit)&&Number(fields.limit)<=99,'Invalid voice channel settings.');
+  const c=await call('/channels/'+fields.channel);
+  requireIt(c.guild_id===guild&&c.type===2,'Voice channel must belong to this server.');
+  await call('/channels/'+fields.channel,'PATCH',{name:fields.name.trim(),user_limit:Number(fields.limit)},reason);break;
  }
  case 'timeout':
   requireIt(['5','10','30','60','1440','10080'].includes(fields.minutes),'Choose a supported timeout duration.');
