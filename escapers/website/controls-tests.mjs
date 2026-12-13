@@ -7,8 +7,8 @@ const require=createRequire(import.meta.url);
 const {JSDOM}=require(process.env.ESCAPERS_UI_DEPS+'/node_modules/jsdom');
 const source=fs.readFileSync(new URL('../backend/files/server.mjs',import.meta.url),'utf8');
 const part=source.slice(source.indexOf('const portalGroups='),source.indexOf('function updateStatus('));
-const {portalControlsScript,portalMenuScript,page}=new Function('esc',part+'\nreturn {portalControlsScript,portalMenuScript,page};')(s=>String(s??''));
-const make=html=>{const dom=new JSDOM('<main>'+html+'</main>',{runScripts:'outside-only',url:'https://example.test/'});dom.window.eval(portalControlsScript);return dom};
+const {portalControlsScript,portalMenuScript,page,servePortalAsset,portalAssetVersions}=new Function('esc',part+'\nreturn {portalControlsScript,portalMenuScript,page,servePortalAsset,portalAssetVersions};')(s=>String(s??''));
+const make=html=>{const dom=new JSDOM('<main>'+html+'</main>',{runScripts:'outside-only',url:'https://example.test/'});for(const d of dom.window.document.querySelectorAll('details'))d.open=true;dom.window.eval(portalControlsScript);return dom};
 const wrap=(action,fields,path='/manage')=>'<form method="post" action="'+path+'"><input type="hidden" name="action" value="'+action+'"><input type="hidden" name="csrf" value="token">'+fields+'<button type="submit">Save</button></form>';
 const binary=(name,value=0)=>'<label>Feature <select name="'+name+'"><option value="0"'+(value===0?' selected':'')+'>Disabled</option><option value="1"'+(value===1?' selected':'')+'>Enabled</option></select></label>';
 const confirm='<label>Type CONFIRM<input name="confirm" required pattern="CONFIRM"></label>';
@@ -165,4 +165,14 @@ test('activity settings warn about overlapping thresholds and retain valid value
 });
 test('activity return context is limited to allowed query parameters, never a destination',()=>{
  const match=source.match(/function activityReturnQuery\(raw\)\{[\s\S]*?\n\}/);assert.ok(match);const parse=new Function(match[0]+';return activityReturnQuery;')();assert.equal(parse('https://evil.example/'),'');const p=new URLSearchParams(parse('period=14&filter=review&page=2&q=hello&next=https://evil.example'));assert.equal(p.get('period'),'14');assert.equal(p.get('next'),null);assert.equal(p.get('page'),'2');assert.equal(parse('period=99&filter=oops&page=0'),'');
+});
+
+test('closed settings panels defer widget creation until opened, then enhance only once',()=>{
+ const dom=new JSDOM('<main><details id="slow"><summary>Settings</summary>'+wrap('community-xp',binary('enabled')+confirm)+'</details>'+wrap('community-xp',binary('enabled')+confirm)+'</main>',{runScripts:'outside-only',url:'https://example.test/'});const w=dom.window,d=w.document;w.eval(portalControlsScript);const panel=d.getElementById('slow');assert.equal(panel.querySelector('[role="switch"]'),null);assert.equal(d.querySelectorAll('[role="switch"]').length,1);panel.open=true;panel.dispatchEvent(new w.Event('toggle'));assert.equal(panel.querySelectorAll('[role="switch"]').length,1);panel.dispatchEvent(new w.Event('toggle'));assert.equal(panel.querySelectorAll('[role="switch"]').length,1);panel.querySelector('[role="switch"]').click();assert.equal(new w.FormData(panel.querySelector('form')).get('enabled'),'1');dom.window.close();
+});
+test('shared assets are versioned and conditionally served without session data',()=>{
+ const response=()=>({status:0,headers:{},body:'',writeHead(status,headers){this.status=status;this.headers=headers},end(body){this.body=body||''}});
+ let r=response();const url=new URL('https://example.test/portal.css?v='+portalAssetVersions['/portal.css']);assert.equal(servePortalAsset({headers:{}},r,url),true);assert.equal(r.status,200);assert.match(r.headers['Cache-Control'],/immutable/);assert.match(r.body,/body\.portal/);assert.doesNotMatch(r.body,/<style>/);
+ const tag=r.headers.ETag;r=response();servePortalAsset({headers:{'if-none-match':tag}},r,url);assert.equal(r.status,304);assert.equal(r.body,'');
+ r=response();servePortalAsset({headers:{}},r,new URL('https://example.test/portal.css?v=wrong'));assert.equal(r.headers['Cache-Control'],'no-cache');assert.equal(servePortalAsset({headers:{}},r,new URL('https://example.test/osrs-activity')),false);
 });
