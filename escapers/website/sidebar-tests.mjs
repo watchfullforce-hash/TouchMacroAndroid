@@ -27,7 +27,8 @@ test('administrator and regular member menus retain access boundaries',()=>{
  assert.equal(portalSidebar({admin:false,owner:false,path:'/bingo'}),'');
  assert.equal(portalSidebar(null),'');
  const member=portalHeader({admin:false,path:'/bingo',name:'<script>'});
- assert.deepEqual(links(member),['/bingo']);
+ assert.deepEqual(links(member),['/bingo','/my-profile']);
+ assert.ok(!links(member).includes('/member-profiles'));
  assert.ok(!member.includes('portal-menu-toggle'));
  assert.ok(member.includes('&lt;script&gt;')&&!member.includes('<script>'));
 });
