@@ -62,14 +62,13 @@ const portalGroups=[
         "/member-profiles",
         "Member profiles & promotions"
       ],
-      ["/osrs-activity","OSRS activity tracker"],
+      [
+        "/osrs-activity",
+        "OSRS player activity (WOM)"
+      ],
       [
         "/recruitment",
         "Recruitment & verification"
-      ],
-      [
-        "/member-insights",
-        "Player activity"
       ],
       [
         "/clan-analytics",
@@ -104,6 +103,10 @@ const portalGroups=[
       [
         "/loot-tracker",
         "Loot tracker"
+      ],
+      [
+        "/member-insights",
+        "Loot rankings"
       ],
       [
         "/weekly-reports",
@@ -275,7 +278,7 @@ const portalIcons={
  bingo:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/>'
 };
 function portalIcon(key){return '<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+portalIcons[key]+'</svg>'}
-const portalSearchAliases={"/":"home overview dashboard online offline member count","/member-profiles":"rsn username promotion inactive inactivity approval profile","/osrs-activity":"wise old man wom osrs game xp boss kills inactivity active absence progression","/recruitment":"join application applicant accept decline recruit guest verified verification onboarding","/member-insights":"player activity xp member loot","/clan-analytics":"growth activity statistics rankings recruitment xp","/bingo":"board tile team drop claim points competition","/event-calendar":"schedule dates upcoming calendar","/clan-events":"wise old man wom skill boss week sotw botw standings","/giveaways":"prize draw winners","/loot-tracker":"drop gp value loot","/weekly-reports":"recap summary report schedule","/discord-members":"users nickname member search","/discord-roles":"rank permissions role","/discord-channels":"channel category text voice","/discord-controls":"edit discord roles channels permissions","/announcements":"embed message poll publish schedule","/support-tickets":"help support close ticket","/community-tools":"xp levels rewards coins economy birthdays","/voice-tools":"voice rooms lobby join create","/server-statistics":"growth invite activity statistics","/automation":"welcome goodbye autorole automatic role reaction roles commands antispam anti spam","/automation-rules":"when then trigger keyword automation","/moderation-tools":"filter blocked words warnings raid surge spam safety","/discord-moderation":"timeouts moderation permissions","/feature-status":"enable disable toggle on off features","/setup-assistant":"setup wizard checklist missing permissions configure","/settings":"bot configuration loot mode","/staff-permissions":"staff access delegated moderator admin role","/notifications":"alerts problems missing errors","/system-health":"online offline cpu ram uptime latency ping connection","/diagnostics":"error logs troubleshooting copy diagnostics","/feature-tests":"test preview sample","/backups":"backup restore recovery database download","/audit-log":"history actions audit","/website-updates":"update everything version install upgrade"};
+const portalSearchAliases={"/":"home overview dashboard online offline member count","/member-profiles":"rsn username promotion inactive inactivity approval profile","/osrs-activity":"wise old man wom osrs game xp boss kills inactivity active absence progression","/recruitment":"join application applicant accept decline recruit guest verified verification onboarding","/member-insights":"loot drops gp rankings treasure","/clan-analytics":"growth activity statistics rankings recruitment xp","/bingo":"board tile team drop claim points competition","/event-calendar":"schedule dates upcoming calendar","/clan-events":"wise old man wom skill boss week sotw botw standings","/giveaways":"prize draw winners","/loot-tracker":"drop gp value loot","/weekly-reports":"recap summary report schedule","/discord-members":"users nickname member search","/discord-roles":"rank permissions role","/discord-channels":"channel category text voice","/discord-controls":"edit discord roles channels permissions","/announcements":"embed message poll publish schedule","/support-tickets":"help support close ticket","/community-tools":"xp levels rewards coins economy birthdays","/voice-tools":"voice rooms lobby join create","/server-statistics":"growth invite activity statistics","/automation":"welcome goodbye autorole automatic role reaction roles commands antispam anti spam","/automation-rules":"when then trigger keyword automation","/moderation-tools":"filter blocked words warnings raid surge spam safety","/discord-moderation":"timeouts moderation permissions","/feature-status":"enable disable toggle on off features","/setup-assistant":"setup wizard checklist missing permissions configure","/settings":"bot configuration loot mode","/staff-permissions":"staff access delegated moderator admin role","/notifications":"alerts problems missing errors","/system-health":"online offline cpu ram uptime latency ping connection","/diagnostics":"error logs troubleshooting copy diagnostics","/feature-tests":"test preview sample","/backups":"backup restore recovery database download","/audit-log":"history actions audit","/website-updates":"update everything version install upgrade"};
 function portalSidebar(ctx){
  if(!ctx?.admin)return '';
  const link=([href,label],top=false)=>'<a class="portal-side-link'+(top?' portal-side-home':'')+'" href="'+href+'"'+(ctx.path===href?' aria-current="page"':'')+' data-menu-link data-search-terms="'+esc(portalSearchAliases[href]||'')+'">'+ (top?portalIcon('home'):'')+'<span>'+esc(label)+'</span></a>';

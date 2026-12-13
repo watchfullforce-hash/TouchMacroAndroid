@@ -55,3 +55,12 @@ test('new sidebar categories keep related features together and match their hub 
 test('member navigation keeps Bingo and own profile reachable without administrator links',()=>{
  let html='';page({portal:{admin:false,path:'/my-profile'},writeHead(){},end(v){html=v}},'<h1>My profile</h1>');const nav=html.match(/<nav class="portal-member-nav"[^>]*>[\s\S]*?<\/nav>/)?.[0];assert.ok(nav);assert.deepEqual(links(nav),['/bingo','/my-profile']);assert.match(nav,/href="\/my-profile" aria-current="page"/);assert.match(html,/<title>My clan profile · Escapers<\/title>/);
 });
+
+test('OSRS roster is under Clan Members and loot rankings under Events, with useful empty states',()=>{
+ const clan=portalGroups.find(g=>g.label==='Clan Members'),events=portalGroups.find(g=>g.label==='Events & Bingo');
+ assert.ok(clan.items.some(([p])=>p==='/osrs-activity'));assert.ok(!clan.items.some(([p])=>p==='/member-insights'));assert.ok(events.items.some(([p,l])=>p==='/member-insights'&&l==='Loot rankings'));
+ const html=routes['/member-insights']({page:x=>x,esc,reader:()=>JSON.stringify({schema:1,guild:'123456789012345678',generated:Date.now(),ranking:[]})});
+ assert.match(html,/No loot recorded yet/);assert.match(html,/does not mean your clan is empty/);assert.ok(links(html).includes('/osrs-activity'));assert.doesNotMatch(html,/Highest drops \(shown\)/);
+ const populated=routes['/member-insights']({page:x=>x,esc,reader:()=>JSON.stringify({schema:1,guild:'123456789012345678',generated:Date.now(),ranking:[{player:'Example player',drops:3,valued:3,gp:1234}]})});
+ assert.match(populated,/Example player/);assert.match(populated,/Players with loot/);
+});
