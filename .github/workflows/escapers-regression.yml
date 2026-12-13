@@ -1,0 +1,35 @@
+name: Escapers regression tests
+on:
+  push:
+    branches: [escapers-stability-tests]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify release and run tests
+        run: |
+          python3 - <<'PY'
+          import json, hashlib, pathlib, zipfile
+          m=json.loads(pathlib.Path('escapers/update.json').read_text())
+          p=pathlib.Path('escapers/releases')/('Escapers-Bot-'+m['version']+'.zip')
+          assert p.stat().st_size==m['size']
+          assert hashlib.sha256(p.read_bytes()).hexdigest()==m['sha256']
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              z.extractall('escapers-test')
+          PY
+          cd escapers-test
+          npm install --ignore-scripts --no-audit --no-fund
+          for file in *.mjs; do node --check "$file"; done
+          npm test
+      - name: Verify backend syntax
+        run: |
+          for file in escapers/backend/files/*.mjs escapers/website/feature.mjs; do node --check "$file"; done
