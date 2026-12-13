@@ -13,7 +13,7 @@ function privileged(r){try{const b=BigInt(r.permissions);return staffBits.some(n
 export function renderInventory({url,guild,esc,owner=false,ownerId,csrf,notice,reader=fs.readFileSync}){
  const key=url.pathname.slice(1),section=sections.find(([k])=>k===key);if(!section)return null;
  const can=owner===true&&typeof csrf==='string'&&/^[a-f0-9]{64}$/.test(csrf);
- const prefix=css+editCss+workspace+nav(key)+'<h1>'+section[1]+'</h1>'+(notice?'<p class="si-feedback" role="status">'+esc(notice)+'</p>':'');
+ const prefix=css+editCss+'<div class="portal-crumb"><a href="/discord-hub">‹ Discord</a></div><h1>'+section[1]+'</h1>'+(notice?'<p class="si-feedback" role="status">'+esc(notice)+'</p>':'');
  let s;try{s=JSON.parse(reader('/var/lib/escapers-server-inventory/inventory.json','utf8'));if(s.guild!==guild||!Number.isFinite(s.generated)||Math.abs(s.generated)>8.64e15||!Array.isArray(s.members)||!Array.isArray(s.roles)||!Array.isArray(s.channels)||!Array.isArray(s.permissions))throw Error()}catch{return prefix+'<p>Waiting for a valid Discord inventory.</p>'}
  const q=(url.searchParams.get('q')||'').trim().slice(0,80),term=q.toLowerCase(),filter=url.searchParams.get('filter')||'all',match=(...xs)=>!term||xs.some(x=>String(x??'').toLowerCase().includes(term));
  const roles=new Map(s.roles.filter(r=>id(r.id)).map(r=>[r.id,r])),channels=new Map(s.channels.filter(c=>id(c.id)).map(c=>[c.id,c]));

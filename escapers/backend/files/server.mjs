@@ -48,6 +48,30 @@ function redirect(res, url) {
   res.end();
 }
 
+
+const portalSections=[
+ ['/', 'Home','home',['/']],
+ ['/clan-hub','Clan','clan',['/clan-hub','/bingo','/clan-events','/loot-tracker','/recruitment','/giveaways','/weekly-reports','/member-insights']],
+ ['/discord-hub','Discord','discord',['/discord-hub','/discord-members','/discord-roles','/discord-channels','/discord-moderation','/automation','/discord-controls']],
+ ['/administration-hub','Settings','settings',['/administration-hub','/settings','/audit-log','/system-health','/website-updates']]
+];
+const portalIcons={
+ home:'<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-6h6v6"/>',
+ clan:'<path d="M8 3h8v6a4 4 0 0 1-8 0zM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v5m-5 3h10"/>',
+ discord:'<path d="M4 4h16v13H9l-5 4z"/><path d="M8 10h.01M12 10h.01M16 10h.01" stroke-width="3"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/>',
+ bingo:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/>'
+};
+function portalIcon(key){return '<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+portalIcons[key]+'</svg>'}
+function portalHeader(ctx){
+ const brand='<a class="portal-brand" href="'+(ctx?.admin?'/':ctx?'/bingo':'/')+'"><span class="portal-mark">E</span><span>Escapers</span></a>';
+ if(!ctx)return '<header class="portal-top"><div class="portal-top-inner">'+brand+'</div></header>';
+ const entries=ctx.admin?portalSections:[['/bingo','Bingo','bingo',['/bingo']]];
+ const tabs='<nav class="portal-nav" aria-label="Main navigation">'+entries.map(([href,label,icon,paths])=>'<a href="'+href+'"'+(paths.includes(ctx.path)?' aria-current="page"':'')+'>'+portalIcon(icon)+'<span>'+label+'</span></a>').join('')+'</nav>';
+ return '<header class="portal-top"><div class="portal-top-inner">'+brand+'<span class="portal-server">'+esc(ctx.server||'Clan portal')+'</span><details class="portal-account"><summary aria-label="Account menu">'+esc(ctx.name||'Account')+'</summary><div><small>'+esc(ctx.admin?'Administrator':'Clan member')+'</small><form method="post" action="/logout"><button type="submit">Sign out</button></form></div></details></div>'+tabs+'</header>';
+}
+const portalCss="<style>\n:root{color-scheme:dark;--canvas:#101114;--surface:#191b20;--line:#303137;--ink:#f4f2ed;--muted:#b6b6bd;--gold:#e4bc73;--gold-text:#21180d}\nhtml{scroll-padding-top:125px}body.portal{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 system-ui,sans-serif}\nbody.portal .portal-top{position:sticky;top:0;z-index:20;background:#131419;border-bottom:1px solid var(--line);padding:0;letter-spacing:0;font-weight:400;box-shadow:0 3px 15px #0003}\n.portal-top-inner{max-width:1120px;margin:auto;padding:9px 16px;display:flex;align-items:center;gap:12px;min-width:0}\nbody.portal .portal-brand{display:flex;align-items:center;gap:9px;padding:0;background:none;border:0;font-size:1.12rem;font-weight:800;color:var(--ink);letter-spacing:-.03em;white-space:nowrap}\n.portal-mark{width:30px;height:30px;display:grid;place-items:center;background:#382b1a;border:1px solid #755932;border-radius:8px;color:var(--gold);font:800 19px/1 system-ui}\n.portal-server{font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}\n.portal-account{margin-left:auto;position:relative;min-width:0;max-width:46%}.portal-account summary{cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);padding:8px;font-size:.8rem;list-style:none}.portal-account summary:after{content:\" ▾\"}.portal-account summary::-webkit-details-marker{display:none}.portal-account>div{position:absolute;right:0;top:100%;background:#1d1e23;border:1px solid #414149;border-radius:10px;padding:12px;min-width:155px;box-shadow:0 10px 30px #0008}.portal-account small{display:block;margin-bottom:8px;color:var(--muted)}\nbody.portal .portal-nav{max-width:1120px;margin:auto;display:flex;gap:4px;padding:0 12px 6px}body.portal .portal-nav a{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;background:transparent;border:0;border-radius:8px;color:#b6b6bd;font-size:.85rem;font-weight:650;padding:8px 4px}body.portal .portal-nav a[aria-current=page]{background:#30281e;color:var(--gold)}body.portal .portal-nav a:hover{background:#24252a}\nbody.portal main{max-width:1120px;margin:auto;padding:18px 16px 32px;min-width:0}\nbody.portal h1{font-size:clamp(1.65rem,4vw,2.15rem);line-height:1.15;letter-spacing:-.035em;margin:8px 0 10px}body.portal h2{font-size:1.1rem;line-height:1.3;margin:0 0 10px;letter-spacing:-.015em}body.portal h3{font-size:1rem;line-height:1.3}\nbody.portal p{color:var(--muted);line-height:1.5;margin:8px 0 14px;overflow-wrap:anywhere}body.portal small{letter-spacing:0;color:var(--muted)}\nbody.portal :is(.card,.b-panel,.si-entry,.sc-grid section){background:var(--surface);border:1px solid var(--line);box-shadow:none;border-radius:12px;padding:14px}\nbody.portal :where(a,button){border:1px solid #414149;border-radius:8px;background:#24262c;color:var(--ink);padding:10px 13px;font:650 .86rem/1.35 system-ui,sans-serif;text-decoration:none;cursor:pointer}\nbody.portal :where(input:not([type=hidden]),select,textarea){font:inherit;color:var(--ink);background:#121318;border:1px solid #484950;border-radius:8px;padding:10px;max-width:100%;min-width:0}\nbody.portal :where(input:not([type=hidden]),select,textarea,button){min-height:42px}\nbody.portal :where(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--gold);outline-offset:3px}\nbody.portal :is(button[type=submit],.b-primary,.portal-primary,#bundled-update>button){background:var(--gold);border-color:var(--gold);color:var(--gold-text)}\nbody.portal :is(.danger,.b-danger,.sc-danger){background:#823d41!important;border-color:#ab5c60!important;color:#fff!important}\nbody.portal :is(.grid,.esc-metrics,.esc-summary){gap:10px;margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}\nbody.portal .esc-shell{display:block;margin:0}.portal-crumb{display:flex;align-items:center;gap:8px;margin:0 0 14px;color:var(--muted);font-size:.82rem}body.portal .portal-crumb a{background:transparent;border:0;padding:4px 0;color:var(--gold)}\nbody.portal .esc-primary,body.portal .esc-subnav,body.portal .si-nav{display:none}\nbody.portal .esc-content>a[href=\"/\"]{display:none}\nbody.portal .esc-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}\nbody.portal .esc-tool{display:flex;align-items:center;gap:10px;padding:12px;background:var(--surface);border-color:var(--line);min-height:65px}\nbody.portal .esc-tool strong{font-size:.92rem;line-height:1.25}body.portal .esc-tool small{font-size:.77rem;line-height:1.3;margin-top:3px}body.portal .esc-module-icon{width:32px;height:32px;flex-shrink:0;border-radius:8px;background:#30281e;color:var(--gold)}\nbody.portal .esc-stat{background:var(--surface);border-color:var(--line);padding:12px}body.portal .esc-stat strong{font-size:1.25rem}\nbody.portal .portal-section-label{font-size:.86rem;color:var(--muted);font-weight:650;margin:20px 0 8px}\n.portal-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}\nbody.portal .portal-shortcut{display:flex;align-items:center;gap:10px;min-width:0;background:var(--surface);border-color:var(--line);padding:14px}.portal-shortcut>span:first-child{color:var(--gold);font-size:1.3rem;width:24px;text-align:center;flex-shrink:0}.portal-shortcut>span:nth-child(2){min-width:0;flex:1}.portal-shortcut strong{display:block;font-size:.92rem}.portal-shortcut small{display:block;margin-top:3px;font-weight:400}\n.portal-welcome{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.portal-welcome h1{margin-top:0}.portal-welcome p{font-size:.85rem;margin:0}.portal-version{font-size:.72rem;color:var(--muted);border:1px solid var(--line);padding:4px 7px;border-radius:6px;white-space:nowrap}\nbody.portal .auto-grid{grid-template-columns:minmax(0,1fr);gap:8px}body.portal .auto-card{padding:0}body.portal .auto-card>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;padding:15px;list-style:none;font-weight:650}body.portal .auto-card>summary::-webkit-details-marker{display:none}.auto-state{font-size:.78rem;color:var(--muted);font-weight:500}.auto-state.on{color:#91cfa3}.auto-card>div{padding:0 15px 15px;border-top:1px solid var(--line)}.auto-card[open]>summary{color:var(--gold)}\nbody.portal .b-wrap{--surface:#191b20;--line:#303137;--gold:#e4bc73}body.portal .b-tile{min-height:96px;background:#29241d;border-color:#514534}body.portal .b-tile.done{background:#203a28;border-color:#548b60}body.portal .b-wizard{margin:10px 0}body.portal .b-panel{margin:10px 0}body.portal .b-score .b-panel{margin:0}body.portal .b-tile .b-claim{background:transparent;color:inherit;border:0;padding:0}\nbody.portal .si-entry{padding:12px}body.portal .si-entry details{margin-top:7px}body.portal .si-entry summary{padding:7px 0}body.portal .si-search{margin:10px 0}body.portal .si-note{font-size:.8rem}\nbody.portal #bundled-update>.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin:12px 0}body.portal #bundled-update>.grid>section{border:1px solid var(--line);border-radius:9px;padding:12px}body.portal #bundled-update h2{font-size:.95rem}body.portal #bundled-update p{font-size:.85rem}\nbody.portal footer{border-top:1px solid var(--line);padding-top:12px;margin-top:25px;font-size:.75rem;color:var(--muted)}body.portal table{font-size:.85rem}body.portal th,body.portal td{border-color:var(--line)}\n@media(max-width:600px){body.portal main{padding:14px 12px 25px}body.portal .portal-top-inner{padding:8px 12px}.portal-server{display:none}body.portal .portal-nav a{flex-direction:column;gap:3px;font-size:.73rem;padding:6px 2px;min-height:49px}body.portal .portal-nav a svg{width:19px;height:19px}body.portal .esc-tools{grid-template-columns:1fr}body.portal .portal-shortcut{padding:11px;gap:7px}.portal-shortcut small{font-size:.72rem}body.portal .esc-summary,body.portal .esc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}body.portal .b-tile{min-height:88px}body.portal .management-controls form{display:grid;gap:8px}body.portal .management-controls label{min-width:0}body.portal .si-search label{min-width:105px}}\n@media(max-width:350px){body.portal .portal-shortcuts{grid-template-columns:1fr}}\n@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}\n</style>";
+
 function page(res, content, status=200) {
   res.writeHead(status, {'Content-Type':'text/html; charset=utf-8'});
   res.end(`<!doctype html><html lang="en">
@@ -73,8 +97,8 @@ function page(res, content, status=200) {
   small{color:#dfb96f}
   footer{margin-top:35px;color:#818592;font-size:13px}
   </style></head>
-  <body><header>ESCAPERS / CLAN HUB</header>
-  <main>${content}<footer>Escapers Clan Administration</footer></main>
+  <body class="portal">${portalHeader(res.portal)}
+  <main>${content}<footer>Escapers · Clan management</footer></main>${portalCss}
   </body></html>`);
 }
 
@@ -286,7 +310,7 @@ const server = http.createServer(async (req,res) => {
         <h1>Welcome to Escapers</h1>
         <p>Your clan. Your events. Your community.</p>
         <div class="card">
-        <h2>Administration Portal</h2>
+        <h2>Get started</h2>
         <p>Sign in using your Discord account.</p>
         <a href="/login">Login with Discord</a>
         </div>`);
@@ -316,6 +340,7 @@ const server = http.createServer(async (req,res) => {
       let result;
       try{result=await sendBingo(session.token,event?'bingo-view':'bingo-list',event?{event}:{})}catch{result={ok:false,message:'Bingo is temporarily unavailable.'}}
       const notice=session.bingoNotice;delete session.bingoNotice;
+      res.portal={admin:result.ok&&result.data?.data?.owner===true,path:'/bingo',name:session.user.global_name||session.user.username};
       return page(res,renderBingo({payload:{data:result.ok?result.data?.data:null,message:result.message},esc,csrf:session.csrf,notice,url,guild:guildId}),result.ok?200:403);
     }
     const guilds = await discord('/users/@me/guilds?limit=200',session.token);
@@ -351,6 +376,7 @@ const server = http.createServer(async (req,res) => {
         <p>Escapers server administrator permission is required.</p><p><a href="/bingo">Open your Bingo events</a></p>
         <form method="post" action="/logout"><button>Sign out</button></form>`,403);
 
+    res.portal={admin:true,path:url.pathname,name:session.user.global_name||session.user.username,server:guild.name};
     if (controlRoute) {
       if (!owner) return page(res,'Configured server owner required.',403);
       if (req.method === 'GET') {
@@ -401,7 +427,7 @@ const server = http.createServer(async (req,res) => {
 
     if (websitePage) {
       if (!owner) return page(res,'Access restricted.',403);
-      return page(res,`<a href="/">Back to dashboard</a><h1>Website updates</h1>
+      return page(res,`<div class="portal-crumb"><a href="/administration-hub">‹ Settings</a></div><h1>Software updates</h1><p>Install available updates in one go.</p>
         <section class="card" id="bundled-update" data-csrf="${session.csrf}">
           <button type="button" disabled>Update everything</button>
           <p role="status">Loading update status…</p>
@@ -428,40 +454,9 @@ const server = http.createServer(async (req,res) => {
         : page(res,'Page not found',404);
     }
 
-    const version = updateStatus().version;
-    const updater = owner ? `
-      <section class="card" id="bot-update" data-csrf="${session.csrf}">
-        <h2>Bot updates</h2>
-        <button type="button" id="update-button" disabled>Update bot</button>
-        <p id="update-status" role="status">Loading update status…</p>
-        <progress id="update-progress" max="8" value="0" aria-label="Update progress"></progress>
-        <ol id="update-stages">${stages.map(stage => `<li>${stage}</li>`).join('')}</ol>
-        <noscript>Enable JavaScript to use bot updates.</noscript>
-      </section><script src="/update.js" defer></script>` : '';
+    let version='';try{version=updateStatus().version}catch{}
+    return page(res,'<div class="portal-welcome"><div><h1>Hi, '+esc(session.user.global_name||session.user.username)+'</h1><p>'+esc(guild.name)+' · '+(guild.owner?'Server owner':'Administrator')+'</p></div>'+(version?'<span class="portal-version">Bot v'+esc(version)+'</span>':'')+'</div>'+feature.dashboard({esc,owner}));
 
-    const cards = [
-      ['Loot Tracker','Drops and rankings'],
-      ['Recruitment','Manage applications'],
-      ['Giveaways','Create clan giveaways'],
-      ['Weekly Reports','Clan performance'],
-      ['Settings','Configure Escapers'],
-      ['Audit Log','Administration history']
-    ];
-
-    return page(res,`
-      <small>ADMINISTRATION DASHBOARD</small>
-      <h1>Welcome, ${esc(session.user.global_name || session.user.username)}</h1>
-      <p>${esc(guild.name)} | ${guild.owner?'Server Owner':'Administrator'} | <span id="bot-version">V${esc(version)}</span></p>
-      ${updater}
-      ${owner ? '<p><a href="/website-updates">Website updates</a></p>' : ''}
-      ${inventoryLinks()}
-      ${owner ? controlLink() : ''}
-      ${feature.dashboard({esc})}
-      <div class="grid">${cards.map(([name,desc]) =>
-        `<div class="card"><h2>${name}</h2><p>${desc}</p><small>Coming soon</small></div>`
-      ).join('')}</div>
-      <p>Clan management features are coming soon.</p>
-      <form method="post" action="/logout"><button>Sign out</button></form>`);
   } catch {
     console.error('Website request failed');
     if (['/api/bot-update','/api/website-update','/api/combined-update'].includes(req.url?.split('?')[0]))

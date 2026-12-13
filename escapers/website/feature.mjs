@@ -165,9 +165,9 @@ main:has(#escapers-sections)>section.card:has(a[href="/discord-members"]),main:h
 
 const sectionIcons = {
   'clan-events':'◆','loot-tracker':'◇',recruitment:'◎',giveaways:'★',
-  'weekly-reports':'▤',settings:'⚙','audit-log':'≡','member-insights':'◎','system-health':'✚'
+  'weekly-reports':'▤',settings:'⚙','audit-log':'≡','member-insights':'◎','system-health':'✚',bingo:'▦',automation:'⚡','discord-members':'◎','discord-roles':'◈','discord-channels':'#','discord-moderation':'⛨','discord-controls':'⚙','website-updates':'↻'
 };
-const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["clan-events","bingo","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["discord-members","discord-roles","discord-channels","discord-moderation","automation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["settings","audit-log","system-health","website-updates"]}];
+const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["bingo","clan-events","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["discord-members","discord-roles","discord-channels","discord-moderation","automation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["settings","audit-log","system-health","website-updates"]}];
 const extraAreas=[
  ['bingo','OSRS Bingo','Create boards, organise teams and track drop points'],
  ['automation','Automation','Welcome messages, roles, commands and anti-spam · Owner only'],
@@ -179,19 +179,22 @@ const extraAreas=[
  ['website-updates','Software Updates','Update the bot, website and backend · Owner only']
 ];
 const toolsByKey=new Map([...areas,...extraAreas].map(row=>[row[0],row]));
-function navigation(active) {
- const group=groups.find(g=>g.key===active||g.items.includes(active));
- const section=group?.key||'';
- const primary='<nav class="esc-primary" aria-label="Main navigation">'+[['','Overview'],...groups.map(g=>[g.key,g.title])].map(([key,title])=>'<a href="/'+key+'"'+(key===section?' aria-current="true"':'')+'>'+title+'</a>').join('')+'</nav>';
- if(!group||active===group.key)return primary;
- return primary+'<nav class="esc-subnav" aria-label="'+group.title+' tools">'+group.items.map(key=>'<a href="/'+key+'"'+(key===active?' aria-current="page"':'')+'>'+toolsByKey.get(key)[1]+'</a>').join('')+'</nav>';
+const ownerTools=new Set(['automation','discord-controls','website-updates']);
+function navigation(active){
+ const group=groups.find(g=>g.items.includes(active));
+ return group?'<div class="portal-crumb"><a href="/'+group.key+'">‹ '+(group.key==='administration-hub'?'Settings':group.title)+'</a></div>':'';
 }
 function shell(active,content){return '<div class="esc-shell">'+navigation(active)+'<div class="esc-content">'+content+'</div></div>'}
-function hubPage(group,{page}){
- const body='<div class="esc-section-header"><h1>'+group.title+'</h1><p>'+group.desc+'</p></div><div class="esc-tools">'+group.items.map(key=>{
-  const [,title,desc]=toolsByKey.get(key);
-  return '<a class="esc-tool" href="/'+key+'"><span class="esc-module-icon" aria-hidden="true">'+(sectionIcons[key]||group.icon)+'</span><span><strong>'+title+'</strong><small>'+desc+'</small></span><span class="esc-arrow" aria-hidden="true">→</span></a>';
- }).join('')+'</div>';
+function toolLink(key){
+ const [,title,desc]=toolsByKey.get(key);
+ return '<a class="esc-tool" href="/'+key+'"><span class="esc-module-icon" aria-hidden="true">'+(sectionIcons[key]||'◇')+'</span><span><strong>'+title+'</strong><small>'+desc.replace(' · Owner only','')+'</small></span><span class="esc-arrow" aria-hidden="true">›</span></a>';
+}
+function hubPage(group,{page,owner=false}){
+ const advanced=new Set(['discord-controls','audit-log','system-health','website-updates','member-insights','weekly-reports']);
+ const available=group.items.filter(k=>owner||!ownerTools.has(k));
+ const primary=available.filter(k=>!advanced.has(k)),extra=available.filter(k=>advanced.has(k));
+ const title=group.key==='administration-hub'?'Settings':group.title;
+ const body='<h1>'+title+'</h1><p>'+group.desc+'</p><div class="esc-tools">'+primary.map(toolLink).join('')+'</div>'+(extra.length?'<h2 class="portal-section-label">'+(group.key==='administration-hub'?'Maintenance':'More tools')+'</h2><div class="esc-tools">'+extra.map(toolLink).join('')+'</div>':'');
  return page(theme+shell(group.key,body));
 }
 function overviewSummary() {
@@ -206,12 +209,11 @@ function overviewSummary() {
   const freshness=Date.now()-data.generated>120000?'Snapshot overdue for refresh':'Recent bot snapshot';
   return '<div class="esc-summary">'+stats.map(([label,value])=>'<div class="esc-stat"><span>'+label+'</span><strong>'+value+'</strong></div>').join('')+'</div><p class="esc-data-note">'+freshness+' · '+new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(data.generated)+' UK time. These are saved statistics, not a live connection check.</p>';
 }
-export function dashboard(){
- const content='<div id="escapers-sections"><h2 class="esc-dashboard-heading">Clan at a glance</h2>'+overviewSummary()+
- '<h2 class="esc-dashboard-heading">Workspace</h2><div class="esc-groups">'+groups.map(g=>'<a class="esc-group-card" href="/'+g.key+'"><span class="esc-module-icon" aria-hidden="true">'+g.icon+'</span><strong>'+g.title+'</strong><p>'+g.desc+'</p><span class="esc-enter">Open '+g.title+' →</span></a>').join('')+'</div></div>';
+export function dashboard({owner=false}={}){
+ const shortcuts=[['bingo','Bingo','Boards and teams'],['clan-events','Clan events','SOTW and BOTW'],['discord-members','Members','Find members'],['loot-tracker','Loot tracker','Drops and GP'],...(owner?[['automation','Automation','Welcome, roles and commands'],['website-updates','Updates','Install new releases']]:[['discord-roles','Roles','View server roles'],['recruitment','Recruitment','Review applications']])];
+ const content='<div id="escapers-sections"><h2 class="portal-section-label">Quick access</h2><div class="portal-shortcuts">'+shortcuts.map(([key,title,desc])=>'<a class="portal-shortcut" href="/'+key+'"><span aria-hidden="true">'+(sectionIcons[key]||'◇')+'</span><span><strong>'+title+'</strong><small>'+desc+'</small></span></a>').join('')+'</div><h2 class="portal-section-label">Clan at a glance</h2>'+overviewSummary()+'</div>';
  return theme+shell('',content);
 }
-
 const date = new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'});
 const number = new Intl.NumberFormat('en-GB');
 const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -261,7 +263,7 @@ function adminPage(key,{page,esc}) {
     data=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));
     if (data.schema !== 1 || !/^\d{17,20}$/.test(data.guild) || !Number.isFinite(data.generated)) throw Error();
   } catch {
-    return page(header+'<p>Waiting for the bot’s first dashboard refresh. Install bot v0.8.6 and wait a minute.</p>');
+    return page(header+'<p>Waiting for the bot to refresh its data. Check System Health if this persists.</p>');
   }
 
   const id = value => /^\d{17,20}$/.test(value ?? '') ? value : null;
@@ -341,11 +343,11 @@ function managementPanel(key,{esc,management,csrf,notice}) {
       <label>Posting day <select name="weekday">${options(days.map((day,index)=>[index,day]),data.weekly?.weekday??0)}</select></label>
       <label>Posting time (UK) <input type="time" name="time" value="${esc(data.weekly?.time||'09:00')}" required></label>`,'Save report schedule')
   };
-  return `${manageStyles}<section class="card management-controls"><h2>Manage</h2>${result}${controls[key]()}</section>`;
+  return `${manageStyles}<section class="card management-controls"><h2>Settings</h2>${result}<details${notice?' open':''}><summary>Configure</summary>${controls[key]()}</details></section>`;
 }
 
 
-export const version = '0.1.10';
+export const version = '0.1.11';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
@@ -361,8 +363,8 @@ function automationPage({page,esc,owner,guild,csrf,management,notice}){
  const enabled=x=>choice('enabled','Status',[['0','Disabled'],['1','Enabled']],x?'1':'0');
  const message=(name,label,value)=>'<label>'+label+'<textarea name="'+name+'" maxlength="400" rows="3" required>'+esc(value)+'</textarea></label>';
  const form=(action,body,label)=>'<form method="post" action="/manage"><input type="hidden" name="csrf" value="'+esc(csrf)+'"><input type="hidden" name="action" value="'+action+'">'+body+'<button type="submit">'+label+'</button></form>';
- const card=(title,body)=>'<section class="card auto-card"><h2>'+title+'</h2>'+body+'</section>';
- const text='<style>.auto-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}.auto-card form{display:grid;gap:10px;margin:12px 0}.auto-card label{display:grid;gap:5px;font-size:.88rem;color:var(--muted)}.auto-card textarea,.auto-card input,.auto-card select{width:100%;background:#101012;color:#eee;border:1px solid #625038;padding:10px;border-radius:8px;font:inherit}.auto-card button{background:var(--gold);color:var(--gold-text)}.auto-command{border-top:1px solid var(--line);padding-top:12px}.auto-command p{overflow-wrap:anywhere}</style><h1>Automation</h1><p>Configure your test server. Nothing runs until enabled. Messages do not ping members or roles. Use {user} and {server} to personalise messages.</p>'+(notice?'<p role="status">'+esc(notice.message)+'</p>':'');
+ const card=(title,body)=>{const keys={'Welcome messages':'welcome','Goodbye messages':'goodbye','Automatic roles':'autorole','Custom commands':'commands','Reaction roles':'reactions','Anti-spam':'spam'};const on=a[keys[title]]?.enabled===true;return '<details class="card auto-card"><summary><span>'+title+'</span><span class="auto-state'+(on?' on':'')+'">'+(on?'Enabled':'Disabled')+' · ▾</span></summary><div>'+body+'</div></details>'};
+ const text='<style>.auto-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}.auto-card form{display:grid;gap:10px;margin:12px 0}.auto-card label{display:grid;gap:5px;font-size:.88rem;color:var(--muted)}.auto-card textarea,.auto-card input,.auto-card select{width:100%;background:#101012;color:#eee;border:1px solid #625038;padding:10px;border-radius:8px;font:inherit}.auto-card button{background:var(--gold);color:var(--gold-text)}.auto-command{border-top:1px solid var(--line);padding-top:12px}.auto-command p{overflow-wrap:anywhere}</style><h1>Automation</h1><p>Choose a feature to configure it. Messages do not ping users. Use {user} and {server} in message templates.</p>'+(notice?'<p role="status">'+esc(notice.message)+'</p>':'');
  if(!management||typeof csrf!=='string'||!csrf)return page(theme+shell('automation',text+'<p>Waiting for the authorised bot connection.</p>'));
  const noticeCard=(kind,title)=>card(title,form('automation-'+kind,enabled(a[kind].enabled)+choice('channel','Channel',channels,a[kind].channel)+message('message','Message',a[kind].message),'Save '+kind));
  const cmds=a.commands.items.map(c=>'<div class="auto-command"><strong>!'+esc(c.trigger)+'</strong><p>'+esc(c.response)+'</p>'+form('automation-command-delete','<input type="hidden" name="trigger" value="'+esc(c.trigger)+'"><label>Type CONFIRM<input name="confirm" required pattern="CONFIRM"></label>','Remove command')+'</div>').join('');

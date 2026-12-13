@@ -41,7 +41,7 @@ export function controlLink(){return css+'<section class="card"><h2>Server contr
 export function renderControls({csrf,notice,esc,guild,reader}){
  const selection=suggestions({guild,esc,reader});
  const sections=definitions.map(([title,href,items])=>'<section><h2>'+title+'</h2><p><a href="'+href+'">View inventory</a></p>'+items.map(([action,label,fields,danger])=>'<details><summary>'+label+'</summary><form method="post" action="/discord-controls"><input type="hidden" name="csrf" value="'+esc(csrf)+'"><input type="hidden" name="action" value="'+action+'">'+fields.map(f=>field(f,action,selection.available)).join('')+(danger?'<label>Type CONFIRM to approve<input name="confirm" required pattern="CONFIRM" autocomplete="off"></label>':'')+'<button type="submit"'+(danger?' class="sc-danger"':'')+'>'+label+'</button></form></details>').join('')+'</section>').join('');
- return css+workspace+'<h1>Server controls</h1><p><a href="/discord-hub">Discord tools</a></p><p class="sc-note">Owner only · Live changes to the configured test server. Protected members and roles cannot be edited. Inventory refreshes every five minutes.</p>'+(notice?'<p class="sc-note" role="status">'+esc(notice)+'</p>':'')+'<div class="sc-grid">'+sections+'</div>'+selection.html+'<p class="sc-note">'+(selection.available?'Type a name or ID to choose from the latest inventory. New members, channels and roles may take five minutes to appear. Unban still uses a user ID.':'Inventory unavailable; enter IDs manually.')+'</p><p>For direct editing, ordinary permissions and channel organisation, use the Members, Roles and Channels pages. Staff permissions, channel deletion and channel access overrides remain in Discord.</p>';
+ return css+'<div class="portal-crumb"><a href="/discord-hub">‹ Discord</a></div><h1>Server controls</h1><p class="sc-note">Owner only · Live changes to the configured test server. Protected members and roles cannot be edited. Inventory refreshes every five minutes.</p>'+(notice?'<p class="sc-note" role="status">'+esc(notice)+'</p>':'')+'<div class="sc-grid">'+sections+'</div>'+selection.html+'<p class="sc-note">'+(selection.available?'Type a name or ID to choose from the latest inventory. New members, channels and roles may take five minutes to appear. Unban still uses a user ID.':'Inventory unavailable; enter IDs manually.')+'</p><p>For direct editing, ordinary permissions and channel organisation, use the Members, Roles and Channels pages. Staff permissions, channel deletion and channel access overrides remain in Discord.</p>';
 }
 export function sendControl(token,action,fields){
  return new Promise((resolve,reject)=>{
@@ -75,7 +75,7 @@ export function renderBingo({payload,esc,csrf,notice,url,guild,reader=fs.readFil
  const details=(title,body)=>'<details><summary>'+title+'</summary>'+body+'</details>';
  const a=(href,label,cls='')=>'<a class="'+cls+'" href="'+esc(href)+'">'+label+'</a>';
  const note=notice?'<p class="b-feedback" role="status">'+esc(notice)+'</p>':'';
- const nav='<div class="b-bar">'+a('/bingo','Bingo events')+(own?a('/clan-hub','Clan tools'):'')+'<form method="post" action="/logout"><button>Sign out</button></form></div>';
+ const nav='<div class="portal-crumb">'+a('/bingo','‹ Bingo events')+'</div>';
  const wrap=body=>bStyle+wizardStyle+'<div class="b-wrap">'+nav+note+body+'<p class="b-note">Unofficial clan tool. Item images: OSRS Wiki / Jagex. Created using intellectual property belonging to Jagex Limited under the terms of Jagex’s Fan Content Policy.</p></div>';
  if(!result)return wrap('<h1>Bingo unavailable</h1><p>'+esc(payload?.message||'Could not load this event. Sign in using your Discord account.')+'</p>');
  if(!e){
@@ -93,7 +93,7 @@ export function renderBingo({payload,esc,csrf,notice,url,guild,reader=fs.readFil
  const announceOptions=[['1','On — announce drops'],['0','Off — progress only']];
  const publishForm=()=>form('bingo-publish-discord',sel('channel','Discord channel',channelOptions,d.channel)+sel('announcements','Drop announcements',announceOptions,e.discord?.announcements===false?'0':'1'),'Publish to Discord',{},'b-primary');
  const wizard='<nav class="b-wizard" aria-label="Board setup">'+[['teams','2 · Teams'],['board','3 · Board'],['send','4 · Send']].map(([s,t])=>'<a href="'+esc(stepLink(s))+'"'+(step===s?' aria-current="step"':'')+'>'+t+'</a>').join('')+'</nav>';
- const managementNav='<div class="b-bar">'+a(link,'View board')+a(stepLink('manage'),'Manage event')+'</div>';
+ const managementNav='<div class="portal-crumb">'+a(link,'‹ View board')+a(stepLink('manage'),'Manage event')+'</div>';
  const tileImg=tile=>'<img loading="lazy" src="https://oldschool.runescape.wiki/images/'+encodeURIComponent(tile.name.replace(/ /g,'_')+'.png')+'" alt="">';
  const tileContent=tile=>tileImg(tile)+'<strong>'+esc(tile.name)+'</strong><small>'+esc(tile.source)+'</small><strong>'+tile.points+' pt'+(tile.points!==1?'s':'')+'</strong>';
  const scored=i=>e.claims.some(row=>!!row[i]);
