@@ -328,7 +328,7 @@ const server = http.createServer(async (req,res) => {
         try{result=await sendBingo(session.token,action,fields)}catch{result={ok:false,message:'Could not confirm change. Refresh before retrying.'}}
         session.bingoNotice=result.message;
         const event=result.ok&&action==='bingo-delete'?'':result.data?.event||fields.event;
-        let step=['teams','board','send','manage'].includes(returnStep)?returnStep:'';
+        let step=['teams','board','send','manage','delete'].includes(returnStep)?returnStep:'';
         if(action==='bingo-create'&&result.ok)step='teams';
         if(['bingo-publish-discord','bingo-publish'].includes(action)&&result.ok)step='';
         const tile=step==='board'&&/^\d{1,2}$/.test(returnTile||'')?'&tile='+returnTile:'';
