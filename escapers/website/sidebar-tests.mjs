@@ -1,0 +1,46 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {dashboard,routes} from './feature.mjs';
+const source=fs.readFileSync(new URL('../backend/files/server.mjs',import.meta.url),'utf8');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const section=source.slice(source.indexOf('const portalGroups='),source.indexOf('function updateStatus('));
+const {portalSidebar,portalHeader,portalGroups,portalMenuScript,page}=new Function('esc',section+'\nreturn {portalSidebar,portalHeader,portalGroups,portalMenuScript,page};')(esc);
+const links=html=>[...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
+const ownerOnly=['/automation','/discord-controls','/website-updates'];
+test('all existing tools appear once in the owner navigation; all feature routes covered',()=>{
+ const html=portalSidebar({admin:true,owner:true,path:'/'});
+ const urls=links(html);
+ assert.equal(new Set(urls).size,urls.length);
+ for(const path of [...Object.keys(routes),'/','/bingo','/discord-members','/discord-roles','/discord-channels','/discord-moderation','/discord-controls','/website-updates'])assert.ok(urls.includes(path),path);
+ assert.equal(portalGroups.length,5);
+ assert.ok(html.includes('id="portal-sidebar"'));
+});
+test('current tool expands its group and has exactly one active page',()=>{
+ for(const g of portalGroups)for(const [path] of g.items){const html=portalSidebar({admin:true,owner:true,path});assert.equal((html.match(/aria-current="page"/g)||[]).length,1);assert.equal((html.match(/data-menu-group open/g)||[]).length,1);assert.ok(html.includes('href="'+path+'" aria-current="page"'))}
+});
+test('administrator and regular member menus retain access boundaries',()=>{
+ const html=portalSidebar({admin:true,owner:false,path:'/recruitment'});
+ for(const path of ownerOnly)assert.ok(!links(html).includes(path));
+ assert.ok(links(html).includes('/recruitment'));
+ assert.equal(portalSidebar({admin:false,owner:false,path:'/bingo'}),'');
+ assert.equal(portalSidebar(null),'');
+ const member=portalHeader({admin:false,path:'/bingo',name:'<script>'});
+ assert.deepEqual(links(member),['/bingo']);
+ assert.ok(!member.includes('portal-menu-toggle'));
+ assert.ok(member.includes('&lt;script&gt;')&&!member.includes('<script>'));
+});
+test('common page layout and dashboard stay clean',()=>{
+ const render=portal=>{let html='';page({portal,writeHead:()=>{},end:s=>html=s},'<h1>Example</h1>');return html};
+ const html=render({admin:true,owner:true,path:'/website-updates'});
+ assert.ok(html.includes('has-sidebar')&&html.includes('src="/portal-nav.js"')&&html.includes('id="portal-main"'));
+ assert.ok(html.includes('aria-controls="portal-sidebar"'));
+ assert.ok(!html.includes('<nav class="portal-nav"'));
+ const member=render({admin:false,path:'/bingo'});
+ assert.ok(!member.includes('id="portal-sidebar"')&&!member.includes('src="/portal-nav.js"'));
+ assert.ok(dashboard({owner:true}).includes('Clan at a glance'));
+ assert.ok(!dashboard({owner:true}).includes('class="portal-shortcut"'));
+ assert.doesNotThrow(()=>new vm.Script(portalMenuScript));
+ assert.ok(source.includes("script-src 'self'")&&source.includes("if (!owner) return page(res,'Access restricted.',403)"));
+});

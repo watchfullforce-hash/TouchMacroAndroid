@@ -33,3 +33,5 @@ jobs:
       - name: Verify backend syntax
         run: |
           for file in escapers/backend/files/*.mjs escapers/website/feature.mjs; do node --check "$file"; done
+      - name: Check responsive navigation and access-aware menu
+        run: node --test escapers/website/sidebar-tests.mjs

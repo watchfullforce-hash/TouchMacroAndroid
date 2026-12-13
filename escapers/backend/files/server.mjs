@@ -49,13 +49,153 @@ function redirect(res, url) {
 }
 
 
-const portalSections=[
- ['/', 'Home','home',['/']],
- ['/clan-hub','Clan','clan',['/clan-hub','/bingo','/clan-events','/loot-tracker','/recruitment','/giveaways','/weekly-reports','/member-insights']],
- ['/discord-hub','Discord','discord',['/discord-hub','/discord-members','/discord-roles','/discord-channels','/discord-moderation','/automation','/discord-controls','/moderation-tools','/support-tickets','/community-tools','/announcements','/server-statistics','/voice-tools','/automation-rules']],
- ['/administration-hub','Settings','settings',['/administration-hub','/settings','/audit-log','/system-health','/website-updates']]
+const portalGroups=[
+  {
+    "label": "Clan",
+    "icon": "clan",
+    "items": [
+      [
+        "/clan-hub",
+        "Clan overview"
+      ],
+      [
+        "/bingo",
+        "OSRS Bingo"
+      ],
+      [
+        "/clan-events",
+        "Clan events · SOTW / BOTW"
+      ],
+      [
+        "/loot-tracker",
+        "Loot tracker"
+      ],
+      [
+        "/recruitment",
+        "Recruitment & verification"
+      ],
+      [
+        "/giveaways",
+        "Giveaways"
+      ],
+      [
+        "/weekly-reports",
+        "Weekly reports"
+      ],
+      [
+        "/member-insights",
+        "Member insights"
+      ]
+    ]
+  },
+  {
+    "label": "Discord server",
+    "icon": "discord",
+    "items": [
+      [
+        "/discord-hub",
+        "Discord overview"
+      ],
+      [
+        "/discord-members",
+        "Members"
+      ],
+      [
+        "/discord-roles",
+        "Roles"
+      ],
+      [
+        "/discord-channels",
+        "Channels"
+      ],
+      [
+        "/discord-moderation",
+        "Timeouts & permissions"
+      ],
+      [
+        "/discord-controls",
+        "Server controls",
+        true
+      ]
+    ]
+  },
+  {
+    "label": "Community",
+    "icon": "community",
+    "items": [
+      [
+        "/support-tickets",
+        "Support tickets"
+      ],
+      [
+        "/community-tools",
+        "Levels, coins & birthdays"
+      ],
+      [
+        "/voice-tools",
+        "Voice rooms"
+      ],
+      [
+        "/announcements",
+        "Messages, polls & scheduling"
+      ],
+      [
+        "/server-statistics",
+        "Server statistics & invites"
+      ]
+    ]
+  },
+  {
+    "label": "Automation & safety",
+    "icon": "automation",
+    "items": [
+      [
+        "/moderation-tools",
+        "Moderation & safety"
+      ],
+      [
+        "/automation-rules",
+        "Automation rules"
+      ],
+      [
+        "/automation",
+        "Welcome, roles & commands",
+        true
+      ]
+    ]
+  },
+  {
+    "label": "Administration",
+    "icon": "settings",
+    "items": [
+      [
+        "/administration-hub",
+        "Administration overview"
+      ],
+      [
+        "/settings",
+        "Bot settings"
+      ],
+      [
+        "/audit-log",
+        "Audit log"
+      ],
+      [
+        "/system-health",
+        "System health"
+      ],
+      [
+        "/website-updates",
+        "Software updates",
+        true
+      ]
+    ]
+  }
 ];
 const portalIcons={
+ menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+ community:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/>',
+ automation:'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',
  home:'<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-6h6v6"/>',
  clan:'<path d="M8 3h8v6a4 4 0 0 1-8 0zM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v5m-5 3h10"/>',
  discord:'<path d="M4 4h16v13H9l-5 4z"/><path d="M8 10h.01M12 10h.01M16 10h.01" stroke-width="3"/>',
@@ -63,14 +203,76 @@ const portalIcons={
  bingo:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/>'
 };
 function portalIcon(key){return '<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+portalIcons[key]+'</svg>'}
+function portalSidebar(ctx){
+ if(!ctx?.admin)return '';
+ const link=([href,label],top=false)=>'<a class="portal-side-link'+(top?' portal-side-home':'')+'" href="'+href+'"'+(ctx.path===href?' aria-current="page"':'')+' data-menu-link>'+ (top?portalIcon('home'):'')+'<span>'+esc(label)+'</span></a>';
+ const groups=portalGroups.map(g=>{
+  const items=g.items.filter(x=>!x[2]||ctx.owner===true);
+  const active=items.some(x=>x[0]===ctx.path);
+  return '<details class="portal-side-group" data-menu-group'+(active?' open':'')+'><summary'+(active?' class="portal-group-active"':'')+'>'+portalIcon(g.icon)+'<span>'+esc(g.label)+'</span><svg class="portal-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></summary><div class="portal-side-items">'+items.map(x=>link(x)).join('')+'</div></details>';
+ }).join('');
+ return '<aside id="portal-sidebar" class="portal-sidebar" aria-label="Website menu"><div class="portal-side-inner"><div class="portal-side-heading"><span>WORKSPACE</span><small>'+esc(ctx.owner?'Owner':'Administrator')+'</small></div><div class="portal-menu-search" hidden><label for="portal-menu-search">Find a tool</label><input id="portal-menu-search" type="search" placeholder="Search tools…" autocomplete="off" maxlength="80"></div><nav aria-label="Main navigation">'+link(['/','Dashboard'],true)+groups+'<p class="portal-menu-empty" hidden>No matching tools.</p></nav><div class="portal-side-footer">Escapers · Clan management</div></div></aside><button type="button" tabindex="-1" aria-hidden="true" class="portal-backdrop" aria-label="Close menu"></button>';
+}
 function portalHeader(ctx){
  const brand='<a class="portal-brand" href="'+(ctx?.admin?'/':ctx?'/bingo':'/')+'"><span class="portal-mark">E</span><span>Escapers</span></a>';
  if(!ctx)return '<header class="portal-top"><div class="portal-top-inner">'+brand+'</div></header>';
- const entries=ctx.admin?portalSections:[['/bingo','Bingo','bingo',['/bingo']]];
- const tabs='<nav class="portal-nav" aria-label="Main navigation">'+entries.map(([href,label,icon,paths])=>'<a href="'+href+'"'+(paths.includes(ctx.path)?' aria-current="page"':'')+'>'+portalIcon(icon)+'<span>'+label+'</span></a>').join('')+'</nav>';
- return '<header class="portal-top"><div class="portal-top-inner">'+brand+'<span class="portal-server">'+esc(ctx.server||'Clan portal')+'</span><details class="portal-account"><summary aria-label="Account menu">'+esc(ctx.name||'Account')+'</summary><div><small>'+esc(ctx.admin?'Administrator':'Clan member')+'</small><form method="post" action="/logout"><button type="submit">Sign out</button></form></div></details></div>'+tabs+'</header>';
+ const menu=ctx.admin?'<button class="portal-menu-toggle" type="button" aria-label="Toggle navigation menu" aria-controls="portal-sidebar" aria-expanded="true">'+portalIcon('menu')+'<span>Menu</span></button>':'';
+ return '<header class="portal-top"><div class="portal-top-inner">'+menu+brand+'<span class="portal-server">'+esc(ctx.server||(ctx.admin?'Clan portal':'Bingo'))+'</span><details class="portal-account"><summary aria-label="Account menu">'+esc(ctx.name||'Account')+'</summary><div><small>'+esc(ctx.owner?'Server owner':ctx.admin?'Administrator':'Clan member')+'</small><form method="post" action="/logout"><button type="submit">Sign out</button></form></div></details></div></header>';
 }
+const portalMenuScript=String.raw`(()=>{
+ const root=document.body,sidebar=document.getElementById('portal-sidebar'),toggle=document.querySelector('.portal-menu-toggle');
+ if(!sidebar||!toggle)return;
+ const media=window.matchMedia('(max-width: 860px)'),main=document.getElementById('portal-main'),account=document.querySelector('.portal-account'),brand=document.querySelector('.portal-brand'),backdrop=document.querySelector('.portal-backdrop');
+ const groups=[...sidebar.querySelectorAll('[data-menu-group]')],links=[...sidebar.querySelectorAll('[data-menu-link]')],search=sidebar.querySelector('#portal-menu-search'),searchBox=sidebar.querySelector('.portal-menu-search'),empty=sidebar.querySelector('.portal-menu-empty');
+ let savedOpen=null;
+ root.classList.add('portal-menu-ready');
+ searchBox.hidden=false;
+ function clearFilter(){
+  search.value='';links.forEach(x=>x.hidden=false);groups.forEach((g,i)=>{g.hidden=false;if(savedOpen)g.open=savedOpen[i]});savedOpen=null;empty.hidden=true;
+ }
+ function sync(){
+  const mobile=media.matches,open=mobile?root.classList.contains('portal-menu-open'):!root.classList.contains('portal-menu-collapsed');
+  toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Close navigation menu':'Open navigation menu');
+  sidebar.inert=!open;
+  if(main)main.inert=mobile&&open;
+  if(account)account.inert=mobile&&open;
+  if(brand)brand.inert=mobile&&open;
+ }
+ function closeMobile(restore=true){
+  if(!root.classList.contains('portal-menu-open'))return;
+  root.classList.remove('portal-menu-open');sync();clearFilter();if(restore)toggle.focus();
+ }
+ toggle.addEventListener('click',()=>{
+  if(media.matches){
+   if(root.classList.contains('portal-menu-open'))closeMobile();
+   else{root.classList.add('portal-menu-open');sync();search.focus()}
+  }else{root.classList.toggle('portal-menu-collapsed');sync();if(!sidebar.inert)search.focus()}
+ });
+ backdrop?.addEventListener('click',()=>closeMobile());
+ function resize(){root.classList.remove('portal-menu-open');sync();clearFilter()}
+ if(media.addEventListener)media.addEventListener('change',resize);else media.addListener(resize);
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&media.matches&&root.classList.contains('portal-menu-open')){e.preventDefault();closeMobile()}
+  else if(e.key==='Escape'&&search.value){clearFilter();search.focus()}
+  if(e.key==='Tab'&&media.matches&&root.classList.contains('portal-menu-open')){
+   const controls=[toggle,...sidebar.querySelectorAll('input,summary,a[href]')].filter(x=>!x.hidden&&x.getClientRects().length>0);
+   if(e.shiftKey&&document.activeElement===controls[0]){e.preventDefault();controls.at(-1)?.focus()}
+   else if(!e.shiftKey&&document.activeElement===controls.at(-1)){e.preventDefault();toggle.focus()}
+  }
+ });
+ search.addEventListener('input',()=>{
+  const q=search.value.trim().toLowerCase();
+  if(!q){clearFilter();return}
+  if(!savedOpen)savedOpen=groups.map(g=>g.open);
+  let count=0;
+  for(const g of groups){const label=g.querySelector('summary').textContent.toLowerCase(),children=[...g.querySelectorAll('[data-menu-link]')];for(const l of children){l.hidden=!(l.textContent.toLowerCase().includes(q)||label.includes(q));if(!l.hidden)count++}g.hidden=children.every(l=>l.hidden);g.open=!g.hidden}
+  const home=links.find(l=>l.classList.contains('portal-side-home'));if(home){home.hidden=!home.textContent.toLowerCase().includes(q);if(!home.hidden)count++}empty.hidden=count!==0;
+ });
+ sync();
+})();`;
 const portalCss="<style>\n:root{color-scheme:dark;--canvas:#101114;--surface:#191b20;--line:#303137;--ink:#f4f2ed;--muted:#b6b6bd;--gold:#e4bc73;--gold-text:#21180d}\nhtml{scroll-padding-top:125px}body.portal{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 system-ui,sans-serif}\nbody.portal .portal-top{position:sticky;top:0;z-index:20;background:#131419;border-bottom:1px solid var(--line);padding:0;letter-spacing:0;font-weight:400;box-shadow:0 3px 15px #0003}\n.portal-top-inner{max-width:1120px;margin:auto;padding:9px 16px;display:flex;align-items:center;gap:12px;min-width:0}\nbody.portal .portal-brand{display:flex;align-items:center;gap:9px;padding:0;background:none;border:0;font-size:1.12rem;font-weight:800;color:var(--ink);letter-spacing:-.03em;white-space:nowrap}\n.portal-mark{width:30px;height:30px;display:grid;place-items:center;background:#382b1a;border:1px solid #755932;border-radius:8px;color:var(--gold);font:800 19px/1 system-ui}\n.portal-server{font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}\n.portal-account{margin-left:auto;position:relative;min-width:0;max-width:46%}.portal-account summary{cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);padding:8px;font-size:.8rem;list-style:none}.portal-account summary:after{content:\" ▾\"}.portal-account summary::-webkit-details-marker{display:none}.portal-account>div{position:absolute;right:0;top:100%;background:#1d1e23;border:1px solid #414149;border-radius:10px;padding:12px;min-width:155px;box-shadow:0 10px 30px #0008}.portal-account small{display:block;margin-bottom:8px;color:var(--muted)}\nbody.portal .portal-nav{max-width:1120px;margin:auto;display:flex;gap:4px;padding:0 12px 6px}body.portal .portal-nav a{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;background:transparent;border:0;border-radius:8px;color:#b6b6bd;font-size:.85rem;font-weight:650;padding:8px 4px}body.portal .portal-nav a[aria-current=page]{background:#30281e;color:var(--gold)}body.portal .portal-nav a:hover{background:#24252a}\nbody.portal main{max-width:1120px;margin:auto;padding:18px 16px 32px;min-width:0}\nbody.portal h1{font-size:clamp(1.65rem,4vw,2.15rem);line-height:1.15;letter-spacing:-.035em;margin:8px 0 10px}body.portal h2{font-size:1.1rem;line-height:1.3;margin:0 0 10px;letter-spacing:-.015em}body.portal h3{font-size:1rem;line-height:1.3}\nbody.portal p{color:var(--muted);line-height:1.5;margin:8px 0 14px;overflow-wrap:anywhere}body.portal small{letter-spacing:0;color:var(--muted)}\nbody.portal :is(.card,.b-panel,.si-entry,.sc-grid section){background:var(--surface);border:1px solid var(--line);box-shadow:none;border-radius:12px;padding:14px}\nbody.portal :where(a,button){border:1px solid #414149;border-radius:8px;background:#24262c;color:var(--ink);padding:10px 13px;font:650 .86rem/1.35 system-ui,sans-serif;text-decoration:none;cursor:pointer}\nbody.portal :where(input:not([type=hidden]),select,textarea){font:inherit;color:var(--ink);background:#121318;border:1px solid #484950;border-radius:8px;padding:10px;max-width:100%;min-width:0}\nbody.portal :where(input:not([type=hidden]),select,textarea,button){min-height:42px}\nbody.portal :where(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--gold);outline-offset:3px}\nbody.portal :is(button[type=submit],.b-primary,.portal-primary,#bundled-update>button){background:var(--gold);border-color:var(--gold);color:var(--gold-text)}\nbody.portal :is(.danger,.b-danger,.sc-danger){background:#823d41!important;border-color:#ab5c60!important;color:#fff!important}\nbody.portal :is(.grid,.esc-metrics,.esc-summary){gap:10px;margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}\nbody.portal .esc-shell{display:block;margin:0}.portal-crumb{display:flex;align-items:center;gap:8px;margin:0 0 14px;color:var(--muted);font-size:.82rem}body.portal .portal-crumb a{background:transparent;border:0;padding:4px 0;color:var(--gold)}\nbody.portal .esc-primary,body.portal .esc-subnav,body.portal .si-nav{display:none}\nbody.portal .esc-content>a[href=\"/\"]{display:none}\nbody.portal .esc-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}\nbody.portal .esc-tool{display:flex;align-items:center;gap:10px;padding:12px;background:var(--surface);border-color:var(--line);min-height:65px}\nbody.portal .esc-tool strong{font-size:.92rem;line-height:1.25}body.portal .esc-tool small{font-size:.77rem;line-height:1.3;margin-top:3px}body.portal .esc-module-icon{width:32px;height:32px;flex-shrink:0;border-radius:8px;background:#30281e;color:var(--gold)}\nbody.portal .esc-stat{background:var(--surface);border-color:var(--line);padding:12px}body.portal .esc-stat strong{font-size:1.25rem}\nbody.portal .portal-section-label{font-size:.86rem;color:var(--muted);font-weight:650;margin:20px 0 8px}\n.portal-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}\nbody.portal .portal-shortcut{display:flex;align-items:center;gap:10px;min-width:0;background:var(--surface);border-color:var(--line);padding:14px}.portal-shortcut>span:first-child{color:var(--gold);font-size:1.3rem;width:24px;text-align:center;flex-shrink:0}.portal-shortcut>span:nth-child(2){min-width:0;flex:1}.portal-shortcut strong{display:block;font-size:.92rem}.portal-shortcut small{display:block;margin-top:3px;font-weight:400}\n.portal-welcome{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.portal-welcome h1{margin-top:0}.portal-welcome p{font-size:.85rem;margin:0}.portal-version{font-size:.72rem;color:var(--muted);border:1px solid var(--line);padding:4px 7px;border-radius:6px;white-space:nowrap}\nbody.portal .auto-grid{grid-template-columns:minmax(0,1fr);gap:8px}body.portal .auto-card{padding:0}body.portal .auto-card>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;padding:15px;list-style:none;font-weight:650}body.portal .auto-card>summary::-webkit-details-marker{display:none}.auto-state{font-size:.78rem;color:var(--muted);font-weight:500}.auto-state.on{color:#91cfa3}.auto-card>div{padding:0 15px 15px;border-top:1px solid var(--line)}.auto-card[open]>summary{color:var(--gold)}\nbody.portal .b-wrap{--surface:#191b20;--line:#303137;--gold:#e4bc73}body.portal .b-tile{min-height:96px;background:#29241d;border-color:#514534}body.portal .b-tile.done{background:#203a28;border-color:#548b60}body.portal .b-wizard{margin:10px 0}body.portal .b-panel{margin:10px 0}body.portal .b-score .b-panel{margin:0}body.portal .b-tile .b-claim{background:transparent;color:inherit;border:0;padding:0}\nbody.portal .si-entry{padding:12px}body.portal .si-entry details{margin-top:7px}body.portal .si-entry summary{padding:7px 0}body.portal .si-search{margin:10px 0}body.portal .si-note{font-size:.8rem}\nbody.portal #bundled-update>.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin:12px 0}body.portal #bundled-update>.grid>section{border:1px solid var(--line);border-radius:9px;padding:12px}body.portal #bundled-update h2{font-size:.95rem}body.portal #bundled-update p{font-size:.85rem}\nbody.portal footer{border-top:1px solid var(--line);padding-top:12px;margin-top:25px;font-size:.75rem;color:var(--muted)}body.portal table{font-size:.85rem}body.portal th,body.portal td{border-color:var(--line)}\n@media(max-width:600px){body.portal main{padding:14px 12px 25px}body.portal .portal-top-inner{padding:8px 12px}.portal-server{display:none}body.portal .portal-nav a{flex-direction:column;gap:3px;font-size:.73rem;padding:6px 2px;min-height:49px}body.portal .portal-nav a svg{width:19px;height:19px}body.portal .esc-tools{grid-template-columns:1fr}body.portal .portal-shortcut{padding:11px;gap:7px}.portal-shortcut small{font-size:.72rem}body.portal .esc-summary,body.portal .esc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}body.portal .b-tile{min-height:88px}body.portal .management-controls form{display:grid;gap:8px}body.portal .management-controls label{min-width:0}body.portal .si-search label{min-width:105px}}\n@media(max-width:350px){body.portal .portal-shortcuts{grid-template-columns:1fr}}\n@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}\n</style>";
+
+const portalSidebarCss="<style>\n:root{--portal-side-width:258px;--portal-header-height:60px}\nhtml{scroll-padding-top:80px}\nbody.portal{background:#101114}\nbody.portal .portal-top-inner{max-width:none;height:var(--portal-header-height);padding:0 20px;gap:12px}\nbody.portal .portal-top{z-index:50}\nbody.portal .portal-menu-toggle{display:none;align-items:center;gap:7px;border:1px solid #3a3b41;background:#1c1d22;border-radius:9px;padding:8px 10px;min-height:38px;color:var(--ink)}\nbody.portal.portal-menu-ready .portal-menu-toggle{display:inline-flex}\nbody.portal .portal-menu-toggle:hover{background:#30281e;color:var(--gold)}\n.portal-menu-toggle svg{width:20px;height:20px;flex:none}\nbody.portal .portal-sidebar{position:fixed;z-index:40;top:var(--portal-header-height);bottom:0;left:0;width:var(--portal-side-width);background:#141519;border-right:1px solid #303137;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#44454d transparent}\n.portal-side-inner{padding:18px 13px 24px;min-height:100%;display:flex;flex-direction:column}\n.portal-side-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 9px 14px;color:#a8a9b0;font-size:.68rem;font-weight:750;letter-spacing:.12em}\n.portal-side-heading small{color:var(--gold);font-size:.68rem;font-weight:600}\n.portal-menu-search{margin:0 4px 16px}\n.portal-menu-search label{display:block;font-size:.73rem;color:var(--muted);margin:0 0 4px}\nbody.portal .portal-menu-search input{width:100%;min-height:40px;padding:8px 10px;background:#101114;border-color:#35363c}\n.portal-sidebar nav{display:grid;gap:4px}\nbody.portal .portal-side-link{display:flex;align-items:center;gap:9px;min-height:38px;border:1px solid transparent;background:transparent;color:#c0c0c7;padding:8px 10px;border-radius:7px;font-size:.83rem;font-weight:520;line-height:1.35;overflow-wrap:anywhere}\nbody.portal .portal-side-link:hover{background:#222329;color:var(--ink)}\nbody.portal .portal-side-link[aria-current=page]{color:var(--gold);background:#30271d;border-color:#59472e;font-weight:700}\nbody.portal .portal-side-link.portal-side-home{font-size:.92rem;font-weight:650;min-height:44px;margin-bottom:5px}\n.portal-side-home svg,.portal-side-group summary>svg:first-child{color:var(--gold);flex-shrink:0;width:19px;height:19px}\n.portal-side-group{margin:0;border:0;background:transparent}\n.portal-side-group summary{min-height:44px;display:flex;align-items:center;gap:10px;padding:9px 10px;cursor:pointer;list-style:none;border-radius:8px;color:#e5e4e2;font-size:.87rem;font-weight:680;line-height:1.3}\n.portal-side-group summary::-webkit-details-marker{display:none}\n.portal-side-group summary>span{flex:1;min-width:0}\n.portal-side-group summary:hover,.portal-side-group[open]>summary{background:#1f2025}\n.portal-side-group summary.portal-group-active{color:var(--gold)}\n.portal-chevron{flex:none;color:#92939c;transition:transform .15s ease}\n.portal-side-group[open] .portal-chevron{transform:rotate(90deg);color:var(--gold)}\n.portal-side-items{display:grid;gap:2px;margin:3px 0 5px 19px;padding:0 0 0 8px;border-left:1px solid #35363c}\n.portal-side-footer{margin-top:auto;padding:24px 9px 0;font-size:.72rem;color:#90919a}\n.portal-menu-empty{padding:0 10px}\n.portal-sidebar [hidden]{display:none!important}\nbody.portal .portal-backdrop{display:none}\nbody.portal.has-sidebar:not(.portal-menu-collapsed) main{margin-left:var(--portal-side-width);max-width:1270px;width:auto;margin-right:auto;padding:26px clamp(20px,3vw,42px) 36px}\nbody.portal.portal-menu-collapsed .portal-sidebar{display:none}\nbody.portal main{min-width:0}\nbody.portal .portal-welcome{align-items:center;margin:0 0 22px}\nbody.portal .portal-welcome h1{font-size:clamp(1.7rem,3vw,2.2rem);letter-spacing:-.04em}\nbody.portal .portal-crumb{margin:0 0 10px;font-size:.8rem}\nbody.portal .esc-summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin:12px 0}\nbody.portal .esc-stat{padding:17px;border-radius:10px}\nbody.portal .esc-stat strong{font-size:clamp(1.15rem,2vw,1.45rem)}\nbody.portal .esc-stat a{border:0;background:none;color:var(--gold);padding:0;font:inherit}\nbody.portal .esc-stat a:hover{text-decoration:underline}\nbody.portal .esc-data-note{margin-top:10px;font-size:.79rem}\nbody.portal .portal-dashboard-note{max-width:66ch;font-size:.9rem;margin-top:18px}\nbody.portal :where(.card,.b-panel,.si-entry){margin-bottom:10px}\nbody.portal .portal-shortcuts{display:none}\nbody.portal :where(summary){touch-action:manipulation}\nbody.portal .portal-skip{position:fixed;left:8px;top:8px;z-index:80;transform:translateY(-150%);background:var(--gold);color:var(--gold-text)}\nbody.portal .portal-skip:focus{transform:none}\n@media(max-width:860px){\n body.portal .portal-top-inner{padding:0 12px;gap:9px}\n body.portal .portal-menu-toggle{padding:8px;min-width:40px;justify-content:center}\n .portal-menu-toggle span{display:none}\n body.portal .portal-sidebar{position:static;width:auto;border-right:0;border-bottom:1px solid var(--line);max-height:65vh}\n body.portal .portal-sidebar .portal-side-inner{min-height:0}\n body.portal.portal-menu-ready .portal-sidebar{display:none;position:fixed;top:var(--portal-header-height);bottom:0;left:0;width:min(310px,calc(100vw - 34px));max-height:none;box-shadow:12px 0 40px #0006;border-right:1px solid var(--line)}\n body.portal.portal-menu-ready.portal-menu-open .portal-sidebar{display:block}\n body.portal.portal-menu-ready.portal-menu-open .portal-backdrop{display:block;position:fixed;z-index:35;inset:var(--portal-header-height) 0 0;background:#0009;border:0;border-radius:0;padding:0;width:100%;height:auto;min-height:0}\n body.portal.portal-menu-ready.portal-menu-open{overflow:hidden}\n body.portal.has-sidebar:not(.portal-menu-collapsed) main,body.portal main{margin:0 auto;width:auto;max-width:1120px;padding:18px 14px 30px}\n body.portal .portal-side-link{min-height:42px}\n body.portal .esc-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}\n body.portal .esc-stat{padding:13px}\n}\n@media(max-width:380px){body.portal .portal-brand{font-size:1rem;gap:6px}body.portal .portal-mark{width:27px;height:27px}body.portal .portal-account{max-width:42%}body.portal .portal-server{display:none}}\n@media(prefers-reduced-motion:reduce){.portal-chevron{transition:none}}\n</style>";
 
 function page(res, content, status=200) {
   res.writeHead(status, {'Content-Type':'text/html; charset=utf-8'});
@@ -97,8 +299,8 @@ function page(res, content, status=200) {
   small{color:#dfb96f}
   footer{margin-top:35px;color:#818592;font-size:13px}
   </style></head>
-  <body class="portal">${portalHeader(res.portal)}
-  <main>${content}<footer>Escapers · Clan management</footer></main>${portalCss}
+  <body class="portal${res.portal?.admin?' has-sidebar':''}"><a class="portal-skip" href="#portal-main">Skip to content</a>${portalHeader(res.portal)}${portalSidebar(res.portal)}
+  <main id="portal-main" tabindex="-1">${content}<footer>Escapers · Clan management</footer></main>${portalCss}${portalSidebarCss}${res.portal?.admin?'<script src="/portal-nav.js" defer></script>':''}
   </body></html>`);
 }
 
@@ -309,6 +511,10 @@ const server = http.createServer(async (req,res) => {
       res.end(feature.version);
       return;
     }
+    if (req.method === 'GET' && url.pathname === '/portal-nav.js') {
+      res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache'});
+      return res.end(portalMenuScript);
+    }
     if (req.method === 'GET' && url.pathname === '/website-update.js') {
       res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8'});
       return res.end(websiteScript);
@@ -373,7 +579,7 @@ const server = http.createServer(async (req,res) => {
       let result;
       try{result=await sendBingo(session.token,event?'bingo-view':'bingo-list',event?{event}:{})}catch{result={ok:false,message:'Bingo is temporarily unavailable.'}}
       const notice=session.bingoNotice;delete session.bingoNotice;
-      res.portal={admin:result.ok&&result.data?.data?.owner===true,path:'/bingo',name:session.user.global_name||session.user.username};
+      res.portal={admin:result.ok&&result.data?.data?.owner===true,owner:result.ok&&result.data?.data?.owner===true&&session.user.id===ownerId,path:'/bingo',name:session.user.global_name||session.user.username};
       return page(res,renderBingo({payload:{data:result.ok?result.data?.data:null,message:result.message},esc,csrf:session.csrf,notice,url,guild:guildId}),result.ok?200:403);
     }
     const guilds = await discord('/users/@me/guilds?limit=200',session.token);
@@ -407,7 +613,7 @@ const server = http.createServer(async (req,res) => {
       return page(res,'<h1>Bingo member access</h1><p>This area is restricted to Discord administrators. Your Bingo boards and leaderboards are available below.</p><a class="portal-primary" href="/bingo">Open Bingo</a>',403);
     }
 
-    res.portal={admin:true,path:url.pathname,name:session.user.global_name||session.user.username,server:guild.name};
+    res.portal={admin:true,owner,path:url.pathname,name:session.user.global_name||session.user.username,server:guild.name};
     if (controlRoute) {
       if (!owner) return page(res,'Configured server owner required.',403);
       if (req.method === 'GET') {

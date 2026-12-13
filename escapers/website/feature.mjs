@@ -214,11 +214,10 @@ function overviewSummary() {
   const status=(obj)=>!obj?'Unconfigured':obj.enabled?'Enabled':'Paused';
   const stats=[['Tracked drops',fmt(data.loot?.drops)],['Pending applications',fmt(data.pending)],['Event posting',status(data.events)],['Weekly reports',status(data.weekly)]];
   const freshness=Date.now()-data.generated>120000?'Snapshot overdue for refresh':'Recent bot snapshot';
-  return '<div class="esc-summary">'+stats.map(([label,value])=>'<div class="esc-stat"><span>'+label+'</span><strong>'+value+'</strong></div>').join('')+'</div><p class="esc-data-note">'+freshness+' · '+new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(data.generated)+' UK time. These are saved statistics, not a live connection check.</p>';
+  return '<div class="esc-summary">'+stats.map(([label,value])=>'<div class="esc-stat"><span>'+label+'</span><strong>'+(label==='Pending applications'?'<a href="/recruitment">'+value+'</a>':value)+'</strong></div>').join('')+'</div><p class="esc-data-note">'+freshness+' · '+new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(data.generated)+' UK time. These are saved statistics, not a live connection check.</p>';
 }
 export function dashboard({owner=false}={}){
- const shortcuts=[['bingo','Bingo','Boards and teams'],['clan-events','Clan events','SOTW and BOTW'],['discord-members','Members','Find members'],['loot-tracker','Loot tracker','Drops and GP'],...(owner?[['automation','Automation','Welcome, roles and commands'],['website-updates','Updates','Install new releases']]:[['discord-roles','Roles','View server roles'],['recruitment','Recruitment','Review applications']])];
- const content='<div id="escapers-sections"><h2 class="portal-section-label">Quick access</h2><div class="portal-shortcuts">'+shortcuts.map(([key,title,desc])=>'<a class="portal-shortcut" href="/'+key+'"><span aria-hidden="true">'+(sectionIcons[key]||'◇')+'</span><span><strong>'+title+'</strong><small>'+desc+'</small></span></a>').join('')+'</div><h2 class="portal-section-label">Clan at a glance</h2>'+overviewSummary()+'</div>';
+ const content='<div id="escapers-sections"><h2 class="portal-section-label">Clan at a glance</h2>'+overviewSummary()+'<p class="portal-dashboard-note">Open the sidebar to manage clan events, recruitment, Discord, community tools, automation and settings. Choose a section to expand its tools.</p></div>';
  return theme+shell('',content);
 }
 const date = new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'});
@@ -354,7 +353,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.16';
+export const version = '0.1.17';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
@@ -469,7 +468,7 @@ function communityPage(key,{page,esc,guild,csrf,management,notice}){
   const i=ext.config.invites,it=ext.inviteTotals||{};
   content+=details('Invite tracking',i.enabled?'Enabled':'Disabled',form('expansion-invites',toggle('enabled','Track inferred invite use',i.enabled),'Save invite settings')+'<p class="cm-note">Requires Manage Server. Invite attribution is inferred from use-count changes; ambiguous or missing changes are recorded as unknown. No invite links are displayed.</p>')+panel('Invite activity','<p>'+ (it.inferred||0)+' inferred · '+Math.max(0,(it.total||0)-(it.inferred||0))+' unknown joins</p>'+rows(arr(ext.invites),r=>'<div class="cm-row"><div>'+esc(person(r.inviter))+'</div>'+r.count+' inferred invites</div>','No attributed invites yet.'))+'<p><a href="/voice-tools">Voice activity &amp; rooms</a></p>';
  }
- return wrap(feedback+content+'<p class="cm-note">Discord administrator access required. <a href="/discord-hub">Back to Discord tools</a></p>');
+ return wrap(feedback+content+'<p class="cm-note">Discord administrator access required. <a href="/discord-hub">Discord overview</a></p>');
 }
 
 
