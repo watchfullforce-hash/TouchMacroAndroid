@@ -133,7 +133,8 @@ export function createExpansion({db,guildId,client,freshAdmin,audit,log,refresh=
  async function tick(){
   if(tickBusy||!client.isReady())return;tickBusy=true;
   try{
-   const g=await guild(),now=Date.now(),c=config();
+   const c=config();if(!c.voice.track&&!c.invites.enabled&&!get('SELECT 1 FROM expansion_rooms WHERE guild=? LIMIT 1',guildId))return;
+   const g=await guild(),now=Date.now();
    if(c.voice.track){
     for(const u of [...voiceSessions.keys()])settle(u,now);
     for(const v of g.voiceStates.cache.values())if(v.channelId&&v.member&&!v.member.user.bot)voiceSessions.set(v.id,now);

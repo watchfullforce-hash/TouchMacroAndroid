@@ -138,10 +138,10 @@ export function createCommunity({db,guildId,client,freshAdmin,audit,log,refresh=
     if(low==='!escrank'&&c.xp.enabled){const r=get('SELECT xp FROM community_activity WHERE guild=? AND user=?',guildId,m.author.id);return reply(m,'Level '+xpLevel(r?.xp||0)+' · '+(r?.xp||0)+' XP')}
     if(low==='!esctop'&&c.xp.enabled){const rows=all('SELECT name,xp FROM community_activity WHERE guild=? AND xp>0 ORDER BY xp DESC,user LIMIT 10',guildId);return reply(m,rows.map((r,i)=>(i+1)+'. '+safe(r.name)+' — Level '+xpLevel(r.xp)+' ('+r.xp+' XP)').join('\n')||'No XP recorded yet.')}
     if(low==='!escbirthday off'){run('DELETE FROM community_birthdays WHERE guild=? AND user=?',guildId,m.author.id);return reply(m,'Birthday removed.')}
-    if(low.startsWith('!escbirthday ')&&c.birthdays.enabled){const day=content.slice(13).trim();requireIt(/^\d{2}-\d{2}$/.test(day)&&new Date('2000-'+day+'T00:00:00Z').toISOString().slice(5,10)===day,'Use !escbirthday MM-DD.');run("INSERT INTO community_birthdays VALUES(?,?,?,'') ON CONFLICT(guild,user) DO UPDATE SET day=excluded.day,last=''",guildId,m.author.id,day);return reply(m,'Birthday announcement opted in. Use !escbirthday off to remove it.')}
+    if(low.startsWith('!escbirthday ')&&c.birthdays.enabled){const day=content.slice(13).trim(),stamp=Date.parse('2000-'+day+'T00:00:00Z');if(!/^\d{2}-\d{2}$/.test(day)||!Number.isFinite(stamp)||new Date(stamp).toISOString().slice(5,10)!==day)return reply(m,'Use !escbirthday MM-DD, for example 12-25.');run("INSERT INTO community_birthdays VALUES(?,?,?,'') ON CONFLICT(guild,user) DO UPDATE SET day=excluded.day,last=''",guildId,m.author.id,day);return reply(m,'Birthday announcement opted in. Use !escbirthday off to remove it.')}
     return;
    }
-   if(!c.xp.enabled)return;
+   if(!c.xp.enabled||content.startsWith('!'))return;
    const old=get('SELECT xp,last_xp FROM community_activity WHERE guild=? AND user=?',guildId,m.author.id),earn=now-(old?.last_xp||0)>=60000&&content.length>=3;
    const name=String(m.member.displayName||m.author.username).slice(0,80),gain=earn?15:0;
    run('INSERT INTO community_activity VALUES(?,?,?,?,1,?) ON CONFLICT(guild,user) DO UPDATE SET name=excluded.name,xp=xp+excluded.xp,messages=messages+1,last_xp=CASE WHEN excluded.xp>0 THEN excluded.last_xp ELSE last_xp END',guildId,m.author.id,name,gain,earn?now:0);
@@ -187,7 +187,8 @@ export function createCommunity({db,guildId,client,freshAdmin,audit,log,refresh=
  async function tick(){
   if(tickBusy||!client.isReady())return;tickBusy=true;
   try{
-   const now=Date.now(),g=await guild();
+   const now=Date.now();if(!cfg().birthdays.enabled&&!get("SELECT 1 FROM community_schedule WHERE guild=? AND status='queued' AND due<=? LIMIT 1",guildId,now))return;
+   const g=await guild();
    for(const job of all("SELECT * FROM community_schedule WHERE guild=? AND status='queued' AND due<=? ORDER BY due LIMIT 5",guildId,now)){
     if(run("UPDATE community_schedule SET status='sending' WHERE guild=? AND id=? AND status='queued'",guildId,job.id).changes!==1)continue;
     try{await (await channel(g,job.channel)).send(payload(job.title,job.body,job.color));if(job.repeat==='once')run("UPDATE community_schedule SET status='sent' WHERE guild=? AND id=?",guildId,job.id);else{const period=job.repeat==='daily'?86400000:604800000,next=job.due+(Math.floor((now-job.due)/period)+1)*period;run("UPDATE community_schedule SET status='queued',due=? WHERE guild=? AND id=?",next,guildId,job.id)}}catch(e){run("UPDATE community_schedule SET status='uncertain' WHERE guild=? AND id=?",guildId,job.id);logErr('scheduled send',e)}

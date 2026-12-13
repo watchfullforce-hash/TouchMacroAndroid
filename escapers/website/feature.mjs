@@ -167,8 +167,9 @@ const sectionIcons = {
   'clan-events':'◆','loot-tracker':'◇',recruitment:'◎',giveaways:'★',
   'weekly-reports':'▤',settings:'⚙','audit-log':'≡','member-insights':'◎','system-health':'✚',bingo:'▦',automation:'⚡','discord-members':'◎','discord-roles':'◈','discord-channels':'#','discord-moderation':'⛨','discord-controls':'⚙','website-updates':'↻'
 };
-const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["bingo","clan-events","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["moderation-tools","support-tickets","community-tools","voice-tools","announcements","server-statistics","automation","discord-members","discord-roles","discord-channels","discord-moderation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["settings","audit-log","system-health","website-updates"]}];
+const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["bingo","clan-events","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["moderation-tools","support-tickets","community-tools","voice-tools","announcements","server-statistics","automation-rules","automation","discord-members","discord-roles","discord-channels","discord-moderation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["settings","audit-log","system-health","website-updates"]}];
 const extraAreas=[
+ ['automation-rules','Automation Rules','When an event happens, send a message'],
  ['voice-tools','Voice Rooms','Temporary voice rooms and voice activity'],
  ["moderation-tools","Moderation & Safety","Word filter, warnings and raid alerts"],
  ["support-tickets","Support Tickets","Private help channels and ticket management"],
@@ -353,7 +354,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.15';
+export const version = '0.1.16';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
@@ -471,7 +472,24 @@ function communityPage(key,{page,esc,guild,csrf,management,notice}){
  return wrap(feedback+content+'<p class="cm-note">Discord administrator access required. <a href="/discord-hub">Back to Discord tools</a></p>');
 }
 
-export const routes = Object.fromEntries([['/voice-tools',c=>communityPage('voice-tools',c)],['/moderation-tools',c=>communityPage('moderation-tools',c)],['/support-tickets',c=>communityPage('support-tickets',c)],['/community-tools',c=>communityPage('community-tools',c)],['/announcements',c=>communityPage('announcements',c)],['/server-statistics',c=>communityPage('server-statistics',c)],['/automation',automationPage],...groups.map(group=>['/'+group.key,context=>hubPage(group,context)]),...areas.map(([key])=>[
+
+function rulesPage({page,esc,guild,csrf,management,notice}){
+ const wrap=html=>page(theme+shell('automation-rules',communityStyle+'<h1>Automation Rules</h1>'+html));
+ let d,inv;
+ try{d=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));if(d.guild!==guild||!Array.isArray(d.rules))throw Error()}catch{return wrap('<p>Waiting for updated bot data.</p>')}
+ try{inv=JSON.parse(fs.readFileSync('/var/lib/escapers-server-inventory/inventory.json','utf8'));if(inv.guild!==guild)throw Error()}catch{inv={channels:[]}}
+ const channels=(inv.channels||[]).filter(c=>/^\d{17,20}$/.test(c.id)&&[0,5].includes(c.type)).map(c=>[c.id,'#'+c.name]);
+ const h=(k,v)=>'<input type="hidden" name="'+k+'" value="'+esc(v)+'">';
+ const sel=(k,l,opts,v)=>'<label>'+l+'<select name="'+k+'">'+opts.map(([x,t])=>'<option value="'+esc(x)+'"'+(String(x)===String(v)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
+ const inp=(k,l,v='',extra='')=>'<label>'+l+'<input name="'+k+'" value="'+esc(v)+'" '+extra+'></label>';
+ const confirm=inp('confirm','Type CONFIRM','','required pattern="CONFIRM" autocomplete="off"');
+ const form=(r={})=>'<form class="cm-form" method="post" action="/manage">'+h('csrf',csrf)+h('action','rule-save')+h('rule',r.id||'')+inp('name','Rule name',r.name||'','required maxlength="60"')+sel('enabled','Status',[['0','Disabled'],['1','Enabled']],r.enabled?'1':'0')+'<h3>When this happens</h3>'+sel('trigger','Trigger',[['join','Member joins'],['leave','Member leaves'],['keyword','Message contains phrase']],r.trigger||'join')+sel('source','Source channel (phrase trigger only)',[['','Choose…'],...channels],r.source||'')+inp('keyword','Phrase (phrase trigger only)',r.keyword||'','maxlength="80"')+'<h3>Do this</h3>'+sel('channel','Send message to',[['','Choose…'],...channels],r.channel||'')+'<label>Message<textarea name="body" rows="4" maxlength="900" required>'+esc(r.body||'')+'</textarea></label><p class="cm-note">Use {user} or {server}. No pings.</p>'+inp('cooldown','Minimum seconds between sends',r.cooldown||60,'type="number" min="30" max="3600" required')+confirm+'<button type="submit">Save rule</button></form>';
+ const label=r=>({join:'Member joins',leave:'Member leaves',keyword:'Message contains phrase'}[r.trigger]||'Unknown');
+ const rows=d.rules.map(r=>'<details class="card cm-card"><summary><span>'+esc(r.name)+'</span><span class="cm-status">'+(r.enabled?'Enabled':'Disabled')+' ▾</span></summary><p><strong>When:</strong> '+label(r)+'</p><p><strong>Then:</strong> Send to '+esc(channels.find(([v])=>v===r.channel)?.[1]||r.channel)+'</p><p>'+esc(r.lastError||'')+'</p>'+(management?form(r)+'<details><summary>Delete rule</summary><form class="cm-form" method="post" action="/manage">'+h('csrf',csrf)+h('action','rule-delete')+h('rule',r.id)+confirm+'<button class="danger" type="submit">Delete rule</button></form></details>':'<p>Bot connection unavailable.</p>')+'</details>').join('');
+ return wrap('<p>Create simple rules without writing commands. Maximum ten rules; each has a cooldown and ignores bots and webhooks.</p>'+(notice?'<p class="cm-feedback">'+esc(notice.message)+'</p>':'')+'<details class="card cm-card"><summary>Create rule <span>＋</span></summary>'+(management?form():'<p>Bot connection unavailable.</p>')+'</details><h2>Saved rules</h2>'+(rows||'<p>No rules configured.</p>')+'<p class="cm-note">Administrators only. Existing welcome messages and custom commands remain in Automation.</p>');
+}
+
+export const routes = Object.fromEntries([['/automation-rules',rulesPage],['/voice-tools',c=>communityPage('voice-tools',c)],['/moderation-tools',c=>communityPage('moderation-tools',c)],['/support-tickets',c=>communityPage('support-tickets',c)],['/community-tools',c=>communityPage('community-tools',c)],['/announcements',c=>communityPage('announcements',c)],['/server-statistics',c=>communityPage('server-statistics',c)],['/automation',automationPage],...groups.map(group=>['/'+group.key,context=>hubPage(group,context)]),...areas.map(([key])=>[
   '/'+key,context=>{
     if(key==='recruitment')return recruitmentPage(context);
     const themed = {...context,page:(content,status)=>context.page(theme+shell(key,content+managementPanel(key,context)+pageGuide(key)),status)};
