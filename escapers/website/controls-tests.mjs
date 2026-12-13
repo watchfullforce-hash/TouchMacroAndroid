@@ -87,3 +87,14 @@ test('embed live preview uses literal text, preserves submission and requires ex
 test('rule preview switches phrase-specific inputs without losing values',()=>{
  const dom=make(wrap('rule-save','<label>Trigger<select name="trigger"><option value="join">Join</option><option value="keyword">Phrase</option></select></label><label>Source<select name="source"><option value="abc">#general</option></select></label><label>Phrase<input name="keyword" value="hello"></label><select name="channel"><option value="def">#log</option></select><textarea name="body">Hi {user}</textarea>'+confirm));const d=dom.window.document,form=d.querySelector('form'),trigger=form.querySelector('[name="trigger"]'),keyword=form.querySelector('[name="keyword"]');assert.equal(keyword.closest('label').hidden,true);assert.equal(keyword.required,false);trigger.value='keyword';trigger.dispatchEvent(new dom.window.Event('change',{bubbles:true}));assert.equal(keyword.closest('label').hidden,false);assert.equal(keyword.required,true);assert.equal(keyword.value,'hello');assert.match(d.querySelector('.rule-preview').textContent,/Example Member/);dom.window.close();
 });
+
+test('member profile view escapes claims and only exposes own profile actions',async()=>{
+ const {myProfilePage,memberProfilesPage}=await import('./feature.mjs');const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const cfg={enabled:true,activity:true,promotion:true,inactiveDays:14,approvalDays:30,xp:1000};
+ const r={user:'123456789012345678',rsn:'<script>',status:'approved',claimed:1800000000000,age:40,xp:2000,eligible:true,review:'review',last:null};
+ const html=myProfilePage({page:s=>s,esc,csrf:'token',result:{ok:true,data:{profile:r,config:cfg,access:true,tracking:true}}});
+ assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/name="action" value="profile-review"/);assert.match(html,/profile-unlink/);assert.match(html,/not in-game XP/);
+ const admin=memberProfilesPage({page:s=>s,esc,owner:false,csrf:'token',guild:'123456789012345679',result:{ok:true,data:{rows:[r],config:cfg,tracking:true,total:1,page:1,q:''}}});
+ assert.match(admin,/profile-review/);assert.doesNotMatch(admin,/name="action" value="profile-config"/);
+ assert.ok(source.includes("!['profile-claim','profile-unlink'].includes(action)"));
+});
