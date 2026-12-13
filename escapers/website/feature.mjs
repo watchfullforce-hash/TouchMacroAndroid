@@ -167,8 +167,9 @@ const sectionIcons = {
   'clan-events':'◆','loot-tracker':'◇',recruitment:'◎',giveaways:'★',
   'weekly-reports':'▤',settings:'⚙','audit-log':'≡','member-insights':'◎','system-health':'✚',bingo:'▦',automation:'⚡','discord-members':'◎','discord-roles':'◈','discord-channels':'#','discord-moderation':'⛨','discord-controls':'⚙','website-updates':'↻'
 };
-const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["bingo","clan-events","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["moderation-tools","support-tickets","community-tools","voice-tools","announcements","server-statistics","automation-rules","automation","discord-members","discord-roles","discord-channels","discord-moderation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["settings","audit-log","system-health","website-updates"]}];
+const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["bingo","clan-events","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["moderation-tools","support-tickets","community-tools","voice-tools","announcements","server-statistics","automation-rules","automation","discord-members","discord-roles","discord-channels","discord-moderation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["feature-status","settings","audit-log","system-health","website-updates"]}];
 const extraAreas=[
+ ['feature-status','Feature Status','See enabled, disabled and unconfigured features in one place'],
  ['automation-rules','Automation Rules','When an event happens, send a message'],
  ['voice-tools','Voice Rooms','Temporary voice rooms and voice activity'],
  ["moderation-tools","Moderation & Safety","Word filter, warnings and raid alerts"],
@@ -217,7 +218,7 @@ function overviewSummary() {
   return '<div class="esc-summary">'+stats.map(([label,value])=>'<div class="esc-stat"><span>'+label+'</span><strong>'+(label==='Pending applications'?'<a href="/recruitment">'+value+'</a>':value)+'</strong></div>').join('')+'</div><p class="esc-data-note">'+freshness+' · '+new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(data.generated)+' UK time. These are saved statistics, not a live connection check.</p>';
 }
 export function dashboard({owner=false}={}){
- const content='<div id="escapers-sections"><h2 class="portal-section-label">Clan at a glance</h2>'+overviewSummary()+'<p class="portal-dashboard-note">Open the sidebar to manage clan events, recruitment, Discord, community tools, automation and settings. Choose a section to expand its tools.</p></div>';
+ const content='<div id="escapers-sections"><h2 class="portal-section-label">Clan at a glance</h2>'+overviewSummary()+'<p class="portal-dashboard-note">Check what is switched on or off, then open any feature to change its settings.</p><p><a href="/feature-status" class="portal-primary">View feature status</a></p></div>';
  return theme+shell('',content);
 }
 const date = new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'});
@@ -353,7 +354,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.17';
+export const version = '0.1.18';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
@@ -397,9 +398,9 @@ function onboardingPanel({esc,guild,csrf,management,notice}){
  const select=(k,label,xs)=>'<label>'+label+'<select name="'+k+'">'+opts(xs,a[k]||'')+'</select></label>';
  const confirm='<label>Type CONFIRM<input name="confirm" required pattern="CONFIRM"></label>';
  const form=(action,body,label)=>'<form method="post" action="/manage" style="display:grid;gap:10px"><input type="hidden" name="csrf" value="'+esc(csrf)+'"><input type="hidden" name="action" value="'+action+'">'+body+'<button type="submit">'+label+'</button></form>';
- const settings='<label>Status<select name="enabled"><option value="0"'+(!a.enabled?' selected':'')+'>Disabled</option><option value="1"'+(a.enabled?' selected':'')+'>Enabled</option></select></label>'+select('guest','Guest role',ordinary)+select('verified','Verified role',ordinary)+select('clanmember','Clanmember role',ordinary)+select('recruit','Recruit role',ordinary)+select('verifyChannel','Verification channel',channels)+select('applyChannel','Application channel',channels)+select('category','Private ticket category',categories)+'<label>Clan rules<textarea name="rules" maxlength="900" rows="4">'+esc(d.recruitment?.rules||'')+'</textarea></label>'+confirm;
+ const settings='<label>Recruitment workflow<select name="enabled"><option value="0"'+(!a.enabled?' selected':'')+'>Disabled</option><option value="1"'+(a.enabled?' selected':'')+'>Enabled</option></select></label>'+select('guest','Guest role',ordinary)+select('verified','Verified role',ordinary)+select('clanmember','Clanmember role',ordinary)+select('recruit','Recruit role',ordinary)+select('verifyChannel','Verification channel',channels)+select('applyChannel','Application channel',channels)+select('category','Private ticket category',categories)+'<label>Clan rules<textarea name="rules" maxlength="900" rows="4">'+esc(d.recruitment?.rules||'')+'</textarea></label>'+confirm;
  const feedback=notice?'<p role="status">'+esc(notice.message)+'</p>':'';
- return '<section class="card"><h2>Recruitment & verification</h2><p><strong>'+(a.enabled?'Enabled':'Disabled')+'</strong> · Join → Guest → Verify → Application ticket → Clanmember + Recruit, remove Guest.</p>'+feedback+(management?'<details'+(!a.enabled?' open':'')+'><summary>1. Configure roles and channels</summary><p>Set channel access in Discord before enabling. Use ordinary roles below the bot. Tickets are visible to applicants and administrators; existing application questions are unchanged.</p>'+form('onboarding-save',settings,'Save workflow')+'</details><details><summary>2. Publish Discord panels</summary><p>Posts or refreshes the Verify and Apply buttons. Only enabled workflows can be published.</p>'+form('onboarding-post',confirm,'Publish panels')+'</details>':'<p>Bot connection unavailable.</p>')+'<p>3. Review applications in the inbox above or using <strong>/admin → Recruitment → Pending review</strong>. Accepted and declined tickets become read-only for the applicant.</p></section>';
+ return '<section class="card"><h2>Recruitment & verification</h2><p><strong>'+(a.enabled?'Enabled':'Disabled')+'</strong> · Join → Guest → Verify → Application ticket → Clanmember + Recruit, remove Guest.</p>'+feedback+(management?'<details'+(!a.enabled?' open':'')+'><summary>1. Configure roles and channels</summary><p>Set channel access in Discord before enabling. Use ordinary roles below the bot. Switching off onboarding also closes new applications; review existing pending applications before disabling. Tickets are visible to applicants and administrators; existing application questions are unchanged.</p>'+form('onboarding-save',settings,'Save workflow')+'</details><details><summary>2. Publish Discord panels</summary><p>Posts or refreshes the Verify and Apply buttons. Only enabled workflows can be published.</p>'+form('onboarding-post',confirm,'Publish panels')+'</details>':'<p>Bot connection unavailable.</p>')+'<p>3. Review applications in the inbox above or using <strong>/admin → Recruitment → Pending review</strong>. Accepted and declined tickets become read-only for the applicant.</p></section>';
 }
 
 
@@ -422,7 +423,7 @@ function recruitmentPage({page,esc,guild,csrf,management,notice}){
 }
 
 
-const communityStyle='<style>.cm-form{display:grid;gap:10px;margin:12px 0}.cm-form label{display:grid;gap:4px;font-size:.85rem}.cm-form :is(input,select,textarea){width:100%;box-sizing:border-box;min-width:0}.cm-card{margin:10px 0}.cm-card>summary{display:flex;justify-content:space-between;gap:8px;font-weight:650;cursor:pointer;padding:4px 0}.cm-card[open]>summary{border-bottom:1px solid #393a40;padding-bottom:10px;margin-bottom:10px}.cm-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid #303137;padding:9px 0}.cm-row>div{flex:1;min-width:130px}.cm-row small{display:block}.cm-note{font-size:.8rem;color:#b6b6bd}.cm-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.cm-tiles .card{margin:0}.cm-tiles strong{font-size:1.4rem;color:#e4bc73;display:block}.cm-status{font-size:.8rem;color:#e4bc73}.cm-preview{border-left:4px solid #d5aa51;padding:12px;background:#23252b;border-radius:8px}.cm-feedback{border:1px solid #76603b;background:#30281e;padding:10px;border-radius:8px}</style>';
+const communityStyle='<style>.cm-form{display:grid;gap:10px;margin:12px 0}.cm-form label{display:grid;gap:4px;font-size:.85rem}.cm-form :is(input,select,textarea){width:100%;box-sizing:border-box;min-width:0}.cm-card{margin:10px 0}.cm-card>summary{display:flex;justify-content:space-between;gap:8px;font-weight:650;cursor:pointer;padding:4px 0}.cm-card[open]>summary{border-bottom:1px solid #393a40;padding-bottom:10px;margin-bottom:10px}.cm-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid #303137;padding:9px 0}.cm-row>div{flex:1;min-width:130px}.cm-row small{display:block}.cm-note{font-size:.8rem;color:#b6b6bd}.cm-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.cm-tiles .card{margin:0}.cm-tiles strong{font-size:1.4rem;color:#e4bc73;display:block}.cm-status{font-size:.8rem;color:#e4bc73}.cm-status.on{color:#a3dfb7}.cm-status.off{color:#b6b6bd}.cm-preview{border-left:4px solid #d5aa51;padding:12px;background:#23252b;border-radius:8px}.cm-feedback{border:1px solid #76603b;background:#30281e;padding:10px;border-radius:8px}</style>';
 function communityPage(key,{page,esc,guild,csrf,management,notice}){
  const title=toolsByKey.get(key)[1],wrap=body=>page(theme+shell(key,communityStyle+'<h1>'+title+'</h1>'+body));
  let d,inv,ext;try{const s=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));if(s.guild!==guild||!s.community||s.community.unavailable)throw Error();d=s.community;ext=s.expansion;}catch{return wrap('<p>Waiting for the updated bot snapshot. Check System Health if this continues.</p>')}
@@ -430,12 +431,12 @@ function communityPage(key,{page,esc,guild,csrf,management,notice}){
  const c=d.config,arr=v=>Array.isArray(v)?v:[],id=v=>typeof v==='string'&&/^\d{17,20}$/.test(v);
  const channels=arr(inv.channels).filter(x=>id(x.id)&&[0,5].includes(x.type)).map(x=>[x.id,'#'+x.name]),categories=arr(inv.channels).filter(x=>id(x.id)&&x.type===4).map(x=>[x.id,x.name]),roles=arr(inv.roles).filter(x=>id(x.id)&&x.id!==guild&&!x.managed&&x.position<inv.botPosition).map(x=>[x.id,x.name]),members=arr(inv.members).filter(x=>id(x.id)&&!x.bot).slice(0,300).map(x=>[x.id,x.display||x.name||x.id]);
  const hidden=(k,v)=>'<input type="hidden" name="'+k+'" value="'+esc(v)+'">';
- const select=(k,label,opts,current='',empty=true)=>'<label>'+label+'<select name="'+k+'">'+(empty?[['','Choose…'],...opts]:opts).map(([v,t])=>'<option value="'+esc(v)+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
+ const select=(k,label,opts,current='',empty=true)=>'<label>'+label+'<select name="'+k+'">'+(empty?[['','Choose…'],...opts,...(current&&!opts.some(([v])=>String(v)===String(current))?[[current,'Unavailable — reselect']]:[])]:opts).map(([v,t])=>'<option value="'+esc(v)+'"'+(String(v)===String(current)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
  const toggle=(k,label,v)=>select(k,label,[['0','Disabled'],['1','Enabled']],v?'1':'0',false);
  const input=(k,label,v='',extra='')=>'<label>'+label+'<input name="'+k+'" value="'+esc(v)+'" '+extra+'></label>';
  const area=(k,label,v='',max=1800)=>'<label>'+label+'<textarea name="'+k+'" maxlength="'+max+'" rows="4">'+esc(v)+'</textarea></label>';
  const form=(action,body,button)=>management?'<form class="cm-form" method="post" action="/manage">'+hidden('csrf',csrf)+hidden('action',action)+body+input('confirm','Type CONFIRM to apply','','required pattern="CONFIRM" autocomplete="off"')+'<button type="submit">'+button+'</button></form>':'<p>Bot connection unavailable.</p>';
- const details=(label,status,body,open=false)=>'<details class="card cm-card"'+(open?' open':'')+'><summary><span>'+label+'</span><span class="cm-status">'+status+' ▾</span></summary>'+body+'</details>';
+ const details=(label,status,body,open=false)=>'<details class="card cm-card"'+(open?' open':'')+'><summary><span>'+label+'</span><span class="cm-status'+(status==='Enabled'?' on':status==='Disabled'?' off':'')+'">'+(status==='Enabled'?'On':status==='Disabled'?'Off':status)+' ▾</span></summary>'+body+'</details>';
  const panel=(label,body)=>'<section class="card cm-card"><h2>'+label+'</h2>'+body+'</section>';
  const rows=(data,fn,empty)=>data.length?data.map(fn).join(''):'<p>'+empty+'</p>';
  const link=(ch,label)=>id(ch)?'<a href="https://discord.com/channels/'+guild+'/'+ch+'">'+label+'</a>':'';
@@ -450,7 +451,7 @@ function communityPage(key,{page,esc,guild,csrf,management,notice}){
  }else if(key==='support-tickets'){
   const t=c.tickets;content='<p>General help tickets, separate from clan applications.</p>'+panel('Recent support tickets',rows(arr(d.tickets),r=>'<div class="cm-row"><div><strong>Ticket #'+r.id+' · '+esc(person(r.user))+'</strong><small>'+esc(r.status)+' · '+esc(dateUTC(r.created))+'</small></div>'+link(r.channel,'Open ticket')+(r.status==='open'?'<details><summary>Close</summary>'+form('community-ticket-close',hidden('ticket',r.id),'Close read-only')+'</details>':'')+'</div>','No support tickets yet.'))+details('Ticket setup',t.enabled?'Enabled':'Disabled',form('community-tickets',toggle('enabled','Support tickets',t.enabled)+select('channel','Ticket panel channel',channels,t.channel)+select('category','Private ticket category',categories,t.category),'Save ticket settings')+'<p class="cm-note">Only the applicant, bot and administrators can view created tickets. Closing makes them read-only, not deleted.</p>',!t.enabled)+details('Publish support panel',t.message?'Published':'Not posted',link(t.channel,'Open panel channel')+form('community-ticket-post','','Publish / refresh panel'));
  }else if(key==='community-tools'){
-  const x=c.xp,b=c.birthdays;content='<p>Optional community engagement tools. XP and birthdays start disabled.</p>'+details('XP, levels & rewards',x.enabled?'Enabled':'Disabled',form('community-xp',toggle('enabled','Track chat activity and XP',x.enabled)+select('channel','Optional level-up channel',channels,x.channel)+select('role','Optional level reward role',roles,x.role)+input('rewardLevel','Level required',x.rewardLevel,'type="number" min="1" max="100"'),'Save level settings')+'<p class="cm-note">15 XP per eligible minute. Members use !escrank and !esctop in Discord. Reward roles must be ordinary roles below the bot.</p>',true)+details('Birthday announcements',b.enabled?'Enabled':'Disabled',form('community-birthday',toggle('enabled','Birthdays',b.enabled)+select('channel','Birthday channel',channels,b.channel),'Save birthday settings')+'<p class="cm-note">Members opt in with !escbirthday MM-DD and remove their date with !escbirthday off. No birth year collected.</p>')+panel('XP leaderboard',rows(arr(d.levels),r=>'<div class="cm-row"><div><strong>'+esc(r.name)+'</strong><small>Level '+Math.floor(Math.sqrt(Math.max(0,r.xp)/100))+' · '+r.messages+' messages</small></div><strong>'+r.xp+' XP</strong></div>','No recorded XP.'));
+  const x=c.xp,b=c.birthdays;content='<p>Optional community engagement tools. XP and birthdays start disabled.</p>'+details('XP, levels & rewards',x.enabled?'Enabled':'Disabled',form('community-xp',toggle('enabled','Track chat activity and XP',x.enabled)+select('channel','Optional level-up channel',channels,x.channel)+select('role','Optional level reward role',roles,x.role)+input('rewardLevel','Level required',x.rewardLevel,'type="number" min="1" max="100"'),'Save level settings')+'<p class="cm-note">15 XP per eligible minute. Switching off XP pauses earning and role rewards without deleting rankings. Members use !escrank and !esctop in Discord. Reward roles must be ordinary roles below the bot.</p>',true)+details('Birthday announcements',b.enabled?'Enabled':'Disabled',form('community-birthday',toggle('enabled','Birthdays',b.enabled)+select('channel','Birthday channel',channels,b.channel),'Save birthday settings')+'<p class="cm-note">Members opt in with !escbirthday MM-DD and remove their date with !escbirthday off. No birth year collected.</p>')+panel('XP leaderboard',rows(arr(d.levels),r=>'<div class="cm-row"><div><strong>'+esc(r.name)+'</strong><small>Level '+Math.floor(Math.sqrt(Math.max(0,r.xp)/100))+' · '+r.messages+' messages</small></div><strong>'+r.xp+' XP</strong></div>','No recorded XP.'));
  }else if(key==='voice-tools'){
   if(!ext||ext.unavailable)return wrap('<p>Waiting for the updated bot snapshot.</p>');
   const v=ext.config.voice,voiceChannels=arr(inv.channels).filter(x=>id(x.id)&&x.type===2).map(x=>[x.id,x.name]);
@@ -479,7 +480,7 @@ function rulesPage({page,esc,guild,csrf,management,notice}){
  try{inv=JSON.parse(fs.readFileSync('/var/lib/escapers-server-inventory/inventory.json','utf8'));if(inv.guild!==guild)throw Error()}catch{inv={channels:[]}}
  const channels=(inv.channels||[]).filter(c=>/^\d{17,20}$/.test(c.id)&&[0,5].includes(c.type)).map(c=>[c.id,'#'+c.name]);
  const h=(k,v)=>'<input type="hidden" name="'+k+'" value="'+esc(v)+'">';
- const sel=(k,l,opts,v)=>'<label>'+l+'<select name="'+k+'">'+opts.map(([x,t])=>'<option value="'+esc(x)+'"'+(String(x)===String(v)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
+ const sel=(k,l,opts,v)=>'<label>'+l+'<select name="'+k+'">'+[...opts,...(v&&!opts.some(([x])=>String(x)===String(v))?[[v,'Unavailable — reselect']]:[])].map(([x,t])=>'<option value="'+esc(x)+'"'+(String(x)===String(v)?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
  const inp=(k,l,v='',extra='')=>'<label>'+l+'<input name="'+k+'" value="'+esc(v)+'" '+extra+'></label>';
  const confirm=inp('confirm','Type CONFIRM','','required pattern="CONFIRM" autocomplete="off"');
  const form=(r={})=>'<form class="cm-form" method="post" action="/manage">'+h('csrf',csrf)+h('action','rule-save')+h('rule',r.id||'')+inp('name','Rule name',r.name||'','required maxlength="60"')+sel('enabled','Status',[['0','Disabled'],['1','Enabled']],r.enabled?'1':'0')+'<h3>When this happens</h3>'+sel('trigger','Trigger',[['join','Member joins'],['leave','Member leaves'],['keyword','Message contains phrase']],r.trigger||'join')+sel('source','Source channel (phrase trigger only)',[['','Choose…'],...channels],r.source||'')+inp('keyword','Phrase (phrase trigger only)',r.keyword||'','maxlength="80"')+'<h3>Do this</h3>'+sel('channel','Send message to',[['','Choose…'],...channels],r.channel||'')+'<label>Message<textarea name="body" rows="4" maxlength="900" required>'+esc(r.body||'')+'</textarea></label><p class="cm-note">Use {user} or {server}. No pings.</p>'+inp('cooldown','Minimum seconds between sends',r.cooldown||60,'type="number" min="30" max="3600" required')+confirm+'<button type="submit">Save rule</button></form>';
@@ -488,7 +489,72 @@ function rulesPage({page,esc,guild,csrf,management,notice}){
  return wrap('<p>Create simple rules without writing commands. Maximum ten rules; each has a cooldown and ignores bots and webhooks.</p>'+(notice?'<p class="cm-feedback">'+esc(notice.message)+'</p>':'')+'<details class="card cm-card"><summary>Create rule <span>＋</span></summary>'+(management?form():'<p>Bot connection unavailable.</p>')+'</details><h2>Saved rules</h2>'+(rows||'<p>No rules configured.</p>')+'<p class="cm-note">Administrators only. Existing welcome messages and custom commands remain in Automation.</p>');
 }
 
-export const routes = Object.fromEntries([['/automation-rules',rulesPage],['/voice-tools',c=>communityPage('voice-tools',c)],['/moderation-tools',c=>communityPage('moderation-tools',c)],['/support-tickets',c=>communityPage('support-tickets',c)],['/community-tools',c=>communityPage('community-tools',c)],['/announcements',c=>communityPage('announcements',c)],['/server-statistics',c=>communityPage('server-statistics',c)],['/automation',automationPage],...groups.map(group=>['/'+group.key,context=>hubPage(group,context)]),...areas.map(([key])=>[
+
+export function featureStatusRows(d,owner=false,now=Date.now()){
+ const fresh=!!d&&d.schema===1&&Number.isFinite(d.generated)&&d.generated<=now+30000&&now-d.generated<=180000;
+ const c=d?.community?.unavailable?null:d?.community?.config;
+ const e=d?.expansion?.unavailable?null:d?.expansion?.config;
+ const a=d?.automation,r=d?.onboarding,rec=d?.recruitment;
+ const id=x=>typeof x==='string'&&/^\d{17,20}$/.test(x);
+ const isOn=v=>v===true||v===1;
+ const isOff=v=>v===false||v===0;
+ const result=[];
+ function add(group,name,path,value,ready=true,description='',setup='Finish configuration.'){
+  const state=!fresh||!isOn(value)&&!isOff(value)?'unknown':isOn(value)?'on':ready?'off':'setup';
+  const detail=state==='unknown'?'Current saved status unavailable.':!ready?setup:description;
+  result.push({group,name,path,state,detail,needsSetup:state==='on'&&!ready});
+ }
+ function manual(group,name,path,detail){result.push({group,name,path,state:'manual',detail,needsSetup:false})}
+ add('Clan','Clan events · SOTW / BOTW','/clan-events',d?.events?.enabled,!!d?.events?.group_id&&Array.isArray(d?.feeds)&&d.feeds.length>0,'Automatic Discord standings updates.','Link a Wise Old Man group and configure event feeds in Discord.');
+ add('Clan','Weekly reports','/weekly-reports',d?.weekly?.enabled,id(d?.weekly?.channel),'Automatic weekly reports.','Choose a report channel in Discord.');
+ add('Clan','Recruitment & verification','/recruitment',r?.enabled,['guest','verified','clanmember','recruit','verifyChannel','applyChannel','category'].every(k=>id(r?.[k]))&&id(r?.message)&&id(rec?.message)&&isOn(rec?.enabled),'Guest, Verify and application ticket workflow.','Select roles/channels, enable and publish both panels.');
+ add('Clan','Application intake','/recruitment',rec?.enabled,id(rec?.channel)&&id(rec?.message)&&id(rec?.role),'Accepting new application submissions.','Configure and publish the application panel.');
+ manual('Clan','OSRS Bingo','/bingo','Manage each board, its teams and Discord updates separately.');
+ manual('Clan','Loot tracker','/loot-tracker',fresh&&['observe','replace'].includes(d?.settings?.mode)?'Current mode: '+(d.settings.mode==='observe'?'Observe':'Replace approved posts')+'.':'Source approval and tracking mode are managed separately.');
+ manual('Clan','Giveaways','/giveaways','Create and manage individual giveaways in Discord.');
+ add('Moderation & safety','Word filter','/moderation-tools',c?.moderation?.enabled,Array.isArray(c?.moderation?.words)&&c.moderation.words.length>0,'Warn on configured words; delete matching messages if permitted.','Add blocked words or phrases.');
+ add('Moderation & safety','Join-surge alerts','/moderation-tools',c?.moderation?.raid,id(c?.moderation?.channel),'Alert administrators about unusually many joins.','Choose a staff alert channel.');
+ add('Community','Support tickets','/support-tickets',c?.tickets?.enabled,id(c?.tickets?.channel)&&id(c?.tickets?.category)&&id(c?.tickets?.message),'Private help tickets.','Choose the channel and category, then publish the support panel.');
+ add('Community','XP & levels','/community-tools',c?.xp?.enabled,true,'Track eligible chat activity and levels.');
+ add('Community','Level role rewards','/community-tools',c?.xp&&typeof c.xp.enabled==='boolean'?c.xp.enabled&&!!c.xp.role:undefined,id(c?.xp?.role),'Grant the configured role when a member reaches the selected level.','Optional: select a reward role and enable XP.');
+ add('Community','Birthday announcements','/community-tools',c?.birthdays?.enabled,id(c?.birthdays?.channel),'Opt-in birthday announcements.','Select a birthday channel.');
+ add('Community','Clan coins & achievements','/community-tools',e?.economy?.enabled,true,'Daily virtual rewards and achievements.');
+ add('Community','Temporary voice rooms','/voice-tools',e?.voice?.enabled,id(e?.voice?.lobby),'Join-to-create voice rooms.','Choose a voice lobby in a suitable category.');
+ add('Community','Voice activity tracking','/voice-tools',e?.voice?.track,true,'Records connection time, not audio.');
+ add('Community','Invite tracking','/server-statistics',e?.invites?.enabled,true,'Inferred invite attribution; requires Manage Server.');
+ manual('Community','Messages & polls','/announcements','Publish individual embeds, polls and scheduled messages.');
+ manual('Community','Server statistics','/server-statistics','Member growth is recorded automatically; chat counts depend on XP.');
+ if(owner){
+  add('Automation','Welcome messages','/automation',a?.welcome?.enabled,id(a?.welcome?.channel)&&!!a?.welcome?.message,'Send a welcome message.','Choose a channel and message.');
+  add('Automation','Goodbye messages','/automation',a?.goodbye?.enabled,id(a?.goodbye?.channel)&&!!a?.goodbye?.message,'Send a goodbye message.','Choose a channel and message.');
+  add('Automation','Automatic join role','/automation',a?.autorole?.enabled,id(a?.autorole?.role),'Grant a configured role to new members.','Choose an ordinary join role.');
+  add('Automation','Custom commands','/automation',a?.commands?.enabled,id(a?.commands?.channel)&&Array.isArray(a?.commands?.items)&&a.commands.items.length>0,'Respond to configured commands.','Choose a command channel and add a command.');
+  add('Automation','Reaction roles','/automation',a?.reactions?.enabled,Array.isArray(a?.reactions?.items)&&a.reactions.items.length>0,'Grant roles when members react.','Add a message and role mapping.');
+  add('Moderation & safety','Anti-spam','/automation',a?.spam?.enabled,id(a?.spam?.channel),'Monitor message bursts in the configured channel.','Select the monitored channel.');
+ }
+ if(Array.isArray(d?.rules)&&d.rules.length){
+  for(const rule of d.rules.slice(0,10))add('Automation','Rule: '+String(rule.name||'Unnamed').slice(0,60),'/automation-rules',rule.enabled,id(rule.channel)&&!!rule.body,rule.lastError?'Last delivery: '+String(rule.lastError).slice(0,150):'Send a message when the configured trigger occurs.','Choose a destination and message.');
+ }else add('Automation','Custom automation rules','/automation-rules',Array.isArray(d?.rules)?false:undefined,false,'','Create a rule and enable it when ready.');
+ return result;
+}
+function featureStatusPage({page,esc,guild,owner=false,management}){
+ let d=null;
+ try{const x=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));if(x.guild===guild&&x.schema===1)d=x}catch{}
+ const rows=featureStatusRows(d,owner);
+ const count=k=>rows.filter(r=>r.state===k).length;
+ const labels={on:'On',off:'Off',setup:'Off · setup needed',unknown:'Unknown',manual:'Per event / tool'};
+ const groups=['Clan','Moderation & safety','Community','Automation'];
+ const totals=[['on','On'],['off','Off'],['setup','Needs setup'],['unknown','Unknown']];
+ const html='<h1>Feature status</h1><p>See all saved feature states at a glance. Open settings to change a switch, then save. No feature is switched on or off from this overview accidentally.</p>'+
+ '<div class="fs-summary">'+totals.map(([k,label])=>'<section class="card"><strong class="'+k+'">'+count(k)+'</strong><small>'+label+'</small></section>').join('')+'</div>'+
+ '<p class="fs-status-note">'+(d&&Number.isFinite(d.generated)?'Last snapshot: '+esc(date.format(d.generated))+' UK. ':'No saved snapshot yet. ')+(management?'Saved configuration, not a live health check.':'Bot management connection unavailable; saved configuration only.')+' Off features retain their existing settings unless explicitly changed. Owner-only controls are shown only to the configured owner.</p>'+
+ '<div class="fs-filter"><label for="feature-status-filter">Show features</label><select id="feature-status-filter" hidden><option value="all">All</option><option value="on">On</option><option value="off">Off (configured)</option><option value="setup">Needs setup</option><option value="unknown">Unknown</option><option value="manual">Per event / tool</option></select><a href="/feature-status">Refresh</a></div>'+
+ groups.map(group=>{const items=rows.filter(r=>r.group===group);return items.length?'<section class="card fs-group" data-feature-group><h2>'+esc(group)+'</h2>'+items.map(r=>'<div class="fs-row" data-feature-state="'+r.state+'"><div class="fs-info"><strong>'+esc(r.name)+'</strong><small>'+esc(r.detail)+'</small></div><div class="fs-actions"><span class="fs-state '+r.state+'">'+labels[r.state]+(r.needsSetup?' · check setup':'')+'</span><a href="'+r.path+'">'+(r.state==='manual'?'Open':'Settings')+'</a></div></div>').join('')+'</section>':''}).join('')+
+ '<p id="feature-status-empty" hidden>No features match this filter.</p><p class="fs-status-note">Bingo, giveaways and announcements have individual event controls. Core server management and administration are available tools, not background features to switch off.</p>';
+ return page(theme+shell('feature-status',html));
+}
+
+export const routes = Object.fromEntries([['/feature-status',featureStatusPage],['/automation-rules',rulesPage],['/voice-tools',c=>communityPage('voice-tools',c)],['/moderation-tools',c=>communityPage('moderation-tools',c)],['/support-tickets',c=>communityPage('support-tickets',c)],['/community-tools',c=>communityPage('community-tools',c)],['/announcements',c=>communityPage('announcements',c)],['/server-statistics',c=>communityPage('server-statistics',c)],['/automation',automationPage],...groups.map(group=>['/'+group.key,context=>hubPage(group,context)]),...areas.map(([key])=>[
   '/'+key,context=>{
     if(key==='recruitment')return recruitmentPage(context);
     const themed = {...context,page:(content,status)=>context.page(theme+shell(key,content+managementPanel(key,context)+pageGuide(key)),status)};

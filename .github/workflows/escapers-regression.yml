@@ -35,3 +35,7 @@ jobs:
           for file in escapers/backend/files/*.mjs escapers/website/feature.mjs; do node --check "$file"; done
       - name: Check responsive navigation and access-aware menu
         run: node --test escapers/website/sidebar-tests.mjs
+      - name: Test actual form interactions and feature status
+        run: |
+          npm install --prefix "$RUNNER_TEMP/escapers-ui" --no-audit --no-fund --ignore-scripts jsdom@26.1.0
+          ESCAPERS_UI_DEPS="$RUNNER_TEMP/escapers-ui" node --test escapers/website/controls-tests.mjs
