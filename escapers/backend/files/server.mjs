@@ -888,7 +888,7 @@ const server = http.createServer(async (req,res) => {
     let version='';try{version=updateStatus().version}catch{}
     const [health,maintenance]=await Promise.all([typeof feature.dashboardStatus==='function'?feature.dashboardStatus(guildId):undefined,owner&&typeof feature.readMaintenance==='function'?feature.readMaintenance(guildId):undefined]);
     const production=typeof feature.readProductionData==='function'?feature.readProductionData(guildId,owner,health,maintenance,owner?productionUpdateStatus():undefined):undefined;
-    return page(res,'<div class="portal-welcome"><div><h1>Hi, '+esc(session.user.global_name||session.user.username)+'</h1><p>'+esc(guild.name)+' · '+(guild.owner?'Server owner':'Administrator')+'</p></div>'+(version?'<span class="portal-version">Bot v'+esc(version)+'</span>':'')+'</div>'+feature.dashboard({esc,owner,health,production}));
+    return page(res,'<div class="portal-welcome"><div><h1>Hi, '+esc(session.user.global_name||session.user.username)+'</h1><p>'+esc(guild.name)+' · '+(guild.owner?'Server owner':'Administrator')+'</p></div>'+(version?'<span class="portal-version">Bot v'+esc(version)+'</span>':'')+'</div>'+feature.dashboard({esc,owner,health,production,guild:guildId}));
 
   } catch {
     console.error('Website request failed');

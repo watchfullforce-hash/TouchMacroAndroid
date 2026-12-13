@@ -207,17 +207,10 @@ function hubPage(group,{page,owner=false}){
  const body='<h1>'+title+'</h1><p>'+group.desc+'</p><div class="esc-tools">'+primary.map(toolLink).join('')+'</div>'+(extra.length?'<h2 class="portal-section-label">'+'More tools'+'</h2><div class="esc-tools">'+extra.map(toolLink).join('')+'</div>':'');
  return page(theme+shell(group.key,body));
 }
-function overviewSummary() {
-  let data;
-  try {
-    data=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));
-    if(data.schema!==1||!Number.isFinite(data.generated)||!/^\d{17,20}$/.test(data.guild))throw Error();
-  } catch { return '<p class="esc-data-note" role="status">Clan data is waiting for its first refresh. Existing management pages are still available.</p>'; }
-  const fmt=n=>Number.isFinite(n)&&n>=0?new Intl.NumberFormat('en-GB').format(n):'Unavailable';
-  const status=(obj)=>!obj?'Unconfigured':obj.enabled?'Enabled':'Paused';
-  const stats=[['Tracked drops',fmt(data.loot?.drops)],['Pending applications',fmt(data.pending)],['Event posting',status(data.events)],['Weekly reports',status(data.weekly)]];
-  const freshness=Date.now()-data.generated>120000?'Snapshot overdue for refresh':'Recent bot snapshot';
-  return '<div class="esc-summary">'+stats.map(([label,value])=>'<div class="esc-stat"><span>'+label+'</span><strong>'+(label==='Pending applications'?'<a href="/recruitment">'+value+'</a>':value)+'</strong></div>').join('')+'</div><p class="esc-data-note">'+freshness+' · '+new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(data.generated)+' UK time. These are saved statistics, not a live connection check.</p>';
+// Homepage uses only the application count from a fresh, guild-matched snapshot.
+export function homePendingApplications(guild,now=Date.now(),reader=fs.readFileSync){
+ if(!/^\d{17,20}$/.test(guild||''))return null;
+ try{const data=JSON.parse(reader('/var/lib/escapers-clan-events/admin.json','utf8'));return data.schema===1&&data.guild===guild&&Number.isFinite(data.generated)&&data.generated<=now+30000&&now-data.generated<=180000&&Number.isSafeInteger(data.pending)&&data.pending>=0?data.pending:null}catch{return null}
 }
 
 const dashboardSocket='/var/lib/escapers-clan-events/manage.sock';
@@ -258,14 +251,22 @@ function liveOverview(health){
  return '<section id="dashboard-live" aria-label="Discord live status"><div class="dash-live" data-state="'+state+'" role="status"><span class="dash-dot" aria-hidden="true"></span><div><strong id="dashboard-bot-label">'+label+'</strong><small id="dashboard-bot-note">'+note+'</small></div></div><div class="dash-members">'+[['total','Total members'],['online','Online'],['offline','Offline']].map(([k,label])=>'<div class="esc-stat"><span>'+label+'</span><strong data-count="'+k+'">'+fmt(h[k])+'</strong></div>').join('')+'</div><p class="dash-live-note" id="dashboard-count-note">Discord presence counts are approximate; invisible members appear offline. Updates automatically.</p></section>';
 }
 
-export function dashboard({owner=false,health,production}={}){
+
+const homeCss='<style>.home-simple{max-width:780px;margin:0 auto}.home-simple .dash-live{margin-bottom:8px;padding:10px 12px}.home-simple .dash-live-note{margin:4px 0 16px}.home-simple h2{font-size:1.05rem;margin:0 0 10px}.home-simple .home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 18px}.home-simple .home-action{display:flex;gap:10px;align-items:center;min-width:0;min-height:68px;padding:12px!important;border:1px solid var(--line);background:var(--surface);border-radius:10px;text-align:left;color:var(--ink)}.home-action>span:nth-child(2){min-width:0;flex:1;overflow-wrap:anywhere}.home-action strong,.home-action small{display:block;line-height:1.3}.home-action small{font-size:.76rem;font-weight:400;color:var(--muted);margin-top:4px}.home-symbol{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:8px;background:#30281e;color:var(--gold);font-size:1.05rem}.home-next{font-size:1.05rem;color:var(--gold)}.home-attention{padding:12px!important;margin:0 0 16px!important}.home-attention .home-attention-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.home-attention-head h2{margin:0}.home-attention-head a,.home-more a{font-size:.82rem;padding:7px 10px!important}.home-attention p{font-size:.86rem;margin:8px 0}.home-attention .home-issue{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:9px 0}.home-issue a{font-size:.83rem;padding:5px 8px!important}.home-issue strong{font-size:.86rem}.home-more summary{cursor:pointer;padding:8px 0;font-size:.86rem;color:var(--muted)}.home-more nav{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.home-simple .home-note{font-size:.78rem;color:var(--muted);margin:0 0 10px}@media(max-width:460px){.home-simple .home-action{padding:9px!important;gap:7px;min-height:64px}.home-symbol{flex-basis:26px;width:26px;height:26px;font-size:.9rem}.home-action strong{font-size:.9rem}.home-next{display:none}.home-simple .dash-members .esc-stat{padding:9px 7px}.home-simple .dash-members .esc-stat span{font-size:.73rem}}@media(max-width:320px){.home-simple .home-actions{grid-template-columns:1fr}}</style>';
+export function dashboard({owner=false,health,production,guild,pending=homePendingApplications(guild)}={}){
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const rows=Array.isArray(production)?production:[];
- const alerts=rows.filter(r=>['error','warning','unknown'].includes(r.state)).sort((a,b)=>['error','warning','unknown'].indexOf(a.state)-['error','warning','unknown'].indexOf(b.state));
- const links=[['bingo','Open Bingo'],['osrs-activity','OSRS player activity'],['member-profiles','Member profiles'],['recruitment','Recruitment']];
- const healthPanel=rows.length?'<section class="card dash-attention"><div class="dash-section-head"><h2>Needs attention</h2><a href="/notifications">'+alerts.length+' to review</a></div>'+(alerts.length?productionRows(alerts.slice(0,3),esc):'<p>No issues detected by the current checks.</p>')+(alerts.length>3?'<p><a href="/notifications">View all '+alerts.length+' issues</a></p>':'')+'<details><summary>All system checks</summary>'+productionRows(rows,esc)+'</details><div class="setup-actions"><a href="/system-health">System health</a><a href="/diagnostics">Error centre</a></div></section>':'';
- const content='<div id="escapers-sections">'+liveOverview(health)+'<h2 class="portal-section-label">Clan at a glance</h2>'+overviewSummary()+'<section class="dash-daily"><h2 class="portal-section-label">Quick actions</h2><div class="dash-actions">'+links.map(([k,title])=>'<a href="/'+k+'">'+esc(title)+'</a>').join('')+'</div></section>'+healthPanel+'<section class="dash-workspaces"><h2 class="portal-section-label">Manage your clan</h2><div class="dash-workspace-grid">'+groups.map(g=>'<a href="/'+g.key+'"><span class="dash-workspace-icon" aria-hidden="true">'+esc(g.icon)+'</span><span><strong>'+esc(g.title)+'</strong><small>'+esc(g.desc)+'</small></span><span aria-hidden="true">›</span></a>').join('')+'</div></section><div class="setup-actions"><a href="/feature-status">Feature status</a><a href="/setup-assistant">Setup assistant</a></div></div>';
- return theme+dashboardLiveCss+setupCss+prodCss+clanViewCss+cleanupCss+shell('',content);
+ const checked=Array.isArray(production)&&production.length>0;
+ const rows=checked?production:[];
+ const alerts=rows.filter(r=>r.state==='error'||r.state==='warning').sort((a,b)=>Number(b.state==='error')-Number(a.state==='error'));
+ const unverified=rows.filter(r=>r.state==='unknown').length;
+ const count=Number.isSafeInteger(pending)&&pending>=0?number.format(pending):null;
+ const links=[['osrs-activity','Check player','Find a clan member','◎'],['bingo','Bingo','Boards & scores','▦'],['recruitment','Recruitment',count===null?'Review applications':count+' awaiting review','◆'],['event-calendar','Clan events','Upcoming events','▤']];
+ const actions='<section><h2>Quick actions</h2><div class="home-actions">'+links.map(([k,title,sub,icon])=>'<a class="home-action" href="/'+k+'"><span class="home-symbol" aria-hidden="true">'+icon+'</span><span><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></span><span class="home-next" aria-hidden="true">›</span></a>').join('')+'</div></section>';
+ const validPaths=new Set(groups.flatMap(g=>g.items.map(k=>'/'+k)));
+ const issue=alerts[0],destination=issue&&validPaths.has(issue.path)&&(!ownerTools.has(issue.path.slice(1))||owner)?issue.path:'/notifications';
+ const attention='<section class="card home-attention"><div class="home-attention-head"><h2>Needs attention</h2><a href="/notifications">View checks</a></div>'+(checked?(alerts.length?'<p><strong>'+alerts.length+' '+(alerts.length===1?'issue':'issues')+' to review</strong></p><div class="home-issue"><strong>'+esc(issue.name)+'</strong><a href="'+esc(destination)+'">Open</a></div>':'<p>No errors or warnings in the current checks.</p>')+(unverified?'<p class="home-note">'+unverified+' '+(unverified===1?'check not verified':'checks not verified')+' · view checks for details.</p>':''):'<p class="home-note">System checks are not available yet.</p>')+(count!==null&&pending>0?'<div class="home-issue"><strong>'+esc(count)+' pending '+(pending===1?'application':'applications')+'</strong><a href="/recruitment">Review</a></div>':'')+'</section>';
+ const more='<details class="home-more"><summary>More tools</summary><nav aria-label="All management sections">'+groups.map(g=>'<a href="/'+g.key+'">'+esc(g.title)+'</a>').join('')+'</nav><p class="home-note">All features are also available from the side menu.</p></details>';
+ return theme+dashboardLiveCss+homeCss+shell('','<div id="escapers-sections" class="home-simple">'+liveOverview(health)+actions+attention+more+'</div>');
 }
 
 const date = new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'});
@@ -402,7 +403,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.30';
+export const version = '0.1.31';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);

@@ -40,7 +40,7 @@ test('common page layout and dashboard stay clean',()=>{
  assert.ok(!html.includes('<nav class="portal-nav"'));
  const member=render({admin:false,path:'/bingo'});
  assert.ok(!member.includes('id="portal-sidebar"')&&!member.includes('src="/portal-nav.js?v='));
- assert.ok(dashboard({owner:true}).includes('Clan at a glance'));
+ assert.ok(dashboard({owner:true}).includes('Quick actions'));assert.ok(dashboard({owner:true}).includes('dashboard-live'));
  assert.ok(!dashboard({owner:true}).includes('class="portal-shortcut"'));
  assert.doesNotThrow(()=>new vm.Script(portalMenuScript));
  assert.ok(source.includes("script-src 'self'")&&source.includes("if (!owner) return page(res,'Access restricted.',403)"));
