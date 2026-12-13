@@ -1,5 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import {randomBytes} from 'node:crypto';
 const socket='/run/escapers-server-actions/control.sock';
 const api='https://discord.com/api/v10';
 const id=x=>typeof x==='string'&&/^\d{17,20}$/.test(x);
@@ -171,12 +173,117 @@ function requestFactory(token){
   return r.status===204?null:r.json();
  };
 }
+
+const bingoCatalog=[["Bandos chestplate","General Graardor"],["Bandos tassets","General Graardor"],["Bandos boots","General Graardor"],["Bandos hilt","General Graardor"],["Zamorakian spear","K'ril Tsutsaroth"],["Zamorak hilt","K'ril Tsutsaroth"],["Armadyl helmet","Kree'arra"],["Armadyl chestplate","Kree'arra"],["Armadyl chainskirt","Kree'arra"],["Saradomin hilt","Commander Zilyana"],["Armadyl crossbow","Commander Zilyana"],["Berserker ring","Dagannoth Rex"],["Warrior ring","Dagannoth Rex"],["Archers ring","Dagannoth Supreme"],["Seers ring","Dagannoth Prime"],["Ring of the gods","Calvar'ion / Vet'ion"],["Treasonous ring","Spindel / Venenatis"],["Tyrannical ring","Artio / Callisto"],["Voidwaker blade","Calvar'ion / Vet'ion"],["Voidwaker gem","Spindel / Venenatis"],["Voidwaker hilt","Artio / Callisto"],["Dragon pickaxe","Wilderness bosses / KQ"],["Tanzanite fang","Zulrah"],["Magic fang","Zulrah"],["Serpentine visage","Zulrah"],["Onyx","Zulrah"],["Dragonbone necklace","Vorkath"],["Draconic visage","Dragon bosses"],["Skeletal visage","Vorkath"],["Primordial crystal","Cerberus"],["Pegasian crystal","Cerberus"],["Eternal crystal","Cerberus"],["Smouldering stone","Cerberus"],["Abyssal whip","Abyssal demons"],["Abyssal dagger","Abyssal Sire / demons"],["Occult necklace","Smoke devils"],["Kraken tentacle","Kraken"],["Dragon harpoon","Tempoross / Wyrms"],["Dragon axe","Dagannoth Kings / Wintertodt"],["Tome of fire (empty)","Wintertodt"],["Tome of water (empty)","Tempoross"],["Black tourmaline core","Grotesque Guardians"],["Granite hammer","Grotesque Guardians"],["Dharok's greataxe","Barrows"],["Guthan's warspear","Barrows"],["Ahrim's robetop","Barrows"],["Karil's leathertop","Barrows"],["Verac's flail","Barrows"],["Torag's platebody","Barrows"],["Lightbearer","Tombs of Amascut"],["Osmumten's fang","Tombs of Amascut"],["Dragon warhammer","Lizardman shamans"],["Dragon boots","Spiritual mages"],["Zenyte shard","Demonic gorillas"],["Basilisk jaw","Basilisk knights"],["Crystal armour seed","Gauntlet"]];
+const bingoColors=['#d5aa51','#65a6e8','#76bc88','#c88bd8'];
+const bingoId=v=>typeof v==='string'&&/^[a-f0-9]{24}$/.test(v);
+const bText=(v,n)=>typeof v==='string'&&v.trim().length>0&&v.length<=n&&!/[\x00-\x1f\x7f]/.test(v);
+const bInt=(v,min,max)=>typeof v==='string'&&/^\d{1,4}$/.test(v)&&Number(v)>=min&&Number(v)<=max;
+function bRandom(size,points,rand=Math.random){
+ const items=bingoCatalog.map(([name,source])=>({name,source,points}));
+ for(let i=items.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[items[i],items[j]]=[items[j],items[i]]}
+ return items.slice(0,size*size);
+}
+function bTeam(e,actor){return e.teams.findIndex(t=>t.members.some(m=>m.id===actor))}
+function bScores(e){
+ return e.teams.map((t,i)=>{
+  const claims=e.claims[i],members=t.members.map(m=>({...m,points:claims.reduce((sum,c,j)=>sum+(c?.member===m.id?e.tiles[j].points:0),0),drops:claims.filter(c=>c?.member===m.id).length})).sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name));
+  return {name:t.name,color:t.color,index:i,members,points:members.reduce((s,m)=>s+m.points,0),completed:claims.filter(Boolean).length};
+ }).sort((a,b)=>b.points-a.points||b.completed-a.completed||a.index-b.index)
+}
+function bingoApply({state,action,f,actor,owner,member,randomId,rand=Math.random,now=Date.now()}){
+ const manage=actor===owner;
+ const onlyOwner=()=>requireIt(manage,'Only the configured server owner can manage bingo.');
+ const draft=e=>requireIt(e.status==='draft','Board and team settings are locked after publishing.');
+ if(action==='bingo-list')return {data:{events:state.events.filter(e=>manage||e.status!=='draft'&&bTeam(e,actor)>=0).map(e=>({id:e.id,title:e.title,status:e.status,size:e.size,teams:e.teams.length,created:e.created})),owner:manage}};
+ if(action==='bingo-create'){
+  onlyOwner();requireIt(state.events.length<12,'Maximum 12 boards. Delete an unused draft first.');
+  requireIt(bText(f.title,80)&&['3','4','5'].includes(f.size)&&['2','3','4'].includes(f.teams)&&bInt(f.points,1,100),'Choose a name, board size, team count and default points.');
+  const size=Number(f.size),teams=Array.from({length:Number(f.teams)},(_,i)=>({name:'Team '+(i+1),color:bingoColors[i],members:[]}));
+  const e={id:randomId(),title:f.title.trim(),size,teams,tiles:bRandom(size,Number(f.points),rand),claims:teams.map(()=>Array(size*size).fill(null)),status:'draft',created:now};
+  state.events.push(e);return {changed:true,event:e.id,message:'Draft created.'};
+ }
+ requireIt(bingoId(f.event),'Invalid bingo event.');
+ const e=state.events.find(x=>x.id===f.event);requireIt(e,'Bingo event unavailable.');
+ requireIt(manage||e.status!=='draft'&&bTeam(e,actor)>=0,'Only assigned participants can open this board.');
+ if(action==='bingo-view')return {data:{event:e,standings:bScores(e),myTeam:bTeam(e,actor),owner:manage,actor}};
+ if(action==='bingo-claim'||action==='bingo-undo'){
+  requireIt(e.status==='live','This bingo is not accepting claims.');
+  requireIt(bInt(f.tile,0,e.tiles.length-1),'Invalid tile.');
+  const t=bTeam(e,actor),j=Number(f.tile);requireIt(t>=0,'You are not assigned to a team.');
+  const old=e.claims[t][j];
+  if(action==='bingo-claim'){requireIt(!old,'Your team already completed this tile.');e.claims[t][j]={member:actor,at:now};}
+  else{requireIt(old?.member===actor,'Only the claimant can undo their own drop.');e.claims[t][j]=null;}
+  return {changed:true,event:e.id,message:action==='bingo-claim'?'Drop recorded. Points updated.':'Drop removed. Points updated.'};
+ }
+ onlyOwner();
+ switch(action){
+ case 'bingo-random':
+  draft(e);requireIt(bInt(f.points,1,100),'Points must be 1–100.');e.tiles=bRandom(e.size,Number(f.points),rand);break;
+ case 'bingo-tile':{
+  draft(e);requireIt(bInt(f.tile,0,e.tiles.length-1)&&bInt(f.points,1,100),'Invalid tile or points.');
+  const name=String(f.item||'').trim();const item=bingoCatalog.find(x=>x[0]===name);
+  requireIt(item,'Choose an item from the catalogue.');const j=Number(f.tile);
+  requireIt(!e.tiles.some((x,i)=>i!==j&&x.name===name),'That item is already on this board.');
+  e.tiles[j]={name:item[0],source:item[1],points:Number(f.points)};break;
+ }
+ case 'bingo-team':{
+  draft(e);requireIt(bInt(f.team,0,e.teams.length-1)&&bText(f.name,32),'Invalid team name.');
+  const i=Number(f.team);requireIt(!e.teams.some((t,j)=>j!==i&&t.name.toLowerCase()===f.name.trim().toLowerCase()),'Team names must be distinct.');
+  e.teams[i].name=f.name.trim();break;
+ }
+ case 'bingo-assign':{
+  draft(e);requireIt(bInt(f.team,0,e.teams.length-1)&&id(f.member)&&member?.user?.id===f.member&&!member.user.bot,'Choose a current human Discord member.');
+  requireIt(bTeam(e,f.member)>=0||e.teams.reduce((n,t)=>n+t.members.length,0)<200,'Maximum 200 participants.');
+  for(const t of e.teams)t.members=t.members.filter(m=>m.id!==f.member);
+  e.teams[Number(f.team)].members.push({id:f.member,name:String(member.nick||member.user.global_name||member.user.username||'Member').slice(0,80)});break;
+ }
+ case 'bingo-remove':
+  draft(e);requireIt(id(f.member),'Invalid member.');for(const t of e.teams)t.members=t.members.filter(m=>m.id!==f.member);break;
+ case 'bingo-publish':
+  draft(e);requireIt(f.confirm==='CONFIRM'&&e.teams.every(t=>t.members.length>0),'Every team needs a member; type CONFIRM to publish.');e.status='live';break;
+ case 'bingo-close':
+  requireIt(e.status==='live'&&f.confirm==='CONFIRM','Confirm closing the live event.');e.status='closed';break;
+ case 'bingo-correct':
+  requireIt(e.status!=='draft'&&bInt(f.team,0,e.teams.length-1)&&bInt(f.tile,0,e.tiles.length-1)&&f.confirm==='CONFIRM','Confirm the claim to remove.');
+  e.claims[Number(f.team)][Number(f.tile)]=null;break;
+ case 'bingo-delete':
+  draft(e);requireIt(f.confirm==='CONFIRM','Confirm draft deletion.');state.events=state.events.filter(x=>x.id!==e.id);return {changed:true,message:'Draft deleted.'};
+ default:throw new Refused('Unknown bingo action.');
+ }
+ return {changed:true,event:e.id,message:'Bingo saved.'};
+}
+async function bingoRequest({request,actor,cfg,call}){
+ const {action,fields:f}=request;
+ requireIt(typeof action==='string'&&/^bingo-[a-z]+$/.test(action)&&f&&typeof f==='object'&&!Array.isArray(f)&&Object.keys(f).length<=8&&Object.values(f).every(v=>typeof v==='string'&&v.length<=400),'Invalid bingo request.');
+ const server=await call('/guilds/'+cfg.guild);
+ requireIt(server.id===cfg.guild&&server.owner_id===cfg.owner,'Server ownership changed. Reconfigure first.');
+ const current=await call('/guilds/'+cfg.guild+'/members/'+actor);
+ requireIt(current.user?.id===actor&&!current.user.bot,'Current Discord membership required.');
+ let member=null;
+ if(action==='bingo-assign'){requireIt(actor===cfg.owner&&id(f.member),'Owner and valid member required.');member=await call('/guilds/'+cfg.guild+'/members/'+f.member);}
+ const dbPath='/home/ubuntu/escapers/app/data/escapers.sqlite';
+ requireIt(fs.existsSync(dbPath),'Clan database unavailable.');
+ const db=new DatabaseSync(dbPath);
+ try{
+  db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS bingo_state (guild TEXT PRIMARY KEY, value TEXT NOT NULL);');
+  db.exec('BEGIN IMMEDIATE');
+  try{
+   const row=db.prepare('SELECT value FROM bingo_state WHERE guild=?').get(cfg.guild);
+   const state=row?JSON.parse(row.value):{events:[]};
+   const result=bingoApply({state,action,f,actor,owner:cfg.owner,member,randomId:()=>randomBytes(12).toString('hex')});
+   if(result.changed)db.prepare('INSERT INTO bingo_state(guild,value) VALUES(?,?) ON CONFLICT(guild) DO UPDATE SET value=excluded.value').run(cfg.guild,JSON.stringify(state));
+   db.exec('COMMIT');return result;
+  }catch(e){db.exec('ROLLBACK');throw e}
+ }finally{db.close()}
+}
+
 function start(){
  const cfg=JSON.parse(fs.readFileSync('/etc/escapers-server-actions.json','utf8'));
  if(!id(cfg.guild)||!id(cfg.owner))throw Error('Invalid deployment configuration');
  let busy=false;
  const server=http.createServer(async(req,res)=>{
-  const reply=(status,message)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify({message}))};
+  const reply=(status,message,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify({message,data}))};
   if(req.method!=='POST'||req.url!=='/action')return reply(404,'Unavailable.');
   if(busy)return reply(429,'Another action is in progress.');
   busy=true;
@@ -187,13 +294,18 @@ function start(){
    requireIt(req.headers['content-type']==='application/json','Invalid content type.');
    const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>8192)return reply(413,'Request is too large.');chunks.push(chunk)}
    const request=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-   action=Object.hasOwn(actions,request.action)?request.action:'unknown';
+   action=Object.hasOwn(actions,request.action)||typeof request.action==='string'&&/^bingo-[a-z]+$/.test(request.action)?request.action:'unknown';
    const response=await fetch(api+'/users/@me',{headers:{Authorization:bearer},signal:AbortSignal.timeout(8000),redirect:'error'});
    requireIt(response.ok,'Discord sign-in could not be verified.');
    const user=await response.json();actor=id(user.id)?user.id:'unknown';
-   requireIt(actor===cfg.owner,'Configured server owner required.');
+   requireIt(id(actor),'Invalid Discord identity.');
+   if(!action.startsWith('bingo-'))requireIt(actor===cfg.owner,'Configured server owner required.');
    const bot=JSON.parse(fs.readFileSync('/home/ubuntu/escapers/app/local-config.json','utf8').replace(/^\uFEFF/,''));
    requireIt(String(bot.guildId)===cfg.guild&&typeof bot.token==='string'&&bot.token,'Server configuration changed. Reconfigure before continuing.');
+   if(action.startsWith('bingo-')){
+    const result=await bingoRequest({request,actor,cfg,call:requestFactory(bot.token)});
+    return reply(200,result.message||'Bingo loaded.',result);
+   }
    const message=await execute({action:request.action,fields:request.fields,actor,owner:cfg.owner,guild:cfg.guild,call:requestFactory(bot.token)});
    const target=['member','role','channel'].map(k=>request.fields[k]).find(id)||'-';
    console.log('Website server action success: '+action+' actor='+actor+' target='+target);

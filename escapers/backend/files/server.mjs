@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { inventoryLinks, renderInventory } from './server-inventory.mjs';
-import { controlLink, renderControls, sendControl } from './server-controls.mjs';
+import { controlLink, renderControls, sendControl, renderBingo, sendBingo } from './server-controls.mjs';
 
 const oauth = JSON.parse(fs.readFileSync('/etc/escapers-web/oauth.json','utf8'));
 const {ownerId, guildId} = JSON.parse(fs.readFileSync('/etc/escapers-web/site.json','utf8'));
@@ -165,7 +165,7 @@ const server = http.createServer(async (req,res) => {
   res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Referrer-Policy','same-origin');
   res.setHeader('Content-Security-Policy',
-    "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' https://oldschool.runescape.wiki; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 
   try {
     const url = new URL(req.url, origin);
@@ -179,7 +179,9 @@ const server = http.createServer(async (req,res) => {
       if (pending.size >= 1000) return page(res,'Try again shortly.',429);
 
       const state = random();
-      pending.set(state,{expires:Date.now()+600000});
+      const bingo=url.searchParams.get('bingo');
+      const destination=bingo==='list'?'/bingo':/^[a-f0-9]{24}$/.test(bingo||'')?'/bingo?event='+bingo:'/';
+      pending.set(state,{expires:Date.now()+600000,destination});
       cookie(res,'__Host-state',state,600);
 
       const params = new URLSearchParams({
@@ -236,7 +238,7 @@ const server = http.createServer(async (req,res) => {
       });
 
       cookie(res,'__Host-session',id,ttl);
-      return redirect(res,'/');
+      return redirect(res,attempt.destination||'/');
     }
 
     if (req.method === 'POST' && url.pathname === '/logout') {
@@ -268,16 +270,18 @@ const server = http.createServer(async (req,res) => {
 
     const manageRoute = req.method === 'POST' && url.pathname === '/manage';
     const controlRoute = url.pathname === '/discord-controls';
+    const bingoRoute = url.pathname === '/bingo';
     const websitePage = url.pathname === '/website-updates';
     const featureRoute = /^\/[a-z][a-z0-9-]{0,63}$/.test(url.pathname) &&
       !websitePage && url.pathname !== '/logout';
-    if (!updateRoute && !manageRoute && !controlRoute && (req.method !== 'GET' || (!featureRoute && !websitePage && url.pathname !== '/')))
+    if (!updateRoute && !manageRoute && !controlRoute && !bingoRoute && (req.method !== 'GET' || (!featureRoute && !websitePage && url.pathname !== '/')))
       return page(res,'Page not found',404);
 
     const session = sessions.get(sid);
     if (!session || session.expires <= Date.now()) {
       sessions.delete(sid);
       if (updateRoute) return json(res,401,{error:'Sign in again to view update progress.'});
+      if(bingoRoute){const event=url.searchParams.get('event');return page(res,'<h1>Escapers Bingo</h1><p>Sign in to access your assigned team and board.</p><a href="/login?bingo='+(/^[a-f0-9]{24}$/.test(event||'')?event:'list')+'">Login with Discord</a>');}
       return page(res,`
         <h1>Welcome to Escapers</h1>
         <p>Your clan. Your events. Your community.</p>
@@ -288,6 +292,28 @@ const server = http.createServer(async (req,res) => {
         </div>`);
     }
 
+    if(bingoRoute){
+      if(req.method==='POST'){
+        if(req.headers.origin!==origin||req.headers['content-type']?.split(';')[0]!=='application/x-www-form-urlencoded')return page(res,'Invalid bingo request.',403);
+        const form=await readManagementForm(req);
+        if(!form)return page(res,'Invalid form.',400);
+        const {csrf,action,...fields}=form;
+        if(typeof csrf!=='string'||!/^[a-f0-9]{64}$/.test(csrf)||!crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))return page(res,'Refresh and try again.',403);
+        if(!['bingo-create','bingo-random','bingo-tile','bingo-team','bingo-assign','bingo-remove','bingo-publish','bingo-claim','bingo-undo','bingo-correct','bingo-close','bingo-delete'].includes(action))return page(res,'Invalid bingo action.',400);
+        let result;
+        try{result=await sendBingo(session.token,action,fields)}catch{result={ok:false,message:'Could not confirm change. Refresh before retrying.'}}
+        session.bingoNotice=result.message;
+        const event=result.ok&&action==='bingo-delete'?'':result.data?.event||fields.event;
+        return redirect(res,/^[a-f0-9]{24}$/.test(event||'')?'/bingo?event='+event:'/bingo');
+      }
+      if(req.method!=='GET')return page(res,'Method not allowed.',405);
+      const event=url.searchParams.get('event');
+      if(event&&!/^[a-f0-9]{24}$/.test(event))return page(res,'Invalid event link.',400);
+      let result;
+      try{result=await sendBingo(session.token,event?'bingo-view':'bingo-list',event?{event}:{})}catch{result={ok:false,message:'Bingo is temporarily unavailable.'}}
+      const notice=session.bingoNotice;delete session.bingoNotice;
+      return page(res,renderBingo({payload:{data:result.ok?result.data?.data:null,message:result.message},esc,csrf:session.csrf,notice,url,guild:guildId}),result.ok?200:403);
+    }
     const guilds = await discord('/users/@me/guilds?limit=200',session.token);
     const guild = guilds.find(g => g.id === guildId);
     const owner = session.user.id === ownerId && guild?.owner === true;
@@ -318,7 +344,7 @@ const server = http.createServer(async (req,res) => {
     if (!admin)
       return page(res,`
         <h1>Access restricted</h1>
-        <p>Escapers server administrator permission is required.</p>
+        <p>Escapers server administrator permission is required.</p><p><a href="/bingo">Open your Bingo events</a></p>
         <form method="post" action="/logout"><button>Sign out</button></form>`,403);
 
     if (controlRoute) {

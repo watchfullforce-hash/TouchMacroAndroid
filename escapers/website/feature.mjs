@@ -167,8 +167,9 @@ const sectionIcons = {
   'clan-events':'◆','loot-tracker':'◇',recruitment:'◎',giveaways:'★',
   'weekly-reports':'▤',settings:'⚙','audit-log':'≡','member-insights':'◎','system-health':'✚'
 };
-const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["clan-events","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["discord-members","discord-roles","discord-channels","discord-moderation","automation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["settings","audit-log","system-health","website-updates"]}];
+const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["clan-events","bingo","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["discord-members","discord-roles","discord-channels","discord-moderation","automation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["settings","audit-log","system-health","website-updates"]}];
 const extraAreas=[
+ ['bingo','OSRS Bingo','Create boards, organise teams and track drop points'],
  ['automation','Automation','Welcome messages, roles, commands and anti-spam · Owner only'],
  ['discord-members','Members','Search server members and view their roles'],
  ['discord-roles','Roles','View roles and bot hierarchy'],
@@ -344,7 +345,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.9';
+export const version = '0.1.10';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
