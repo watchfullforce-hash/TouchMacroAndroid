@@ -35,11 +35,11 @@ test('administrator and regular member menus retain access boundaries',()=>{
 test('common page layout and dashboard stay clean',()=>{
  const render=portal=>{let html='';page({portal,writeHead:()=>{},end:s=>html=s},'<h1>Example</h1>');return html};
  const html=render({admin:true,owner:true,path:'/website-updates'});
- assert.ok(html.includes('has-sidebar')&&html.includes('src="/portal-nav.js"')&&html.includes('id="portal-main"'));
+ assert.ok(html.includes('has-sidebar')&&html.includes('src="/portal-nav.js?v=')&&html.includes('id="portal-main"'));
  assert.ok(html.includes('aria-controls="portal-sidebar"'));
  assert.ok(!html.includes('<nav class="portal-nav"'));
  const member=render({admin:false,path:'/bingo'});
- assert.ok(!member.includes('id="portal-sidebar"')&&!member.includes('src="/portal-nav.js"'));
+ assert.ok(!member.includes('id="portal-sidebar"')&&!member.includes('src="/portal-nav.js?v='));
  assert.ok(dashboard({owner:true}).includes('Clan at a glance'));
  assert.ok(!dashboard({owner:true}).includes('class="portal-shortcut"'));
  assert.doesNotThrow(()=>new vm.Script(portalMenuScript));
