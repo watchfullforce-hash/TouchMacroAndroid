@@ -60,3 +60,11 @@ test('staff workspace shows only permitted schedules',async()=>{
  assert.match(staffWorkspace({page,esc,result:{ok:false,message:'<script>'}}),/&lt;script&gt;/);assert.equal(status,403);
  const html=staffWorkspace({page,esc,csrf:'token',result:{ok:true,data:{events:{enabled:true,minutes:5},weekly:{enabled:false,weekday:1,time:'12:00'},intervals:[5,10]}}});assert.match(html,/staff-events-schedule/);assert.match(html,/staff-report-schedule/);assert.doesNotMatch(html,/name="action" value="loot-mode"/);assert.equal(status,200);
 });
+
+test('staff schedule uses the existing Monday-first weekday indices and a fixed sign-in return route',async()=>{
+ const {staffWorkspace}=await import('./feature.mjs');
+ const html=staffWorkspace({page:s=>s,esc:String,csrf:'token',result:{ok:true,data:{events:{enabled:true,minutes:5},weekly:{enabled:true,weekday:0,time:'09:00'},intervals:[5,15]}}});
+ assert.match(html,/<option value="0" selected>Monday<\/option>/);
+ assert.ok(source.includes("url.searchParams.get('staff')==='1'?'/staff-workspace'"));
+ assert.ok(source.includes('href="/login?staff=1"'));
+});

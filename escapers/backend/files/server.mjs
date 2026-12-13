@@ -456,7 +456,7 @@ const server = http.createServer(async (req,res) => {
 
       const state = random();
       const bingo=url.searchParams.get('bingo');
-      const destination=bingo==='list'?'/bingo':/^[a-f0-9]{24}$/.test(bingo||'')?'/bingo?event='+bingo:'/';
+      const destination=url.searchParams.get('staff')==='1'?'/staff-workspace':bingo==='list'?'/bingo':/^[a-f0-9]{24}$/.test(bingo||'')?'/bingo?event='+bingo:'/';
       pending.set(state,{expires:Date.now()+600000,destination});
       cookie(res,'__Host-state',state,600);
 
@@ -568,6 +568,7 @@ const server = http.createServer(async (req,res) => {
     if (!session || session.expires <= Date.now()) {
       sessions.delete(sid);
       if (dashboardApi) return json(res,401,{error:'Sign in again.'});
+      if(staffRoute)return page(res,'<h1>Escapers Staff</h1><p>Sign in to verify your current staff role.</p><a href="/login?staff=1">Login with Discord</a>');
       if (updateRoute) return json(res,401,{error:'Sign in again to view update progress.'});
       if(bingoRoute){const event=url.searchParams.get('event');return page(res,'<h1>Escapers Bingo</h1><p>Sign in to access your assigned team and board.</p><a href="/login?bingo='+(/^[a-f0-9]{24}$/.test(event||'')?event:'list')+'">Login with Discord</a>');}
       return page(res,`
