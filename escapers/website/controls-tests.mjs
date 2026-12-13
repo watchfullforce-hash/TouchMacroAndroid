@@ -207,3 +207,15 @@ test('dangerous actions retain typed confirmation and submission protection does
  const dom=make(wrap('bingo-delete','<label>Confirm<input name="confirm" required pattern="CONFIRM" value="CONFIRM"></label>','/bingo'));const w=dom.window,d=w.document,f=d.querySelector('form');assert.equal(d.querySelector('.portal-acknowledge'),null);assert.equal(f.querySelector('[name="confirm"]').required,true);
  const first=new w.Event('submit',{bubbles:true,cancelable:true}),second=new w.Event('submit',{bubbles:true,cancelable:true});assert.equal(f.dispatchEvent(first),true);assert.equal(f.dispatchEvent(second),false);assert.equal(new w.FormData(f).get('confirm'),'CONFIRM');w.dispatchEvent(new w.Event('pageshow'));assert.equal(f.classList.contains('portal-submitting'),false);dom.window.close();
 });
+
+test('every management page has compact contextual help, without adding homepage clutter',()=>{
+ const get=new Function('esc',part+'\nreturn {portalGroups,portalHelp};')(s=>String(s??''));
+ for(const g of get.portalGroups)for(const [path] of g.items){const html=get.portalHelp({path},200);assert.match(html,/How to use this page/,path);assert.doesNotMatch(html,/<details[^>]* open/,path)}
+ assert.equal(get.portalHelp({path:'/'},200),'');assert.equal(get.portalHelp({path:'/backups'},403),'');assert.match(get.portalHelp({path:'/my-profile'},200),/own RuneScape/);
+});
+test('unsaved collapsed forms are discoverable, discard clears global indicator',async()=>{
+ const dom=make('<h1>Settings</h1><details open><summary>Welcome</summary>'+wrap('automation-welcome',binary('enabled',0)+'<label>Message<textarea name="message">Hello</textarea></label>')+'</details>');try{const d=dom.window.document,w=dom.window;const panel=d.querySelector('main > details');d.querySelector('[role="switch"]').click();panel.open=false;assert.match(d.querySelector('.portal-unsaved-summary').textContent,/1 form has unsaved changes/);d.querySelector('.portal-unsaved-summary button').click();assert.equal(panel.open,true);d.querySelector('.portal-undo').click();await Promise.resolve();assert.equal(d.querySelector('.portal-unsaved-summary').hidden,true);}finally{dom.window.close()}
+});
+test('validation reveals collapsed settings and shows useful inline feedback, without changing values',()=>{
+ const dom=make('<details open><summary>Settings</summary>'+wrap('automation-welcome',binary('enabled',0)+'<label>Message<textarea name="message" required></textarea></label>')+'</details>');try{const d=dom.window.document,w=dom.window,f=d.querySelector('form'),field=f.querySelector('textarea'),panel=f.querySelector('.portal-optional-settings');assert.ok(panel);panel.open=false;assert.equal(f.checkValidity(),false);assert.equal(panel.open,true);assert.match(f.querySelector('.portal-validation-note').textContent,/Check Message/);field.value='Hello';field.dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(f.querySelector('.portal-validation-note').hidden,true);assert.equal(new w.FormData(f).get('enabled'),'0');assert.equal(new w.FormData(f).get('message'),'Hello')}finally{dom.window.close()}
+});
