@@ -297,14 +297,18 @@ const server = http.createServer(async (req,res) => {
         if(req.headers.origin!==origin||req.headers['content-type']?.split(';')[0]!=='application/x-www-form-urlencoded')return page(res,'Invalid bingo request.',403);
         const form=await readManagementForm(req);
         if(!form)return page(res,'Invalid form.',400);
-        const {csrf,action,...fields}=form;
+        const {csrf,action,returnStep,returnTile,...fields}=form;
         if(typeof csrf!=='string'||!/^[a-f0-9]{64}$/.test(csrf)||!crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))return page(res,'Refresh and try again.',403);
-        if(!['bingo-create','bingo-random','bingo-tile','bingo-team','bingo-assign','bingo-remove','bingo-publish','bingo-claim','bingo-undo','bingo-correct','bingo-close','bingo-delete','bingo-discord','bingo-sync','bingo-publish-discord'].includes(action))return page(res,'Invalid bingo action.',400);
+        if(!['bingo-create','bingo-random','bingo-tile','bingo-team','bingo-assign','bingo-remove','bingo-publish','bingo-claim','bingo-undo','bingo-correct','bingo-close','bingo-delete','bingo-discord','bingo-sync','bingo-publish-discord','bingo-title','bingo-teams','bingo-configure'].includes(action))return page(res,'Invalid bingo action.',400);
         let result;
         try{result=await sendBingo(session.token,action,fields)}catch{result={ok:false,message:'Could not confirm change. Refresh before retrying.'}}
         session.bingoNotice=result.message;
         const event=result.ok&&action==='bingo-delete'?'':result.data?.event||fields.event;
-        return redirect(res,/^[a-f0-9]{24}$/.test(event||'')?'/bingo?event='+event:'/bingo');
+        let step=['teams','board','send','manage'].includes(returnStep)?returnStep:'';
+        if(action==='bingo-create'&&result.ok)step='teams';
+        if(['bingo-publish-discord','bingo-publish'].includes(action)&&result.ok)step='';
+        const tile=step==='board'&&/^\d{1,2}$/.test(returnTile||'')?'&tile='+returnTile:'';
+        return redirect(res,/^[a-f0-9]{24}$/.test(event||'')?'/bingo?event='+event+(step?'&step='+step:'')+tile:action==='bingo-create'&&!result.ok?'/bingo?new=1':'/bingo');
       }
       if(req.method!=='GET')return page(res,'Method not allowed.',405);
       const event=url.searchParams.get('event');
