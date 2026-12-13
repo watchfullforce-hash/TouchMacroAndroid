@@ -105,6 +105,21 @@ export function renderBingo({payload,esc,csrf,notice,url,guild,reader=fs.readFil
  }else if(own){
   admin=panel('Event management',input('share','Share link — copy into Discord','https://escapers-clan.duckdns.org'+link,'readonly')+(live?details('Close event',form('bingo-close',confirm,'Close event',{},'b-danger')):'<p>Event closed; claims are locked.</p>')+details('Correct a claimed drop',e.teams.map((team,i)=>e.claims[i].map((c,j)=>c?form('bingo-correct','<p>'+esc(team.name)+' · '+esc(e.tiles[j].name)+' · '+esc(team.members.find(m=>m.id===c.member)?.name||'Member')+'</p>'+confirm,'Remove claim',{team:i,tile:j},'b-danger'):'').join('')).join('')||'<p>No claims to correct.</p>'));
  }
+
+ if(own){
+  let channels=[];
+  try{const inv=JSON.parse(reader('/var/lib/escapers-server-inventory/inventory.json','utf8'));if(inv.guild===guild&&Array.isArray(inv.channels))channels=inv.channels.filter(c=>bSnow(c.id)&&[0,5].includes(c.type)).map(c=>[c.id,'#'+c.name])}catch{}
+  const d=e.discord||{enabled:false,announcements:false,channel:'',message:'',lastError:''};
+  if(d.channel&&!channels.some(([id])=>id===d.channel))channels.push([d.channel,'Unavailable channel — reselect']);
+  const settings=form('bingo-discord',sel('enabled','Discord progress message',[['0','Disabled'],['1','Enabled']],d.enabled?'1':'0')+
+   sel('channel','Discord channel',[['','Choose a channel'],...channels],d.channel)+sel('announcements','Individual drop announcements',[['0','Off — update progress only'],['1','On — announce each new claim']],d.announcements?'1':'0')+
+   confirm,'Save Discord settings',{},'b-primary');
+  const current=d.message&&d.channel?'<p><a href="https://discord.com/channels/'+esc(guild)+'/'+esc(d.channel)+'/'+esc(d.message)+'">Open progress message in Discord</a></p>':'<p>No confirmed progress message yet.</p>';
+  const issue=d.lastError?'<p class="b-feedback">'+esc(d.lastError)+'</p>':'';
+  const sync=!draft&&d.enabled?details('Refresh Discord progress', '<p>Check the destination channel first if a previous message creation was unconfirmed. Refresh edits the saved message, or creates one if none is recorded.</p>'+form('bingo-sync',confirm,'Refresh progress message')):'';
+  admin+=panel('Discord updates','<p>Optional. Choose a channel suitable for sharing this event, team and player names. A single standings message is edited after claims, undos, corrections and closing. Individual drop announcements are separate and optional. No pings.</p>'+settings+current+issue+sync+'<p class="b-note">Changing channels leaves the previous progress message in its old channel. Drafts post nothing until published.</p>');
+ }
+
  const share=draft?'':panel('Event link',input('share','Copy this link into Discord','https://escapers-clan.duckdns.org'+link,'readonly')+'<p class="b-note">Only assigned Discord members and the server owner can access this event.</p>');
  return wrap('<h1>'+esc(e.title)+'</h1><p>'+esc(e.status.toUpperCase())+' · '+e.size+' × '+e.size+' · '+e.teams.length+' teams'+(result.myTeam>=0?' · Your team: '+esc(e.teams[result.myTeam].name):'')+'</p>'+switcher+panel(esc(t.name)+' board',grid+'<p class="b-note">'+(draft?'Preview — publish after configuring teams.':live?'Tap a tile to claim a drop for your own team. Claims are self-reported.':'Event closed.')+'</p>')+'<h2>Leaderboard</h2>'+scores+(own?admin:share));
 }

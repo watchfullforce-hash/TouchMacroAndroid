@@ -299,7 +299,7 @@ const server = http.createServer(async (req,res) => {
         if(!form)return page(res,'Invalid form.',400);
         const {csrf,action,...fields}=form;
         if(typeof csrf!=='string'||!/^[a-f0-9]{64}$/.test(csrf)||!crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))return page(res,'Refresh and try again.',403);
-        if(!['bingo-create','bingo-random','bingo-tile','bingo-team','bingo-assign','bingo-remove','bingo-publish','bingo-claim','bingo-undo','bingo-correct','bingo-close','bingo-delete'].includes(action))return page(res,'Invalid bingo action.',400);
+        if(!['bingo-create','bingo-random','bingo-tile','bingo-team','bingo-assign','bingo-remove','bingo-publish','bingo-claim','bingo-undo','bingo-correct','bingo-close','bingo-delete','bingo-discord','bingo-sync'].includes(action))return page(res,'Invalid bingo action.',400);
         let result;
         try{result=await sendBingo(session.token,action,fields)}catch{result={ok:false,message:'Could not confirm change. Refresh before retrying.'}}
         session.bingoNotice=result.message;
