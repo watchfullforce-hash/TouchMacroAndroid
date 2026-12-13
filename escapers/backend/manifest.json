@@ -1,9 +1,9 @@
 {
-  "version": "0.1.15",
+  "version": "0.1.16",
   "files": {
     "server.mjs": {
-      "sha256": "3d34e32cf8e5f32c5a6c3110081ad9bc26ad9037334b1a89138cd7244d329f1d",
-      "size": 33795
+      "sha256": "d6fad61513e0171fa00a39a0d4e55ab03637a89a33a3dd5fb2ad811a2b8b4783",
+      "size": 33870
     },
     "server-controls.mjs": {
       "sha256": "44e83f465a359bf8dd0d066f49b7ca644bd4d2dd1e56e25ea0f68123172de63a",
