@@ -167,8 +167,9 @@ const sectionIcons = {
   'clan-events':'◆','loot-tracker':'◇',recruitment:'◎',giveaways:'★',
   'weekly-reports':'▤',settings:'⚙','audit-log':'≡','member-insights':'◎','system-health':'✚'
 };
-const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["clan-events","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["discord-members","discord-roles","discord-channels","discord-moderation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["settings","audit-log","system-health","website-updates"]}];
+const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["clan-events","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["discord-members","discord-roles","discord-channels","discord-moderation","automation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["settings","audit-log","system-health","website-updates"]}];
 const extraAreas=[
+ ['automation','Automation','Welcome, goodbye, automatic roles and custom commands · Owner only'],
  ['discord-members','Members','Search server members and view their roles'],
  ['discord-roles','Roles','View roles and bot hierarchy'],
  ['discord-channels','Channels','View channels and categories'],
@@ -343,8 +344,31 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.7';
-export const routes = Object.fromEntries([...groups.map(group=>['/'+group.key,context=>hubPage(group,context)]),...areas.map(([key])=>[
+export const version = '0.1.8';
+
+function automationPage({page,esc,owner,guild,csrf,management,notice}){
+ if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
+ let a,s;
+ try{const d=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));if(d.guild!==guild)throw Error();a=d.automation;s=JSON.parse(fs.readFileSync('/var/lib/escapers-server-inventory/inventory.json','utf8'));if(s.guild!==guild||!a)throw Error()}catch{return page(theme+shell('automation','<h1>Automation</h1><p>Waiting for the updated bot and inventory snapshot. Refresh after the bot update.</p>'))}
+ const id=v=>typeof v==='string'&&/^\d{17,20}$/.test(v);
+ const opts=(xs,selected)=>xs.map(([v,t])=>'<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(t)+'</option>').join('');
+ const channels=[['','Select a channel'],...s.channels.filter(c=>id(c.id)&&[0,5].includes(c.type)).map(c=>[c.id,c.name])];
+ const staff=[1,2,3,4,5,7,13,17,19,22,23,24,27,28,29,30,33,34,40,41,43,44,48,51,52];
+ const ordinary=r=>{try{return id(r.id)&&!r.managed&&r.id!==guild&&r.position<s.botPosition&&!staff.some(n=>(BigInt(r.permissions)&(1n<<BigInt(n)))!==0n)}catch{return false}};
+ const roles=[['','Select a role'],...s.roles.filter(ordinary).map(r=>[r.id,r.name])];
+ const choice=(name,label,xs,current)=>'<label>'+label+'<select name="'+name+'">'+opts(xs.some(([v])=>v===current)||!current?xs:[...xs,[current,'Unavailable — reselect']],current)+'</select></label>';
+ const enabled=x=>choice('enabled','Status',[['0','Disabled'],['1','Enabled']],x?'1':'0');
+ const message=(name,label,value)=>'<label>'+label+'<textarea name="'+name+'" maxlength="400" rows="3" required>'+esc(value)+'</textarea></label>';
+ const form=(action,body,label)=>'<form method="post" action="/manage"><input type="hidden" name="csrf" value="'+esc(csrf)+'"><input type="hidden" name="action" value="'+action+'">'+body+'<button type="submit">'+label+'</button></form>';
+ const card=(title,body)=>'<section class="card auto-card"><h2>'+title+'</h2>'+body+'</section>';
+ const text='<style>.auto-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}.auto-card form{display:grid;gap:10px;margin:12px 0}.auto-card label{display:grid;gap:5px;font-size:.88rem;color:var(--muted)}.auto-card textarea,.auto-card input,.auto-card select{width:100%;background:#101012;color:#eee;border:1px solid #625038;padding:10px;border-radius:8px;font:inherit}.auto-card button{background:var(--gold);color:var(--gold-text)}.auto-command{border-top:1px solid var(--line);padding-top:12px}.auto-command p{overflow-wrap:anywhere}</style><h1>Automation</h1><p>Configure your test server. Nothing runs until enabled. Messages do not ping members or roles. Use {user} and {server} to personalise messages.</p>'+(notice?'<p role="status">'+esc(notice.message)+'</p>':'');
+ if(!management||typeof csrf!=='string'||!csrf)return page(theme+shell('automation',text+'<p>Waiting for the authorised bot connection.</p>'));
+ const noticeCard=(kind,title)=>card(title,form('automation-'+kind,enabled(a[kind].enabled)+choice('channel','Channel',channels,a[kind].channel)+message('message','Message',a[kind].message),'Save '+kind));
+ const cmds=a.commands.items.map(c=>'<div class="auto-command"><strong>!'+esc(c.trigger)+'</strong><p>'+esc(c.response)+'</p>'+form('automation-command-delete','<input type="hidden" name="trigger" value="'+esc(c.trigger)+'"><label>Type CONFIRM<input name="confirm" required pattern="CONFIRM"></label>','Remove command')+'</div>').join('');
+ return page(theme+shell('automation',text+'<div class="auto-grid">'+noticeCard('welcome','Welcome messages')+noticeCard('goodbye','Goodbye messages')+card('Automatic roles',form('automation-role',enabled(a.autorole.enabled)+choice('role','Join role',roles,a.autorole.role),'Save automatic role')+'<p>New human members only. Staff and managed roles are protected.</p>')+card('Custom commands',form('automation-commands',enabled(a.commands.enabled)+choice('channel','Command channel',channels,a.commands.channel),'Save command settings')+form('automation-command-save','<label>Command name (without !)<input name="trigger" maxlength="24" pattern="[a-z0-9_-]{1,24}" required></label>'+message('response','Reply',''),'Add or update command')+cmds+'<p>Up to 20 exact-match !commands, one configured channel, with cooldowns.</p>')+'</div>'));
+}
+
+export const routes = Object.fromEntries([['/automation',automationPage],...groups.map(group=>['/'+group.key,context=>hubPage(group,context)]),...areas.map(([key])=>[
   '/'+key,context=>{
     const themed = {...context,page:(content,status)=>context.page(theme+shell(key,content+managementPanel(key,context)+pageGuide(key)),status)};
     return key==='system-health' ? healthPage(themed) : key==='clan-events' ? clanEvents(themed) : adminPage(key,themed);

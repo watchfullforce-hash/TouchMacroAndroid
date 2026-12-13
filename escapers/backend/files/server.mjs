@@ -107,6 +107,12 @@ async function discord(path, token) {
 
 const managementSocket = '/var/lib/escapers-clan-events/manage.sock';
 const managementRoutes = new Map([
+  ['automation-welcome','/automation'],
+  ['automation-goodbye','/automation'],
+  ['automation-role','/automation'],
+  ['automation-commands','/automation'],
+  ['automation-command-save','/automation'],
+  ['automation-command-delete','/automation'],
   ['loot-mode','/settings'],
   ['events-schedule','/clan-events'],
   ['events-refresh','/clan-events'],
@@ -348,6 +354,7 @@ const server = http.createServer(async (req,res) => {
       if (typeof csrf !== 'string' || !/^[0-9a-f]{64}$/.test(csrf) ||
           !crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))
         return page(res,'Refresh the page and try again.',403);
+      if (typeof action==='string'&&action.startsWith('automation-')&&!owner) return page(res,'Server owner required.',403);
       const redirectTo=managementRoutes.get(action);
       if (!redirectTo) return page(res,'Unknown management action.',400);
       try {
@@ -382,7 +389,7 @@ const server = http.createServer(async (req,res) => {
       const notice = session.managementNotice?.route === url.pathname ? session.managementNotice : null;
       if (notice) delete session.managementNotice;
       return typeof route === 'function'
-        ? route({esc,management:fs.existsSync(managementSocket), csrf:session.csrf, notice,
+        ? route({esc,management:fs.existsSync(managementSocket), csrf:session.csrf, notice,owner,guild:guildId,
             page:(content,status) => page(res,content,status)})
         : page(res,'Page not found',404);
     }
