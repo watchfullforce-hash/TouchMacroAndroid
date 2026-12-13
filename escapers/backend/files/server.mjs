@@ -183,6 +183,10 @@ async function sendManagement(token, action, fields) {
   });
 }
 
+function hasPortalAdmin(guild){
+ try{return !!guild&&(guild.owner===true||(BigInt(guild.permissions||'0')&8n)!==0n)}catch{return false}
+}
+const bingoPlayerWrites=new Set(['bingo-claim','bingo-undo']);
 const server = http.createServer(async (req,res) => {
   res.setHeader('Cache-Control','no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
@@ -324,6 +328,13 @@ const server = http.createServer(async (req,res) => {
         const {csrf,action,returnStep,returnTile,...fields}=form;
         if(typeof csrf!=='string'||!/^[a-f0-9]{64}$/.test(csrf)||!crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))return page(res,'Refresh and try again.',403);
         if(!['bingo-create','bingo-random','bingo-tile','bingo-team','bingo-assign','bingo-remove','bingo-publish','bingo-claim','bingo-undo','bingo-correct','bingo-close','bingo-delete','bingo-discord','bingo-sync','bingo-publish-discord','bingo-title','bingo-teams','bingo-configure'].includes(action))return page(res,'Invalid bingo action.',400);
+        if(!bingoPlayerWrites.has(action)){
+          const memberships=await discord('/users/@me/guilds?limit=200',session.token);
+          if(!hasPortalAdmin(memberships.find(g=>g.id===guildId))){
+            res.portal={admin:false,path:'/bingo',name:session.user.global_name||session.user.username};
+            return page(res,'<h1>Administrator access required</h1><p>Clan members can claim or undo their own drops, but cannot manage events.</p><a href="/bingo">Return to Bingo</a>',403);
+          }
+        }
         let result;
         try{result=await sendBingo(session.token,action,fields)}catch{result={ok:false,message:'Could not confirm change. Refresh before retrying.'}}
         session.bingoNotice=result.message;
@@ -367,14 +378,12 @@ const server = http.createServer(async (req,res) => {
       }
       return json(res,202,{state:'queued',stage:0});
     }
-    const admin = guild && (guild.owner ||
-      (BigInt(guild.permissions || '0') & 8n) !== 0n);
-
-    if (!admin)
-      return page(res,`
-        <h1>Access restricted</h1>
-        <p>Escapers server administrator permission is required.</p><p><a href="/bingo">Open your Bingo events</a></p>
-        <form method="post" action="/logout"><button>Sign out</button></form>`,403);
+    const admin = hasPortalAdmin(guild);
+    if(!admin){
+      if(guild&&req.method==='GET'&&url.pathname==='/')return redirect(res,'/bingo');
+      res.portal={admin:false,path:'/bingo',name:session.user.global_name||session.user.username};
+      return page(res,'<h1>Bingo member access</h1><p>This area is restricted to Discord administrators. Your Bingo boards and leaderboards are available below.</p><a class="portal-primary" href="/bingo">Open Bingo</a>',403);
+    }
 
     res.portal={admin:true,path:url.pathname,name:session.user.global_name||session.user.username,server:guild.name};
     if (controlRoute) {
