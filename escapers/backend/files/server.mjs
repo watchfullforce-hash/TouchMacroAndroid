@@ -52,7 +52,7 @@ function redirect(res, url) {
 const portalSections=[
  ['/', 'Home','home',['/']],
  ['/clan-hub','Clan','clan',['/clan-hub','/bingo','/clan-events','/loot-tracker','/recruitment','/giveaways','/weekly-reports','/member-insights']],
- ['/discord-hub','Discord','discord',['/discord-hub','/discord-members','/discord-roles','/discord-channels','/discord-moderation','/automation','/discord-controls','/moderation-tools','/support-tickets','/community-tools','/announcements','/server-statistics']],
+ ['/discord-hub','Discord','discord',['/discord-hub','/discord-members','/discord-roles','/discord-channels','/discord-moderation','/automation','/discord-controls','/moderation-tools','/support-tickets','/community-tools','/announcements','/server-statistics','/voice-tools']],
  ['/administration-hub','Settings','settings',['/administration-hub','/settings','/audit-log','/system-health','/website-updates']]
 ];
 const portalIcons={
@@ -131,6 +131,10 @@ async function discord(path, token) {
 
 const managementSocket = '/var/lib/escapers-clan-events/manage.sock';
 const managementRoutes = new Map([
+  ["expansion-economy","/community-tools"],
+  ["expansion-voice","/voice-tools"],
+  ["expansion-invites","/server-statistics"],
+
   ["community-moderation","/moderation-tools"],
   ["community-warn","/moderation-tools"],
   ["community-tickets","/support-tickets"],
