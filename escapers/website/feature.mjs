@@ -95,12 +95,7 @@ main:has(#escapers-sections)>.grid:not(#escapers-sections)+p{display:none}
 main:has(#escapers-sections)>p:has(>a[href="/website-updates"]){margin:1.35rem 0}
 main:has(#escapers-sections)>form{margin-top:1.5rem}
 #escapers-sections{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:.85rem;margin-top:.65rem}
-#escapers-sections .card{display:flex;flex-direction:column;align-items:flex-start;gap:.65rem}
-#escapers-sections h3,#escapers-sections p{margin:0}
-#escapers-sections p{font-size:.92rem;line-height:1.45;margin-bottom:.45rem}
-#escapers-sections a{margin-top:auto;text-decoration:none}
-#escapers-sections a span{margin-left:.35rem;color:var(--gold)}
-#escapers-section-title{margin-top:1.8rem;margin-bottom:.6rem}
+#escapers-sections h3,#escapers-section-title{margin-top:1.8rem;margin-bottom:.6rem}
 #clan-admin-data{overflow-x:auto}
 #clan-admin-data a{padding:.4rem .55rem}
 th,td{border-color:var(--line);padding:.62rem .45rem}
@@ -151,10 +146,7 @@ a[href="/website-updates"]{background:var(--gold);color:var(--gold-text)}
 .esc-stat strong{display:block;color:var(--gold);font-size:clamp(1rem,2.2vw,1.36rem);margin-top:.35rem;overflow-wrap:anywhere}
 .esc-data-note{font-size:.78rem;margin:0 0 12px}
 #escapers-sections{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}
-#escapers-sections .card{gap:.55rem;padding:1.15rem}
 .esc-module-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;color:var(--gold);background:#30271b;font-size:1.1rem}
-#escapers-sections a{border-color:#4b3c26;color:var(--gold);background:#29231b}
-#escapers-sections a:hover{background:#3d3020}
 #escapers-section-title{margin-top:1rem}
 .esc-help{border-left:2px solid var(--gold);padding:10px 14px;margin-top:16px;background:#1c1914;border-radius:0 8px 8px 0;font-size:.87rem;color:var(--muted)}
 .esc-help strong{color:var(--ink)}
@@ -164,6 +156,10 @@ a[href="/website-updates"]{background:var(--gold);color:var(--gold-text)}
 @media(max-width:340px){.esc-nav{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
+.esc-primary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;border:1px solid #302e2b;background:#141416;border-radius:12px;padding:6px;margin:0 0 18px}.esc-primary a{display:block;text-align:center;text-decoration:none;background:transparent;color:#b7b1a8;border:1px solid transparent;border-radius:8px;padding:12px 6px;font:650 .9rem/1.2 system-ui,sans-serif;white-space:normal}.esc-primary a[aria-current=true]{background:#30271b;color:#e1bb75;border-color:#624d2d}.esc-primary a:hover{color:#f4f1eb;background:#242124}.esc-primary a:focus-visible{outline:2px solid #e1bb75;outline-offset:2px}@media(max-width:420px){.esc-primary{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.esc-primary a{font-size:.82rem;padding:10px 4px}}
+.esc-shell{display:block;margin:1.25rem 0}.esc-content{min-width:0}.esc-subnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 20px;padding-bottom:14px;border-bottom:1px solid var(--line)}.esc-subnav a{font-size:.8rem;background:transparent;color:var(--muted);border:1px solid var(--line);padding:8px 10px}.esc-subnav a[aria-current=page]{background:#30271b;color:var(--gold);border-color:#624d2d}.esc-subnav a:hover{color:var(--ink)}.esc-content>h1{margin:.3rem 0 .55rem}.esc-content>a[href="/"]{display:none}.esc-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}.esc-group-card{display:flex;flex-direction:column;gap:10px;text-decoration:none;text-align:left;padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:13px;min-width:0;color:var(--ink)}.esc-group-card:hover{background:#211d18;border-color:#8e7143}.esc-group-card strong{font-size:1.1rem;color:var(--ink)}.esc-group-card p{font-weight:400;font-size:.86rem;line-height:1.45;margin:0}.esc-group-card .esc-enter{margin-top:auto;color:var(--gold);font-size:.85rem}.esc-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}.esc-tool{display:flex;align-items:center;gap:12px;padding:15px;border:1px solid var(--line);background:var(--surface);border-radius:10px;text-decoration:none;color:var(--ink);min-width:0}.esc-tool>span:nth-child(2){flex:1;min-width:0}.esc-tool strong{display:block;font-size:.94rem}.esc-tool small{display:block;font-weight:400;color:var(--muted);font-size:.8rem;letter-spacing:0;margin-top:4px;line-height:1.4}.esc-tool .esc-arrow{color:var(--gold)}.esc-section-header p{margin:0 0 16px}.esc-dashboard-heading{font-size:1.05rem;margin:20px 0 4px}.esc-summary{margin:10px 0}.esc-summary .esc-stat{padding:14px}.esc-intro{padding:18px}.esc-intro h2{font-size:1.35rem}
+main:has(#escapers-sections)>section.card:has(a[href="/discord-members"]),main:has(#escapers-sections)>section.card:has(a[href="/discord-controls"]),main:has(#escapers-sections)>p:has(>a[href="/website-updates"]){display:none}
+@media(max-width:700px){.esc-groups,.esc-tools{grid-template-columns:minmax(0,1fr)}.esc-group-card{padding:15px;gap:6px}.esc-subnav{gap:5px}.esc-subnav a{padding:7px 8px;font-size:.78rem}.esc-content>h1{font-size:1.65rem}}
 </style>`;
 
 
@@ -171,14 +167,30 @@ const sectionIcons = {
   'clan-events':'◆','loot-tracker':'◇',recruitment:'◎',giveaways:'★',
   'weekly-reports':'▤',settings:'⚙','audit-log':'≡','member-insights':'◎','system-health':'✚'
 };
+const groups=[{"key":"clan-hub","title":"Clan","icon":"◆","desc":"Events, loot, recruitment and clan activity.","items":["clan-events","loot-tracker","recruitment","giveaways","weekly-reports","member-insights"]},{"key":"discord-hub","title":"Discord","icon":"◇","desc":"Members, roles, channels and moderation.","items":["discord-members","discord-roles","discord-channels","discord-moderation","discord-controls"]},{"key":"administration-hub","title":"Administration","icon":"⚙","desc":"Settings, audit history, diagnostics and updates.","items":["settings","audit-log","system-health","website-updates"]}];
+const extraAreas=[
+ ['discord-members','Members','Search server members and view their roles'],
+ ['discord-roles','Roles','View roles and bot hierarchy'],
+ ['discord-channels','Channels','View channels and categories'],
+ ['discord-moderation','Moderation','View active timeouts and bot permissions'],
+ ['discord-controls','Server Controls','Edit members, roles, channels and moderation · Owner only'],
+ ['website-updates','Software Updates','Update the bot, website and backend · Owner only']
+];
+const toolsByKey=new Map([...areas,...extraAreas].map(row=>[row[0],row]));
 function navigation(active) {
-  const items=[['','Overview','▦'],...areas.map(([path,title])=>[path,title,sectionIcons[path]]),['website-updates','Software Updates','↻']];
-  return '<details class="esc-sidebar" open><summary>WORKSPACE</summary><nav class="esc-nav" aria-label="Clan navigation">'+
-    items.map(([path,title,icon])=>'<a href="/'+path+'"'+(active===path?' aria-current="page"':'')+'><span class="esc-nav-icon" aria-hidden="true">'+icon+'</span><span>'+title+'</span></a>').join('')+
-    '</nav></details>';
+ const group=groups.find(g=>g.key===active||g.items.includes(active));
+ const section=group?.key||'';
+ const primary='<nav class="esc-primary" aria-label="Main navigation">'+[['','Overview'],...groups.map(g=>[g.key,g.title])].map(([key,title])=>'<a href="/'+key+'"'+(key===section?' aria-current="true"':'')+'>'+title+'</a>').join('')+'</nav>';
+ if(!group||active===group.key)return primary;
+ return primary+'<nav class="esc-subnav" aria-label="'+group.title+' tools">'+group.items.map(key=>'<a href="/'+key+'"'+(key===active?' aria-current="page"':'')+'>'+toolsByKey.get(key)[1]+'</a>').join('')+'</nav>';
 }
-function shell(active,content) {
-  return '<div class="esc-shell">'+navigation(active)+'<div class="esc-content">'+content+'</div></div>';
+function shell(active,content){return '<div class="esc-shell">'+navigation(active)+'<div class="esc-content">'+content+'</div></div>'}
+function hubPage(group,{page}){
+ const body='<div class="esc-section-header"><h1>'+group.title+'</h1><p>'+group.desc+'</p></div><div class="esc-tools">'+group.items.map(key=>{
+  const [,title,desc]=toolsByKey.get(key);
+  return '<a class="esc-tool" href="/'+key+'"><span class="esc-module-icon" aria-hidden="true">'+(sectionIcons[key]||group.icon)+'</span><span><strong>'+title+'</strong><small>'+desc+'</small></span><span class="esc-arrow" aria-hidden="true">→</span></a>';
+ }).join('')+'</div>';
+ return page(theme+shell(group.key,body));
 }
 function overviewSummary() {
   let data;
@@ -192,13 +204,10 @@ function overviewSummary() {
   const freshness=Date.now()-data.generated>120000?'Snapshot overdue for refresh':'Recent bot snapshot';
   return '<div class="esc-summary">'+stats.map(([label,value])=>'<div class="esc-stat"><span>'+label+'</span><strong>'+value+'</strong></div>').join('')+'</div><p class="esc-data-note">'+freshness+' · '+new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(data.generated)+' UK time. These are saved statistics, not a live connection check.</p>';
 }
-export function dashboard() {
-  const content = '<section class="esc-intro"><span class="esc-eyebrow">Clan command centre</span><h2>Everything in one place.</h2><p>Manage your clan events, loot, recruitment and Discord settings. Select a section to get started.</p></section>'+
-    overviewSummary()+
-    '<h2 id="escapers-section-title">Clan management</h2><div class="grid" id="escapers-sections" aria-labelledby="escapers-section-title">'+areas.map(([path,title,desc])=>
-      '<section class="card"><span class="esc-module-icon" aria-hidden="true">'+sectionIcons[path]+'</span><h3>'+title+'</h3><p>'+desc+'</p><a href="/'+path+'" aria-label="Open '+title+'">Open <span aria-hidden="true">→</span></a></section>'
-    ).join('')+'</div><div class="esc-help"><strong>Updates:</strong> Open Software Updates in the navigation to use your existing updater. Your bot data stays in Discord and the existing database.</div>';
-  return theme+shell('',content);
+export function dashboard(){
+ const content='<div id="escapers-sections"><h2 class="esc-dashboard-heading">Clan at a glance</h2>'+overviewSummary()+
+ '<h2 class="esc-dashboard-heading">Workspace</h2><div class="esc-groups">'+groups.map(g=>'<a class="esc-group-card" href="/'+g.key+'"><span class="esc-module-icon" aria-hidden="true">'+g.icon+'</span><strong>'+g.title+'</strong><p>'+g.desc+'</p><span class="esc-enter">Open '+g.title+' →</span></a>').join('')+'</div></div>';
+ return theme+shell('',content);
 }
 
 const date = new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'});
@@ -334,11 +343,11 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.6';
-export const routes = Object.fromEntries(areas.map(([key])=>[
+export const version = '0.1.7';
+export const routes = Object.fromEntries([...groups.map(group=>['/'+group.key,context=>hubPage(group,context)]),...areas.map(([key])=>[
   '/'+key,context=>{
     const themed = {...context,page:(content,status)=>context.page(theme+shell(key,content+managementPanel(key,context)+pageGuide(key)),status)};
     return key==='system-health' ? healthPage(themed) : key==='clan-events' ? clanEvents(themed) : adminPage(key,themed);
   }
-]));
+])]);
 
