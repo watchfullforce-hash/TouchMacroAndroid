@@ -39,3 +39,5 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/escapers-ui" --no-audit --no-fund --ignore-scripts jsdom@26.1.0
           ESCAPERS_UI_DEPS="$RUNNER_TEMP/escapers-ui" node --test escapers/website/controls-tests.mjs
+      - name: Verify offline recovery safeguards
+        run: python3 escapers/server-management/offline-restore-tests.py

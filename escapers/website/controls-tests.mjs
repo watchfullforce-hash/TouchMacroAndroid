@@ -68,3 +68,22 @@ test('staff schedule uses the existing Monday-first weekday indices and a fixed 
  assert.ok(source.includes("url.searchParams.get('staff')==='1'?'/staff-workspace'"));
  assert.ok(source.includes('href="/login?staff=1"'));
 });
+
+test('event calendar orders real dates and excludes stale competitions or cancelled jobs',async()=>{
+ const {eventCalendarRows}=await import('./feature.mjs');const now=Date.now();
+ const d={giveaways:[{prize:'Prize',status:'open',ends:now+3000},{prize:'Closed',status:'closed',ends:now+1000}],community:{scheduled:[{title:'Notice',status:'queued',due:now+2000},{title:'Cancelled',status:'cancelled',due:now+1000}]}};
+ const wom={linked:true,time:now,events:{sotw:{title:'Skill',starts:now+1000,ends:now+4000}}};
+ assert.deepEqual(eventCalendarRows(d,wom,now).map(r=>r.title),['Skill','Notice','Prize','Skill']);
+ assert.deepEqual(eventCalendarRows(d,{...wom,time:now-1300000},now).map(r=>r.title),['Notice','Prize']);
+});
+test('clan analytics does not invent tracking data or confuse activity XP with game progression',async()=>{
+ const {clanAnalytics}=await import('./feature.mjs');assert.equal(clanAnalytics(null),null);const a=clanAnalytics({pending:2,applications:[{status:'accepted'},{status:'processing'}],loot:{drops:3,gp:500},community:{unavailable:true}});
+ assert.equal(a.xp,null);assert.equal(a.messages,null);assert.equal(a.pending,2);assert.equal(a.applications.accepted,1);assert.equal(a.applications.pending,1);assert.equal(a.gp,500);
+});
+test('embed live preview uses literal text, preserves submission and requires explicit publish',()=>{
+ const dom=make(wrap('community-embed','<input name="title" value="Hello"><textarea name="body"></textarea><input type="color" name="color" value="#ff0000"><select name="channel"><option value="123">#test</option></select>'+confirm));
+ const d=dom.window.document,form=d.querySelector('form'),body=form.querySelector('[name="body"]');let submitted=0;form.addEventListener('submit',e=>{submitted++;e.preventDefault()});body.value='<img src=x onerror=alert(1)>';body.dispatchEvent(new dom.window.Event('input',{bubbles:true}));assert.equal(d.querySelector('.builder-preview p').textContent,body.value);assert.equal(d.querySelector('.builder-preview img'),null);assert.equal(new dom.window.FormData(form).get('body'),body.value);assert.equal(submitted,0);dom.window.close();
+});
+test('rule preview switches phrase-specific inputs without losing values',()=>{
+ const dom=make(wrap('rule-save','<label>Trigger<select name="trigger"><option value="join">Join</option><option value="keyword">Phrase</option></select></label><label>Source<select name="source"><option value="abc">#general</option></select></label><label>Phrase<input name="keyword" value="hello"></label><select name="channel"><option value="def">#log</option></select><textarea name="body">Hi {user}</textarea>'+confirm));const d=dom.window.document,form=d.querySelector('form'),trigger=form.querySelector('[name="trigger"]'),keyword=form.querySelector('[name="keyword"]');assert.equal(keyword.closest('label').hidden,true);assert.equal(keyword.required,false);trigger.value='keyword';trigger.dispatchEvent(new dom.window.Event('change',{bubbles:true}));assert.equal(keyword.closest('label').hidden,false);assert.equal(keyword.required,true);assert.equal(keyword.value,'hello');assert.match(d.querySelector('.rule-preview').textContent,/Example Member/);dom.window.close();
+});
