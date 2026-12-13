@@ -112,7 +112,7 @@ function bingoColorsafe(c){return typeof c==='string'&&/^#[a-fA-F0-9]{6}$/.test(
 export function sendBingo(token,action,fields){
  return new Promise((resolve,reject)=>{
   const body=JSON.stringify({action,fields});
-  const request=http.request({socketPath:socket,path:'/action',method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)},signal:AbortSignal.timeout(45000)},async response=>{
+  const request=http.request({socketPath:'/var/lib/escapers-clan-events/manage.sock',path:'/action',method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)},signal:AbortSignal.timeout(45000)},async response=>{
    try{let size=0;const parts=[];for await(const chunk of response){size+=chunk.length;if(size>524288)throw Error('Oversized bingo response');parts.push(chunk)}const payload=JSON.parse(Buffer.concat(parts).toString('utf8'));if(typeof payload.message!=='string')throw Error('Invalid bingo response');resolve({ok:response.statusCode===200,message:payload.message,data:payload.data});}catch(e){reject(e)}
   });request.on('error',reject);request.end(body);
  });
