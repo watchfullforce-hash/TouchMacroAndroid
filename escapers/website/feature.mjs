@@ -48,7 +48,7 @@ export function clanEvents({page,esc}) {
 const areas = [
   ['clan-events','Clan Events','Skill of the Week and Boss of the Week standings'],
   ['loot-tracker','Loot Tracker','Tracked drops, GP and top players'],
-  ['recruitment','Recruitment','Application intake and recent applications'],
+  ['recruitment','Recruitment & Verification','Guest, verification and clan applications'],
   ['giveaways','Giveaways','Active and recent Discord giveaways'],
   ['weekly-reports','Weekly Reports','Posting schedule and published reports'],
   ['settings','Settings','Bot mode, approved channels and event feeds'],
@@ -221,7 +221,7 @@ const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sun
 const guides={
  'clan-events':['Manage event posting and timing','Enabled keeps the selected Discord feeds updated. Paused stops scheduled posts. Refresh requests a standings update using the linked group. To choose a different group, competition or channel, use /admin in Discord.'],
  'loot-tracker':['Understand the loot totals','Only recorded loot from approved sources is counted. Valued drops have recorded GP values; unpriced drops do not contribute to the total. Change tracking mode under Settings; source approvals remain in Discord /admin.'],
- recruitment:['Review applications','This page shows applications from the bot snapshot. Open the staff alerts channel to review and approve or decline in Discord. Rules, questions and member roles are still configured using /admin.'],
+ recruitment:['Review applications','Configure onboarding here. Review applications in Discord using /admin → Recruitment → Pending review. Existing application questions are retained.'],
  giveaways:['Manage your giveaways','This page lists the giveaways recorded by the bot. Use the Discord announcement or /admin to create, cancel or redraw a giveaway. The table reflects the latest snapshot.'],
  'weekly-reports':['Schedule clan reports','Choose whether reports are enabled, select the weekday and set the UK posting time. Save to apply the schedule. For a private preview or manual publish, use /admin in Discord.'],
  settings:['Understand bot modes','Observe records approved drops without replacing messages. Replace can remove approved original posts after the bot successfully publishes and tracks the replacement. Only choose Replace if this is what you intend. Channel and group setup remain in Discord.'],
@@ -347,7 +347,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.11';
+export const version = '0.1.12';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
@@ -379,9 +379,26 @@ function automationPage({page,esc,owner,guild,csrf,management,notice}){
  return page(theme+shell('automation',text+'<div class="auto-grid">'+noticeCard('welcome','Welcome messages')+noticeCard('goodbye','Goodbye messages')+card('Automatic roles',form('automation-role',enabled(a.autorole.enabled)+choice('role','Join role',roles,a.autorole.role),'Save automatic role')+'<p>New human members only. Staff and managed roles are protected.</p>')+card('Custom commands',form('automation-commands',enabled(a.commands.enabled)+choice('channel','Command channel',channels,a.commands.channel),'Save command settings')+form('automation-command-save','<label>Command name (without !)<input name="trigger" maxlength="24" pattern="[a-z0-9_-]{1,24}" required></label>'+message('response','Reply',''),'Add or update command')+cmds+'<p>Up to 20 exact-match !commands, one configured channel, with cooldowns.</p>')+newTools+'</div>'));
 }
 
+
+function onboardingPanel({esc,guild,csrf,management,notice}){
+ let a,s,d;
+ try{d=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));s=JSON.parse(fs.readFileSync('/var/lib/escapers-server-inventory/inventory.json','utf8'));if(d.guild!==guild||s.guild!==guild||!d.onboarding)throw Error();a=d.onboarding;}catch{return '<section class="card"><h2>Recruitment workflow</h2><p>Waiting for the updated bot and Discord inventory.</p></section>'}
+ const id=v=>typeof v==='string'&&/^\d{17,20}$/.test(v);
+ const opts=(xs,current)=>[['','Select'],...xs,...(current&&!xs.some(([v])=>v===current)?[[current,'Unavailable — reselect']]:[])].map(([v,t])=>'<option value="'+esc(v)+'"'+(v===current?' selected':'')+'>'+esc(t)+'</option>').join('');
+ const ordinary=s.roles.filter(r=>{try{return id(r.id)&&r.id!==guild&&!r.managed&&r.position<s.botPosition&&![1,2,3,4,5,7,13,17,19,22,23,24,27,28,29,30,33,34,40,41,43,44,48,51,52].some(n=>(BigInt(r.permissions)&(1n<<BigInt(n)))!==0n)}catch{return false}}).map(r=>[r.id,r.name]);
+ const channels=s.channels.filter(c=>id(c.id)&&[0,5].includes(c.type)).map(c=>[c.id,'#'+c.name]);
+ const categories=s.channels.filter(c=>id(c.id)&&c.type===4).map(c=>[c.id,c.name]);
+ const select=(k,label,xs)=>'<label>'+label+'<select name="'+k+'">'+opts(xs,a[k]||'')+'</select></label>';
+ const confirm='<label>Type CONFIRM<input name="confirm" required pattern="CONFIRM"></label>';
+ const form=(action,body,label)=>'<form method="post" action="/manage" style="display:grid;gap:10px"><input type="hidden" name="csrf" value="'+esc(csrf)+'"><input type="hidden" name="action" value="'+action+'">'+body+'<button type="submit">'+label+'</button></form>';
+ const settings='<label>Status<select name="enabled"><option value="0"'+(!a.enabled?' selected':'')+'>Disabled</option><option value="1"'+(a.enabled?' selected':'')+'>Enabled</option></select></label>'+select('guest','Guest role',ordinary)+select('verified','Verified role',ordinary)+select('clanmember','Clanmember role',ordinary)+select('recruit','Recruit role',ordinary)+select('verifyChannel','Verification channel',channels)+select('applyChannel','Application channel',channels)+select('category','Private ticket category',categories)+'<label>Clan rules<textarea name="rules" maxlength="900" rows="4">'+esc(d.recruitment?.rules||'')+'</textarea></label>'+confirm;
+ const feedback=notice?'<p role="status">'+esc(notice.message)+'</p>':'';
+ return '<section class="card"><h2>Recruitment & verification</h2><p><strong>'+(a.enabled?'Enabled':'Disabled')+'</strong> · Join → Guest → Verify → Application ticket → Clanmember + Recruit, remove Guest.</p>'+feedback+(management?'<details'+(!a.enabled?' open':'')+'><summary>1. Configure roles and channels</summary><p>Set channel access in Discord before enabling. Use ordinary roles below the bot. Tickets are visible to applicants and administrators; existing application questions are unchanged.</p>'+form('onboarding-save',settings,'Save workflow')+'</details><details><summary>2. Publish Discord panels</summary><p>Posts or refreshes the Verify and Apply buttons. Only enabled workflows can be published.</p>'+form('onboarding-post',confirm,'Publish panels')+'</details>':'<p>Bot connection unavailable.</p>')+'<p>3. Review tickets using <strong>/admin → Recruitment → Pending review</strong>. Accepted and declined tickets become read-only for the applicant.</p></section>';
+}
+
 export const routes = Object.fromEntries([['/automation',automationPage],...groups.map(group=>['/'+group.key,context=>hubPage(group,context)]),...areas.map(([key])=>[
   '/'+key,context=>{
-    const themed = {...context,page:(content,status)=>context.page(theme+shell(key,content+managementPanel(key,context)+pageGuide(key)),status)};
+    const themed = {...context,page:(content,status)=>context.page(theme+shell(key,(key==='recruitment'?onboardingPanel(context):'')+content+managementPanel(key,context)+pageGuide(key)),status)};
     return key==='system-health' ? healthPage(themed) : key==='clan-events' ? clanEvents(themed) : adminPage(key,themed);
   }
 ])]);
