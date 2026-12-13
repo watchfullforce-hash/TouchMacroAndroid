@@ -11,25 +11,31 @@ export function clanEvents({page,esc}) {
   const dateTime = new Intl.DateTimeFormat('en-GB',{
     dateStyle:'medium', timeStyle:'short', timeZone:'Europe/London'
   });
+  if (!snapshot || !Number.isFinite(snapshot.time) || !snapshot.events || typeof snapshot.events !== 'object') return page('<h1>Clan Events</h1><p>Event snapshot is invalid or incomplete. Wait for a fresh bot snapshot.</p><a href="/">Back to dashboard</a>');
   const cards = [['sotw','Skill of the Week'],['botw','Boss of the Week']].map(([kind,label]) => {
     const event = snapshot.events[kind];
     const missing = !snapshot.linked ? 'Link a Wise Old Man group in Discord to see events here.'
       : event?.unavailable ? 'Wise Old Man data is temporarily unavailable.'
       : 'No matching competition found.';
     if (!event || event.unavailable) return `<section class="card"><h2>${label}</h2><p>${missing}</p></section>`;
+    if (!Number.isFinite(event.starts) || !Number.isFinite(event.ends) || event.ends <= event.starts || !Array.isArray(event.standings)) return `<section class="card"><h2>${label}</h2><p>Competition data is incomplete. Wait for the next refresh.</p></section>`;
     const state = now < event.starts ? 'Upcoming' : now >= event.ends ? 'Finished' : 'In progress';
-    const standings = event.standings.length ? `
+    const duration = event.ends-event.starts;
+    const percent = Math.min(100,Math.max(0,Math.floor(100*(now-event.starts)/duration)));
+    const ranked = event.standings.filter(row=>row && typeof row.name==='string' && Number.isFinite(row.gain));
+    const standings = ranked.length ? `
       <table><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Gain</th></tr></thead>
-      <tbody>${event.standings.map(({name,gain},index) => `<tr>
+      <tbody>${ranked.map(({name,gain},index) => `<tr>
         <td>${index+1}</td><td>${esc(name)}</td>
         <td>${gain.toLocaleString('en-GB',{maximumFractionDigits:2})} ${esc(event.unit)}</td>
       </tr>`).join('')}</tbody></table>` : '<p>No ranked gains available yet.</p>';
     return `<section class="card"><h2>${label}</h2><h3>${esc(event.title)}</h3>
       <p>${state}${event.metric ? ' · ' + esc(event.metric) : ''}</p>
       <p>Starts ${dateTime.format(event.starts)}<br>Ends ${dateTime.format(event.ends)} (UK time)</p>
+      <div class="esc-event-progress"><label>Competition time elapsed: ${percent}% <progress max="100" value="${percent}">${percent}%</progress></label></div>
       ${standings}
       ${event.team ? '<p>Individual gains shown. See Wise Old Man for team standings.</p>' : ''}
-      <p><a href="https://wiseoldman.net/competitions/${event.id}">Full standings</a></p></section>`;
+      ${/^\d+$/.test(String(event.id)) ? `<p><a href="https://wiseoldman.net/competitions/${event.id}">Full standings</a></p>` : '<p>Full standings link unavailable.</p>'}</section>`;
   });
   return page(`<a href="/">Back to dashboard</a><h1>Clan Events</h1>
     <p>Wise Old Man snapshot from ${dateTime.format(snapshot.time)} (UK time).
@@ -47,6 +53,8 @@ const areas = [
   ['weekly-reports','Weekly Reports','Posting schedule and published reports'],
   ['settings','Settings','Bot mode, approved channels and event feeds'],
   ['audit-log','Audit Log','Recent bot administration activity'],
+  ['member-insights','Member Insights','Administrator view of recorded player activity'],
+  ['system-health','System Health','Data freshness and safe diagnostic summary'],
 ];
 
 const theme = `<style>
@@ -109,6 +117,10 @@ tbody tr:nth-child(odd){background:#ffffff04}
 :root{--canvas:#0c0c0e;--surface:#17171a;--line:#2e2c2a;--ink:#f4f1eb;--muted:#b7b1a8;--gold:#e1bb75;--gold-text:#241a0c}
 body>header{background:#101012;border-color:var(--line);font-size:.92rem;letter-spacing:.17em}
 main{max-width:1320px}
+.esc-event-progress{margin:1rem 0;color:var(--muted);font-size:.85rem}.esc-event-progress label{display:grid;gap:.5rem}progress{width:100%;height:12px;accent-color:var(--gold)}
+.esc-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px;margin:0 0 20px}.esc-metrics .esc-stat{padding:12px}
+.esc-table-wrap{overflow-x:auto;max-width:100%;margin:1rem 0}table{width:100%;border-collapse:collapse}th{text-align:left}td{overflow-wrap:anywhere}th,td{border-bottom:1px solid var(--line)}
+.esc-page-help{margin:1rem 0;padding:14px 16px;border:1px solid #51412a;border-radius:10px;background:#1c1914}.esc-page-help summary{cursor:pointer;color:var(--gold);font-weight:700}.esc-page-help p{margin:.65rem 0 .2rem;font-size:.9rem}.esc-note{font-size:.85rem;color:var(--muted)}
 h1,h2,h3{color:var(--ink)}
 .card{box-shadow:0 6px 24px #0002}
 a,button{background:#232326;border-color:#413c33;color:var(--ink)}
@@ -157,7 +169,7 @@ a[href="/website-updates"]{background:var(--gold);color:var(--gold-text)}
 
 const sectionIcons = {
   'clan-events':'◆','loot-tracker':'◇',recruitment:'◎',giveaways:'★',
-  'weekly-reports':'▤',settings:'⚙','audit-log':'≡'
+  'weekly-reports':'▤',settings:'⚙','audit-log':'≡','member-insights':'◎','system-health':'✚'
 };
 function navigation(active) {
   const items=[['','Overview','▦'],...areas.map(([path,title])=>[path,title,sectionIcons[path]]),['website-updates','Software Updates','↻']];
@@ -193,13 +205,50 @@ const date = new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'shor
 const number = new Intl.NumberFormat('en-GB');
 const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 
+const guides={
+ 'clan-events':['Manage event posting and timing','Enabled keeps the selected Discord feeds updated. Paused stops scheduled posts. Refresh requests a standings update using the linked group. To choose a different group, competition or channel, use /admin in Discord.'],
+ 'loot-tracker':['Understand the loot totals','Only recorded loot from approved sources is counted. Valued drops have recorded GP values; unpriced drops do not contribute to the total. Change tracking mode under Settings; source approvals remain in Discord /admin.'],
+ recruitment:['Review applications','This page shows applications from the bot snapshot. Open the staff alerts channel to review and approve or decline in Discord. Rules, questions and member roles are still configured using /admin.'],
+ giveaways:['Manage your giveaways','This page lists the giveaways recorded by the bot. Use the Discord announcement or /admin to create, cancel or redraw a giveaway. The table reflects the latest snapshot.'],
+ 'weekly-reports':['Schedule clan reports','Choose whether reports are enabled, select the weekday and set the UK posting time. Save to apply the schedule. For a private preview or manual publish, use /admin in Discord.'],
+ settings:['Understand bot modes','Observe records approved drops without replacing messages. Replace can remove approved original posts after the bot successfully publishes and tracks the replacement. Only choose Replace if this is what you intend. Channel and group setup remain in Discord.'],
+ 'audit-log':['Read the administration history','The audit records come from the bot snapshot. Use the timestamp, actor and action to understand what changed. This page does not delete or edit records.'],
+ 'member-insights':['Understand player insights','These rankings cover players recorded in the loot snapshot. They are not a complete clan roster or personal member dashboard. No profile is linked to a Discord identity on this page.'],
+ 'system-health':['Read the health indicators','A recent snapshot means the bot has recently written website data, not that every Discord action works. The page does not expose tokens, private configuration, or raw logs. Backups and system services are not checked by this module.']
+};
+function pageGuide(key) {
+  const entry=guides[key];if(!entry)return '';
+  return '<details class="esc-page-help"><summary>'+entry[0]+'</summary><p>'+entry[1]+'</p></details>';
+}
+const list=v=>Array.isArray(v)?v:[];
+const metric=(label,value,esc)=>'<div class="esc-stat"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>';
+const metrics=(entries,esc)=>'<div class="esc-metrics">'+entries.map(([label,value])=>metric(label,value,esc)).join('')+'</div>';
+const safeCount=v=>Number.isFinite(v)&&v>=0?number.format(v):'Unavailable';
+const safeSum=(rows,key)=>rows.length&&rows.every(row=>Number.isFinite(row?.[key])&&row[key]>=0)?rows.reduce((a,row)=>a+row[key],0):rows.length===0?0:null;
+function readHealth(path,kind,now=Date.now()){
+ try{
+  const obj=JSON.parse(fs.readFileSync(path,'utf8'));
+  const time=kind==='admin'?obj.generated:obj.time;
+  if(kind==='admin'&&(obj.schema!==1||!/^\d{17,20}$/.test(obj.guild)))throw Error();
+  if(kind==='events'&&(!obj.events||typeof obj.events!=='object'))throw Error();
+  if(!Number.isFinite(time)||Math.abs(time)>8.64e15||time>now+60000)throw Error();
+  const age=Math.max(0,Math.floor((now-time)/1000));
+  return {status:age>(kind==='admin'?120:1200)?'Refresh overdue':'Recent',time,age};
+ }catch{return {status:'Missing or invalid',time:null,age:null}}
+}
+function healthPage({page,esc}) {
+  const items=[['Clan data',readHealth('/var/lib/escapers-clan-events/admin.json','admin')],['WOM events',readHealth('/var/lib/escapers-clan-events/events.json','events')]];
+  const details=items.map(([name,result])=>'<section class="card"><h2>'+esc(name)+'</h2><p><strong>'+esc(result.status)+'</strong></p><p>Last refresh: '+(result.time===null?'Unavailable':esc(date.format(result.time))+' (UK)')+'</p><p>Age: '+(result.age===null?'Unavailable':esc(number.format(result.age))+' seconds')+'</p></section>').join('');
+  return page('<a href="/">Back to dashboard</a><h1>System Health</h1><p>Website data diagnostics</p>'+metrics([['Website module','V'+version],...items.map(([name,result])=>[name,result.status])],esc)+'<div class="grid">'+details+'</div><section class="card"><h2>Software and backups</h2><p>Check the current release and installation progress on your existing updater. This dashboard cannot verify service status or backup integrity.</p><a href="/website-updates">Open software updates</a></section>');
+}
+
 function adminPage(key,{page,esc}) {
   const [,title] = areas.find(([route])=>route===key);
   const header = `<a href="/">Back to dashboard</a><h1>${title}</h1>`;
   let data;
   try {
     data=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));
-    if (data.schema !== 1 || !/^\d{17,20}$/.test(data.guild)) throw Error();
+    if (data.schema !== 1 || !/^\d{17,20}$/.test(data.guild) || !Number.isFinite(data.generated)) throw Error();
   } catch {
     return page(header+'<p>Waiting for the bot’s first dashboard refresh. Install bot v0.8.6 and wait a minute.</p>');
   }
@@ -208,31 +257,38 @@ function adminPage(key,{page,esc}) {
   const link = (channel,message) => id(channel)
     ? `<a href="https://discord.com/channels/${data.guild}/${channel}${id(message) ? '/'+message : ''}">${id(message) ? 'Open Discord post' : 'Open channel'}</a>`
     : 'Unconfigured';
-  const txt = value => esc(value || '—');
+  const txt = value => esc(value===null||value===undefined||value===''?'—':value);
   const stamp = value => Number.isFinite(value) ? date.format(value) : '—';
   const state = value => value ? 'Enabled' : 'Paused';
-  const table = (head,rows,empty) => rows.length ? `<table><thead><tr>${head.map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(row=>`<tr>${row.map(cell=>`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+  const table = (head,rows,empty) => rows.length ? `<div class="esc-table-wrap"><table><thead><tr>${head.map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(row=>`<tr>${row.map(cell=>`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
     : `<p>${empty}</p>`;
   const views = {
-    'loot-tracker': () => `<p>${number.format(data.loot.drops)} drops · ${number.format(data.loot.valued)} with prices · ${number.format(data.loot.gp)} GP</p>
-      ${table(['Player','Drops','Valued','GP'],data.ranking.map(row=>[txt(row.player),number.format(row.drops),number.format(row.valued),number.format(row.gp)]),'No loot recorded from approved sources.')}`,
-    recruitment: () => `<p>${data.recruitment?.enabled ? 'Accepting applications' : 'Applications closed'} · ${number.format(data.pending)} awaiting review</p>
+    'loot-tracker': () => `${metrics([['Tracked drops',safeCount(data.loot?.drops)],['Valued drops',safeCount(data.loot?.valued)],['Recorded GP',safeCount(data.loot?.gp)],['Players shown',number.format(list(data.ranking).length)]],esc)}
+      ${table(['Player','Drops','Valued','GP'],list(data.ranking).map(row=>[txt(row.player),safeCount(row.drops),safeCount(row.valued),safeCount(row.gp)]),'No loot recorded from approved sources.')}`,
+    recruitment: () => `${metrics([['Recruitment',!data.recruitment?'Unconfigured':data.recruitment.enabled?'Open':'Closed'],['Awaiting review',safeCount(data.pending)],['Recent applications shown',number.format(list(data.applications).length)]],esc)}
       <p>Application panel ${link(data.recruitment?.channel)} · Staff alerts ${link(data.recruitment?.review)}</p>
-      ${table(['Application','Player','Account type','Status','Received'],data.applications.map(row=>['#'+row.id,txt(row.rsn),txt(row.account),txt(row.status),stamp(row.created)]),'No applications have been recorded.')}`,
-    giveaways: () => table(['Prize','Status','Entrants','Winners to draw','Ends (UK)','Announcement'],data.giveaways.map(row=>[
-      txt(row.prize),txt(row.status),number.format(row.entrants),number.format(row.winner_count),stamp(row.ends),link(row.channel,row.message)
+      ${table(['Application','Player','Account type','Status','Received'],list(data.applications).map(row=>['#'+txt(row.id),txt(row.rsn),txt(row.account),txt(row.status),stamp(row.created)]),'No applications have been recorded.')}`,
+    giveaways: () => metrics([['Recent giveaways shown',number.format(list(data.giveaways).length)],['Entries across shown giveaways',safeCount(safeSum(list(data.giveaways),'entrants'))]],esc)+table(['Prize','Status','Entrants','Winners to draw','Ends (UK)','Announcement'],list(data.giveaways).map(row=>[
+      txt(row.prize),txt(row.status),safeCount(row.entrants),safeCount(row.winner_count),stamp(row.ends),link(row.channel,row.message)
     ]),'No giveaways have been created.'),
-    'weekly-reports': () => `<p>${state(data.weekly?.enabled)} · ${txt(days[data.weekly?.weekday])} ${txt(data.weekly?.time)} (UK time)</p>
+    'weekly-reports': () => `${metrics([['Schedule',!data.weekly?'Unconfigured':state(data.weekly.enabled)],['Posting day',days[data.weekly?.weekday]||'Unavailable'],['Posting time (UK)',data.weekly?.time||'Unavailable'],['Recent reports shown',number.format(list(data.reports).length)]],esc)}
       <p>Report destination ${link(data.weekly?.channel)}</p>
-      ${table(['Week beginning','Published (UK)','Report'],data.reports.map(row=>[txt(row.week),stamp(row.created),link(row.channel,row.message)]),'No weekly reports have been published.')}`,
-    settings: () => `<p>Loot tracking mode <strong>${txt(data.settings.mode)}</strong></p>
-      <p>Approved loot channels ${data.settings.channels.map(channel=>link(channel)).join(' ')||'None'}</p>
+      ${table(['Week beginning','Published (UK)','Report'],list(data.reports).map(row=>[txt(row.week),stamp(row.created),link(row.channel,row.message)]),'No weekly reports have been published.')}`,
+    settings: () => `<p>Loot tracking mode <strong>${txt(data.settings?.mode)}</strong></p>
+      <p>Approved loot channels ${list(data.settings?.channels).map(channel=>link(channel)).join(' ')||'None'}</p>
       <p>Wise Old Man ${data.events?.group_id ? state(data.events.enabled)+' · Refresh every '+number.format(data.events.minutes)+' minutes' : 'Group unlinked'}</p>
-      ${table(['Event','Mode','Destination'],data.feeds.map(row=>[txt(row.kind.toUpperCase()),txt(row.mode),link(row.channel)]),'No event feeds are configured.')}`,
-    'audit-log': () => table(['Time (UK)','Discord user ID','Action','Details'],data.audit.map(row=>[
+      ${table(['Event','Mode','Destination'],list(data.feeds).map(row=>[txt(String(row.kind||'').toUpperCase()),txt(row.mode),link(row.channel)]),'No event feeds are configured.')}`,
+    'audit-log': () => metrics([['Recent audit records shown',number.format(list(data.audit).length)]],esc)+table(['Time (UK)','Discord user ID','Action','Details'],list(data.audit).map(row=>[
       stamp(row.ts),txt(row.actor),txt(row.action),txt(row.details)
     ]),'No administration activity has been recorded.'),
+    'member-insights': () => {
+      const players=list(data.ranking).filter(row=>row&&typeof row.player==='string');
+      const drops=players.filter(row=>Number.isFinite(row.drops)&&row.drops>=0).sort((a,b)=>b.drops-a.drops);
+      const gp=players.filter(row=>Number.isFinite(row.gp)&&row.gp>0).sort((a,b)=>b.gp-a.gp);
+      return metrics([['Players shown',number.format(players.length)],['Highest drops (shown)',drops[0]?drops[0].player:'Unavailable'],['Highest recorded GP (shown)',gp[0]?gp[0].player:'Unavailable']],esc)+
+        table(['Rank by drops','Player','Drops','Valued','Recorded GP'],drops.map((row,i)=>[number.format(i+1),txt(row.player),safeCount(row.drops),safeCount(row.valued),safeCount(row.gp)]),'No player activity recorded.');
+    },
   };
   return page(`${header}<p>Bot data refreshed ${stamp(data.generated)} (UK time).${Date.now()-data.generated > 120000 ? ' The latest refresh is overdue.' : ''}</p>
     <section class="card" id="clan-admin-data">${views[key]()}</section>`);
@@ -254,7 +310,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
   let data;
   try { data=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8')); }
   catch { return result; }
-  if (!management) return '<p>Management controls are waiting for the bot.</p>'+result;
+  if (!management || typeof csrf!=='string' || !csrf) return '<p>Management controls are waiting for an authorised bot connection.</p>'+result;
 
   const options=(values,current)=>values.map(([value,caption])=>
     `<option value="${esc(value)}"${String(value)===String(current)?' selected':''}>${esc(caption)}</option>`
@@ -266,7 +322,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
   const controls={
     settings:()=>form('loot-mode',`<label>Loot mode <select name="mode">${options([
       ['observe','Observe'],['replace','Replace approved loot posts']
-    ],data.settings.mode)}</select></label>`,'Save loot mode'),
+    ],data.settings?.mode)}</select></label>`,'Save loot mode'),
     'clan-events':()=>form('events-schedule',`<label>Discord event posts <select name="enabled">${toggle(data.events?.enabled??true)}</select></label>
       <label>Check for standings every <select name="minutes">${options([5,15,30,60].map(n=>[n,n+' minutes']),data.events?.minutes??15)}</select></label>`,'Save event schedule')
       +form('events-refresh','','Refresh Discord standings'),
@@ -278,11 +334,11 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.5';
+export const version = '0.1.6';
 export const routes = Object.fromEntries(areas.map(([key])=>[
   '/'+key,context=>{
-    const themed = {...context,page:(content,status)=>context.page(theme+shell(key,content+managementPanel(key,context)),status)};
-    return key==='clan-events' ? clanEvents(themed) : adminPage(key,themed);
+    const themed = {...context,page:(content,status)=>context.page(theme+shell(key,content+managementPanel(key,context)+pageGuide(key)),status)};
+    return key==='system-health' ? healthPage(themed) : key==='clan-events' ? clanEvents(themed) : adminPage(key,themed);
   }
 ]));
 
