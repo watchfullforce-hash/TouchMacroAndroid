@@ -7,7 +7,7 @@ const require=createRequire(import.meta.url);
 const {JSDOM}=require(process.env.ESCAPERS_UI_DEPS+'/node_modules/jsdom');
 const source=fs.readFileSync(new URL('../backend/files/server.mjs',import.meta.url),'utf8');
 const part=source.slice(source.indexOf('const portalGroups='),source.indexOf('function updateStatus('));
-const {portalControlsScript,page}=new Function('esc',part+'\nreturn {portalControlsScript,page};')(s=>String(s??''));
+const {portalControlsScript,portalMenuScript,page}=new Function('esc',part+'\nreturn {portalControlsScript,portalMenuScript,page};')(s=>String(s??''));
 const make=html=>{const dom=new JSDOM('<main>'+html+'</main>',{runScripts:'outside-only',url:'https://example.test/'});dom.window.eval(portalControlsScript);return dom};
 const wrap=(action,fields,path='/manage')=>'<form method="post" action="'+path+'"><input type="hidden" name="action" value="'+action+'"><input type="hidden" name="csrf" value="token">'+fields+'<button type="submit">Save</button></form>';
 const binary=(name,value=0)=>'<label>Feature <select name="'+name+'"><option value="0"'+(value===0?' selected':'')+'>Disabled</option><option value="1"'+(value===1?' selected':'')+'>Enabled</option></select></label>';
@@ -122,4 +122,14 @@ test('feature search combines with status filters and updates the result count',
 });
 test('section index opens the original panel without changing form controls',()=>{
  const cards=Array.from({length:4},(_,i)=>'<details class="cm-card"><summary>Section '+i+'</summary>'+wrap('community-xp',binary('enabled'))+'</details>').join('');const dom=make('<div class="esc-content"><h1>Community</h1>'+cards+'</div>');const d=dom.window.document;assert.equal(d.querySelectorAll('.portal-section-buttons button').length,4);d.querySelectorAll('.portal-section-buttons button')[2].click();assert.equal(d.querySelectorAll('details.cm-card')[2].open,true);assert.equal(d.querySelectorAll('form').length,4);dom.window.close();
+});
+
+test('navigation search finds common terms but never reveals owner-only tools',()=>{
+ let html='';page({portal:{admin:true,owner:false,path:'/recruitment'},writeHead(){},end(v){html=v}},'<h1>Recruitment</h1>');const dom=new JSDOM(html,{runScripts:'outside-only',url:'https://example.test/'}),w=dom.window,d=w.document;w.matchMedia=()=>({matches:true,addEventListener(){}});w.eval(portalMenuScript);
+ d.querySelector('.portal-menu-toggle').click();assert.notEqual(d.activeElement.id,'portal-menu-search');d.querySelector('.portal-menu-toggle').click();d.querySelector('.portal-find-tool').click();const q=d.querySelector('#portal-menu-search');assert.equal(d.activeElement,q);
+ q.value='wise old man';q.dispatchEvent(new w.Event('input'));assert.equal(d.querySelector('[data-menu-link][href="/clan-events"]').hidden,false);assert.equal(d.querySelector('[data-menu-link][href="/recruitment"]').hidden,true);assert.match(d.querySelector('#portal-menu-count').textContent,/matching/);
+ q.value='restore database';q.dispatchEvent(new w.Event('input'));assert.equal(d.querySelector('[data-menu-link][href="/backups"]'),null);assert.equal(d.querySelector('.portal-menu-empty').hidden,false);dom.window.close();
+});
+test('announcement drafts can be discarded without posting and counters reset',async()=>{
+ const dom=make(wrap('community-embed','<label>Title<input name="title" maxlength="100"></label><label>Message<textarea name="body" maxlength="1800"></textarea></label><input type="color" name="color" value="#ff0000"><select name="channel"><option value="123">#test</option></select>'+confirm));const w=dom.window,d=w.document,f=d.querySelector('form'),body=f.querySelector('[name="body"]');let submits=0;f.addEventListener('submit',e=>{submits++;e.preventDefault()});body.value='Test message';body.dispatchEvent(new w.Event('input',{bubbles:true}));assert.match(d.querySelector('.portal-save-note').textContent,/Unsaved draft/);assert.match(body.nextElementSibling.textContent,/12 \/ 1800/);d.querySelector('.portal-undo').click();await Promise.resolve();assert.equal(body.value,'');assert.match(body.nextElementSibling.textContent,/0 \/ 1800/);assert.equal(submits,0);assert.match(d.querySelector('.builder-preview p').textContent,/Your message/);dom.window.close();
 });

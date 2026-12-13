@@ -51,3 +51,7 @@ test('new sidebar categories keep related features together and match their hub 
  for(const [label,paths] of Object.entries(expected)){const g=portalGroups.find(x=>x.label===label);assert.ok(g,label);for(const path of paths)assert.ok(g.items.some(x=>x[0]===path),path)}
  for(const g of portalGroups){const [hub]=g.items[0];const html=routes[hub]({owner:true,page:x=>x});for(const [path] of g.items.slice(1))assert.ok(links(html).includes(path),hub+' missing '+path);const limited=routes[hub]({owner:false,page:x=>x});for(const [path,,owner] of g.items)if(owner)assert.ok(!links(limited).includes(path),path)}
 });
+
+test('member navigation keeps Bingo and own profile reachable without administrator links',()=>{
+ let html='';page({portal:{admin:false,path:'/my-profile'},writeHead(){},end(v){html=v}},'<h1>My profile</h1>');const nav=html.match(/<nav class="portal-member-nav"[^>]*>[\s\S]*?<\/nav>/)?.[0];assert.ok(nav);assert.deepEqual(links(nav),['/bingo','/my-profile']);assert.match(nav,/href="\/my-profile" aria-current="page"/);assert.match(html,/<title>My clan profile · Escapers<\/title>/);
+});
