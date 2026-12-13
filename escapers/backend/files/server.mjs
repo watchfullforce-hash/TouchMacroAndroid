@@ -107,6 +107,10 @@ async function discord(path, token) {
 
 const managementSocket = '/var/lib/escapers-clan-events/manage.sock';
 const managementRoutes = new Map([
+  ['automation-reaction-toggle','/automation'],
+  ['automation-reaction-save','/automation'],
+  ['automation-reaction-delete','/automation'],
+  ['automation-spam','/automation'],
   ['automation-welcome','/automation'],
   ['automation-goodbye','/automation'],
   ['automation-role','/automation'],
