@@ -14,7 +14,7 @@ test('all existing tools appear once in the owner navigation; all feature routes
  const urls=links(html);
  assert.equal(new Set(urls).size,urls.length);
  for(const path of [...Object.keys(routes),'/','/bingo','/discord-members','/discord-roles','/discord-channels','/discord-moderation','/discord-controls','/website-updates'])assert.ok(urls.includes(path),path);
- assert.equal(portalGroups.length,5);
+ assert.equal(portalGroups.length,7);
  assert.ok(html.includes('id="portal-sidebar"'));
 });
 test('current tool expands its group and has exactly one active page',()=>{
@@ -44,4 +44,10 @@ test('common page layout and dashboard stay clean',()=>{
  assert.ok(!dashboard({owner:true}).includes('class="portal-shortcut"'));
  assert.doesNotThrow(()=>new vm.Script(portalMenuScript));
  assert.ok(source.includes("script-src 'self'")&&source.includes("if (!owner) return page(res,'Access restricted.',403)"));
+});
+
+test('new sidebar categories keep related features together and match their hub breadcrumbs',()=>{
+ const expected={'Clan Members':['/member-profiles','/recruitment','/clan-analytics'],'Events & Bingo':['/bingo','/event-calendar','/clan-events','/giveaways','/weekly-reports'],'Settings & Access':['/staff-permissions','/feature-status','/setup-assistant'],'System & Maintenance':['/website-updates','/diagnostics','/backups','/system-health']};
+ for(const [label,paths] of Object.entries(expected)){const g=portalGroups.find(x=>x.label===label);assert.ok(g,label);for(const path of paths)assert.ok(g.items.some(x=>x[0]===path),path)}
+ for(const g of portalGroups){const [hub]=g.items[0];const html=routes[hub]({owner:true,page:x=>x});for(const [path] of g.items.slice(1))assert.ok(links(html).includes(path),hub+' missing '+path);const limited=routes[hub]({owner:false,page:x=>x});for(const [path,,owner] of g.items)if(owner)assert.ok(!links(limited).includes(path),path)}
 });
