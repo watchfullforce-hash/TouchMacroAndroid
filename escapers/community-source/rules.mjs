@@ -20,8 +20,16 @@ export function createRules({db,guildId,client,freshAdmin,audit,log,refresh=()=>
  const run=(s,...a)=>db.prepare(s).run(...a),list=()=>readRules(db,guildId);
  async function channel(g,id,send=true){const ch=await g.channels.fetch(id,{force:true});need(ch&&ch.guildId===guildId&&[0,5].includes(ch.type)&&ch.permissionsFor(client.user)?.has(send?[P.ViewChannel,P.SendMessages]:[P.ViewChannel]),'Bot permissions missing in selected channel.');return ch}
  const actions={};
- function action(name,fn){actions[name]=async(f,actor)=>{try{await freshAdmin(actor);need(f.confirm==='CONFIRM','Type CONFIRM.');const msg=await fn(f,actor);audit(actor,name,msg);refresh();return msg}catch(e){return 'Not confirmed: '+String(e.message||'Unknown error').slice(0,220)}}}
+ function action(name,fn){actions[name]=async(f,actor)=>{try{await freshAdmin(actor);if(f.quick==='1')need(name==='rule-save'&&['0','1'].includes(f.enabled)&&/^\d{1,12}$/.test(f.rule||'')&&Object.keys(f).every(k=>['quick','enabled','rule'].includes(k)),'Invalid rule switch.');else need(f.confirm==='CONFIRM','Type CONFIRM.');const msg=await fn(f,actor);audit(actor,name,msg);refresh();return msg}catch(e){return 'Not confirmed: '+String(e.message||'Unknown error').slice(0,220)}}}
  action('rule-save',async(f,actor)=>{
+  if(f.quick==='1'){
+   const n=Number(f.rule),row=db.prepare('SELECT value FROM custom_rules WHERE guild=? AND id=?').get(guildId,n);need(row,'Rule not found.');
+   const saved=JSON.parse(row.value),on=f.enabled==='1';
+   if(on){const g=await client.guilds.fetch({guild:guildId,force:true});await channel(g,saved.channel);if(saved.trigger==='keyword')await channel(g,saved.source,false);}
+   await freshAdmin(actor);
+   need(run('UPDATE custom_rules SET value=? WHERE guild=? AND id=? AND value=?',JSON.stringify({...saved,enabled:on}),guildId,n,row.value).changes===1,'Rule changed. Refresh and try again.');
+   return 'Automation rule status saved.';
+  }
   const r=validateRule(f),g=await client.guilds.fetch({guild:guildId,force:true});await channel(g,r.channel);if(r.trigger==='keyword')await channel(g,r.source,false);await freshAdmin(actor);
   if(f.rule){need(/^\d{1,12}$/.test(f.rule),'Invalid rule.');need(run("UPDATE custom_rules SET value=?,last_error='' WHERE guild=? AND id=?",JSON.stringify(r),guildId,Number(f.rule)).changes===1,'Rule not found.')}
   else{need(list().length<10,'Maximum ten rules.');run('INSERT INTO custom_rules(guild,value) VALUES(?,?)',guildId,JSON.stringify(r))}

@@ -1,4 +1,5 @@
 import {PermissionFlagsBits as P,ChannelType} from 'discord.js';
+import {ensureFeatureTools,toolEnabled} from './core.mjs';
 const id=v=>typeof v==='string'&&/^\d{17,20}$/.test(v);
 const requireIt=(v,m)=>{if(!v)throw Error(m)};
 const noPing={parse:[],repliedUser:false};
@@ -32,6 +33,7 @@ export function readCommunity(db,guild){
  }catch{return {config:blank,levels:[],totals:{members:0,messages:0,xp:0},joins:[],warnings:[],tickets:[],scheduled:[],unavailable:true}}
 }
 export function createCommunity({db,guildId,client,freshAdmin,audit,log,refresh=()=>{}}){
+ ensureFeatureTools(db);
  db.exec("CREATE TABLE IF NOT EXISTS community_config(guild TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS community_activity(guild TEXT,user TEXT,name TEXT,xp INTEGER DEFAULT 0,messages INTEGER DEFAULT 0,last_xp INTEGER DEFAULT 0,PRIMARY KEY(guild,user)); CREATE TABLE IF NOT EXISTS community_growth(guild TEXT,day TEXT,joins INTEGER DEFAULT 0,leaves INTEGER DEFAULT 0,PRIMARY KEY(guild,day)); CREATE TABLE IF NOT EXISTS community_warnings(id INTEGER PRIMARY KEY,guild TEXT,user TEXT,reason TEXT,created INTEGER); CREATE TABLE IF NOT EXISTS community_tickets(id INTEGER PRIMARY KEY,guild TEXT,user TEXT,channel TEXT,status TEXT,created INTEGER); CREATE UNIQUE INDEX IF NOT EXISTS community_open_ticket ON community_tickets(guild,user) WHERE status IN ('creating','open'); CREATE TABLE IF NOT EXISTS community_schedule(id INTEGER PRIMARY KEY,guild TEXT,channel TEXT,title TEXT,body TEXT,color TEXT,due INTEGER,repeat TEXT,status TEXT); CREATE TABLE IF NOT EXISTS community_birthdays(guild TEXT,user TEXT,day TEXT,last TEXT,PRIMARY KEY(guild,user));");
  // Never retry a send whose outcome is unknown following a process crash.
  db.prepare("UPDATE community_schedule SET status='uncertain' WHERE guild=? AND status='sending'").run(guildId);
@@ -56,8 +58,32 @@ export function createCommunity({db,guildId,client,freshAdmin,audit,log,refresh=
  const lock=new Set();
  async function locked(key,fn){requireIt(!lock.has(key),'Action already in progress.');lock.add(key);try{return await fn()}finally{lock.delete(key)}}
  const logErr=(where,e)=>log('Community '+where+':',e.code||e.name);
+ async function quickCommunity(name,f,actor){
+  const scopes={'community-moderation':['words','raid'],'community-xp':['xp','rewards']};
+  const scope=scopes[name],permitted=['community-birthday','community-tickets'].includes(name)||scope?.includes(f.scope);
+  requireIt(permitted&&['0','1'].includes(f.enabled)&&Object.keys(f).every(k=>['quick','enabled',...(scope?['scope']:[])].includes(k)),'Invalid feature switch.');
+  const before=cfg(),next=JSON.parse(JSON.stringify(before)),on=f.enabled==='1';
+  if(name==='community-moderation'){
+   if(f.scope==='words'){if(on){requireIt(before.moderation.words.length,'Add blocked words first.');requireIt(before.moderation.action!=='timeout','Open moderation settings to enable automatic timeouts.');}next.moderation.enabled=on;}
+   else{if(on)await channel(await guild(),before.moderation.channel);next.moderation.raid=on;}
+  }else if(name==='community-xp'){
+   if(f.scope==='xp'){
+    if(on){const g=await guild();if(before.xp.channel)await channel(g,before.xp.channel);if(before.xp.role&&!before.xp.rewardsPaused)await ordinaryRole(g,before.xp.role);}
+    next.xp.enabled=on;
+   }else{
+    if(on){requireIt(before.xp.enabled&&id(before.xp.role),'Enable XP and configure a reward role first.');await ordinaryRole(await guild(),before.xp.role);}
+    next.xp.rewardsPaused=!on;
+   }
+  }else if(name==='community-birthday'){if(on)await channel(await guild(),before.birthdays.channel);next.birthdays.enabled=on;}
+  else if(name==='community-tickets'){
+   if(on){const g=await guild(),ch=await channel(g,before.tickets.channel);await channel(g,before.tickets.category,true);requireIt(id(before.tickets.message),'Publish the ticket panel first.');const m=await ch.messages.fetch({message:before.tickets.message,force:true});requireIt(m.author.id===client.user.id,'Ticket panel not owned by Escapers.');}
+   next.tickets.enabled=on;
+  }
+  await freshAdmin(actor);requireIt(JSON.stringify(cfg())===JSON.stringify(before),'Settings changed. Refresh and try again.');save(next);
+  return 'Feature status saved.';
+ }
  const action=(name,fn)=>async(f,actor)=>{
-  try{await freshAdmin(actor);confirm(f);const result=await fn(f,actor);audit(actor,name,result.slice(0,200));refresh();return result;}
+  try{await freshAdmin(actor);let result;if(f.quick==='1')result=await quickCommunity(name,f,actor);else{confirm(f);result=await fn(f,actor);}audit(actor,name,result.slice(0,200));refresh();return result;}
   catch(e){logErr(name,e);return 'Not confirmed: '+String(e.message||'Unknown error').slice(0,240)}
  };
  const actions={};
@@ -75,7 +101,7 @@ export function createCommunity({db,guildId,client,freshAdmin,audit,log,refresh=
  actions['community-xp']=action('community-xp',async(f,actor)=>{
   toggle(f.enabled);requireIt(num(f.rewardLevel,1,100),'Reward level must be 1–100.');const g=await guild();
   if(f.channel)await channel(g,f.channel);if(f.role)await ordinaryRole(g,f.role);
-  await freshAdmin(actor);const c=cfg();c.xp={enabled:enabled(f.enabled),channel:f.channel||'',role:f.role||'',rewardLevel:Number(f.rewardLevel)};save(c);return 'XP and level settings saved.';
+  await freshAdmin(actor);const c=cfg();c.xp={enabled:enabled(f.enabled),channel:f.channel||'',role:f.role||'',rewardLevel:Number(f.rewardLevel),rewardsPaused:c.xp.rewardsPaused===true};save(c);return 'XP and level settings saved.';
  });
  actions['community-birthday']=action('community-birthday',async(f,actor)=>{
   toggle(f.enabled);if(f.enabled==='1'||f.channel)await channel(await guild(),f.channel);
@@ -98,19 +124,19 @@ export function createCommunity({db,guildId,client,freshAdmin,audit,log,refresh=
  }
  actions['community-ticket-close']=action('community-ticket-close',async(f,actor)=>{requireIt(num(f.ticket,1,Number.MAX_SAFE_INTEGER),'Invalid ticket.');return closeTicket(Number(f.ticket),actor,await guild())});
  actions['community-embed']=action('community-embed',async(f,actor)=>{
-  const [title,body,color]=bodyFields(f),ch=await channel(await guild(),f.channel);await freshAdmin(actor);const m=await ch.send(payload(title,body,color));return 'Embed published. Message ID '+m.id;
+  const [title,body,color]=bodyFields(f),ch=await channel(await guild(),f.channel);await freshAdmin(actor);requireIt(toolEnabled(db,guildId,'messages'),'Messages & polls are paused in the Feature library.');const m=await ch.send(payload(title,body,color));return 'Embed published. Message ID '+m.id;
  });
  actions['community-poll']=action('community-poll',async(f,actor)=>{
   requireIt(text(f.title,100)&&typeof f.options==='string'&&f.options.length<=500,'Enter a question and options.');
   const opts=f.options.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);requireIt(opts.length>=2&&opts.length<=5&&opts.every(s=>s.length<=80)&&new Set(opts).size===opts.length,'Enter 2–5 distinct options, one per line.');
   const ch=await channel(await guild(),f.channel);requireIt(ch.permissionsFor(client.user)?.has(P.AddReactions),'Escapers needs Add Reactions.');await freshAdmin(actor);
-  const emojis=['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣'];const m=await ch.send(payload(f.title,opts.map((s,i)=>emojis[i]+' '+safe(s)).join('\n')+'\n\nReact to vote. Multiple reactions are possible.'));
+  requireIt(toolEnabled(db,guildId,'messages'),'Messages & polls are paused in the Feature library.');const emojis=['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣'];const m=await ch.send(payload(f.title,opts.map((s,i)=>emojis[i]+' '+safe(s)).join('\n')+'\n\nReact to vote. Multiple reactions are possible.'));
   try{for(let i=0;i<opts.length;i++)await m.react(emojis[i]);return 'Reaction poll published.'}catch{return 'Poll posted, but some reactions could not be added. Check Discord.'}
  });
  actions['community-schedule']=action('community-schedule',async(f,actor)=>{
   const [title,body,color]=bodyFields(f),due=scheduleTime(f.due);requireIt(['once','daily','weekly'].includes(f.repeat),'Choose a repeat schedule.');
   await channel(await guild(),f.channel);requireIt(get("SELECT COUNT(*) n FROM community_schedule WHERE guild=? AND status IN ('queued','sending')",guildId).n<30,'Maximum 30 active announcements.');
-  await freshAdmin(actor);run("INSERT INTO community_schedule(guild,channel,title,body,color,due,repeat,status) VALUES(?,?,?,?,?,?,?,'queued')",guildId,f.channel,title,body,color,due,f.repeat);return 'Announcement scheduled (UTC).';
+  await freshAdmin(actor);requireIt(toolEnabled(db,guildId,'messages'),'Messages & polls are paused in the Feature library.');run("INSERT INTO community_schedule(guild,channel,title,body,color,due,repeat,status) VALUES(?,?,?,?,?,?,?,'queued')",guildId,f.channel,title,body,color,due,f.repeat);return 'Announcement scheduled (UTC).';
  });
  actions['community-schedule-cancel']=action('community-schedule-cancel',async(f,actor)=>{
   requireIt(num(f.job,1,Number.MAX_SAFE_INTEGER),'Invalid schedule.');await freshAdmin(actor);requireIt(run("UPDATE community_schedule SET status='cancelled' WHERE guild=? AND id=? AND status='queued'",guildId,Number(f.job)).changes===1,'Only queued announcements can be cancelled.');return 'Announcement cancelled.';
@@ -147,12 +173,12 @@ export function createCommunity({db,guildId,client,freshAdmin,audit,log,refresh=
    run('INSERT INTO community_activity VALUES(?,?,?,?,1,?) ON CONFLICT(guild,user) DO UPDATE SET name=excluded.name,xp=xp+excluded.xp,messages=messages+1,last_xp=CASE WHEN excluded.xp>0 THEN excluded.last_xp ELSE last_xp END',guildId,m.author.id,name,gain,earn?now:0);
    const previous=xpLevel(old?.xp||0),next=xpLevel((old?.xp||0)+gain);
    if(next>previous&&c.xp.channel){try{await (await channel(m.guild,c.xp.channel)).send(payload('Level up!',safe(name)+' reached level '+next+'.'))}catch(e){logErr('level announce',e)}}
-   if(earn&&c.xp.role&&next>=c.xp.rewardLevel&&!m.member.roles.cache.has(c.xp.role)&&m.member.manageable&&!staff&&now-(old?.last_xp||0)>=60000){
-    try{const role=await ordinaryRole(m.guild,c.xp.role);const fresh=cfg().xp;const member=await m.guild.members.fetch({user:m.author.id,force:true});if(fresh.enabled&&fresh.role===role.id&&next>=fresh.rewardLevel&&member.manageable&&!member.permissions.has(P.Administrator))await member.roles.add(role,'Escapers level reward')}catch(e){logErr('level reward',e)}
+   if(earn&&!c.xp.rewardsPaused&&c.xp.role&&next>=c.xp.rewardLevel&&!m.member.roles.cache.has(c.xp.role)&&m.member.manageable&&!staff&&now-(old?.last_xp||0)>=60000){
+    try{const role=await ordinaryRole(m.guild,c.xp.role);const fresh=cfg().xp;const member=await m.guild.members.fetch({user:m.author.id,force:true});if(fresh.enabled&&!fresh.rewardsPaused&&fresh.role===role.id&&next>=fresh.rewardLevel&&member.manageable&&!member.permissions.has(P.Administrator))await member.roles.add(role,'Escapers level reward')}catch(e){logErr('level reward',e)}
    }
   }catch(e){logErr('message',e)}
  });
- function growth(kind){const day=new Date().toISOString().slice(0,10);run('INSERT INTO community_growth VALUES(?,?,?,?) ON CONFLICT(guild,day) DO UPDATE SET joins=joins+excluded.joins,leaves=leaves+excluded.leaves',guildId,day,kind==='join'?1:0,kind==='leave'?1:0)}
+ function growth(kind){if(!toolEnabled(db,guildId,'stats'))return;const day=new Date().toISOString().slice(0,10);run('INSERT INTO community_growth VALUES(?,?,?,?) ON CONFLICT(guild,day) DO UPDATE SET joins=joins+excluded.joins,leaves=leaves+excluded.leaves',guildId,day,kind==='join'?1:0,kind==='leave'?1:0)}
  client.on('guildMemberAdd',async m=>{
   try{if(m.guild.id!==guildId||m.user.bot)return;growth('join');const mod=cfg().moderation,now=Date.now();joinTimes.push(now);while(joinTimes.length&&joinTimes[0]<now-60000)joinTimes.shift();if(mod.raid&&joinTimes.length>=mod.raidCount&&now-raidLast>300000){raidLast=now;await (await channel(m.guild,mod.channel)).send(payload('Possible raid / join surge',joinTimes.length+' human accounts joined within 60 seconds. Review manually. No automatic bans or lockdowns.'));}}catch(e){logErr('join',e)}
  });

@@ -38,7 +38,7 @@ export function createExpansion({db,guildId,client,freshAdmin,audit,log,refresh=
  const report=(where,e)=>log('Community expansion '+where+':',e.code||e.name);
  const toggle=x=>need(['0','1'].includes(x),'Select Enabled or Disabled.');
  const actions={};
- function adminAction(name,fn){actions[name]=async(f,actor)=>{try{await freshAdmin(actor);need(f.confirm==='CONFIRM','Type CONFIRM.');const msg=await fn(f,actor);audit(actor,name,msg);refresh();return msg}catch(e){report(name,e);return 'Not confirmed: '+String(e.message||'Unknown error').slice(0,230)}}}
+ function adminAction(name,fn){actions[name]=async(f,actor)=>{try{await freshAdmin(actor);let msg;if(f.quick==='1')msg=await quickExpansion(name,f,actor);else{need(f.confirm==='CONFIRM','Type CONFIRM.');msg=await fn(f,actor);}audit(actor,name,msg);refresh();return msg}catch(e){report(name,e);return 'Not confirmed: '+String(e.message||'Unknown error').slice(0,230)}}}
  async function lobby(g,c){
   need(id(c),'Choose a voice lobby.');const ch=await g.channels.fetch(c,{force:true});
   need(ch?.type===ChannelType.GuildVoice&&ch.guildId===guildId&&ch.parentId&&ch.permissionsFor(client.user)?.has([P.ViewChannel,P.ManageChannels,P.ManageRoles,P.MoveMembers]),'Choose a voice channel in a category where Escapers can manage channels, permissions and move members.');
@@ -59,6 +59,21 @@ export function createExpansion({db,guildId,client,freshAdmin,audit,log,refresh=
   const start=voiceSessions.get(user);if(start===undefined)return;
   const seconds=Math.max(0,Math.min(120,Math.floor((now-start)/1000)));voiceSessions.delete(user);
   if(seconds)run('INSERT INTO expansion_voice VALUES(?,?,?) ON CONFLICT(guild,user) DO UPDATE SET seconds=seconds+excluded.seconds',guildId,user,seconds);
+ }
+ async function quickExpansion(name,f,actor){
+  const voice=name==='expansion-voice';
+  need((['expansion-economy','expansion-invites'].includes(name)||voice&&['rooms','tracking'].includes(f.scope))&&['0','1'].includes(f.enabled)&&Object.keys(f).every(k=>['quick','enabled',...(voice?['scope']:[])].includes(k)),'Invalid feature switch.');
+  const before=config(),next=JSON.parse(JSON.stringify(before)),on=f.enabled==='1';let g,baseline;
+  if(name==='expansion-economy')next.economy.enabled=on;
+  else if(name==='expansion-invites'){if(on)baseline=await fetchInvites(await guild());next.invites.enabled=on;}
+  else if(f.scope==='rooms'){if(on)await lobby(await guild(),before.voice.lobby);next.voice.enabled=on;}
+  else{if(on)g=await guild();next.voice.track=on;}
+  await freshAdmin(actor);need(JSON.stringify(config())===JSON.stringify(before),'Settings changed. Refresh and try again.');
+  if(voice&&f.scope==='tracking'&&!on)for(const user of voiceSessions.keys())settle(user,Date.now());
+  save(next);
+  if(name==='expansion-invites'){resetInvites();inviteBaseline=baseline||null;}
+  if(voice&&f.scope==='tracking'&&on){const now=Date.now();for(const v of g.voiceStates.cache.values())if(v.channelId&&v.member&&!v.member.user.bot&&!voiceSessions.has(v.id))voiceSessions.set(v.id,now);}
+  return 'Feature status saved. Existing records retained.';
  }
  adminAction('expansion-voice',async(f,actor)=>{
   toggle(f.enabled);toggle(f.track);if(f.enabled==='1')await lobby(await guild(),f.lobby);
