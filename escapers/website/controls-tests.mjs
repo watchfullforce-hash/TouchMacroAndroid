@@ -354,7 +354,7 @@ test('expanded switches show missing setup and block sensitive or unsafe transit
  try{for(const name of ['Anti-spam','Word filter','Birthday announcements','Recruitment & verification','Custom automation rules']){const sw=[...dom.window.document.querySelectorAll('button[role=switch]')].find(b=>b.getAttribute('aria-label')===name);assert.ok(sw?.disabled,name);assert.equal(sw.form,null,name)}}finally{dom.window.close()}
 });
 test('backend quick switch validator accepts only exact action-specific payloads',()=>{
- const validate=new Function(source.slice(source.indexOf('function quickFeatureFormValid('),source.indexOf('async function readManagementForm'))+'\nreturn quickFeatureFormValid;')();
+ const validate=new Function(source.slice(source.indexOf('const clanExtraRoutes='),source.indexOf('function portalMemberNav('))+source.slice(source.indexOf('function quickFeatureFormValid('),source.indexOf('async function readManagementForm'))+'\nreturn quickFeatureFormValid;')();
  assert.equal(validate('automation-goodbye',{quick:'1',enabled:'1'}),true);
  assert.equal(validate('community-xp',{quick:'1',enabled:'0',scope:'rewards'}),true);
  assert.equal(validate('community-xp',{quick:'1',enabled:'0',scope:'raid'}),false);
@@ -364,6 +364,8 @@ test('backend quick switch validator accepts only exact action-specific payloads
  assert.equal(validate('rule-delete',{quick:'1',enabled:'1'}),false);
  assert.equal(validate('tool-loot',{quick:'1',enabled:'0',mode:'replace'}),false);
  assert.equal(validate('tool-loot',{quick:'1',enabled:'0'}),true);
+ assert.equal(validate('tool-groups',{quick:'1',enabled:'1'}),true);
+ assert.equal(validate('tool-groups',{quick:'1',enabled:'1',kind:'other'}),false);
 });
 
 test('feature card hover is layout-safe, pointer-specific and reduced-motion accessible',()=>{

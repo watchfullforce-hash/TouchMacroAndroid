@@ -924,10 +924,11 @@ export function eventCalendarRows(d,wom,now=Date.now()){
  if(d?.community&&!d.community.unavailable)for(const e of list(d.community.scheduled).filter(x=>x&&['queued','sending','uncertain'].includes(x.status)))add(String(e.title??'Announcement'),'Announcement',e.due,'/announcements',e.status==='uncertain'?'Check delivery':e.due<now?'Overdue':'Upcoming');
  return rows.sort((a,b)=>a.time-b.time).slice(0,80);
 }
-function calendarPage({page,esc,guild}){
+function calendarPage({page,esc,guild,result}){
  const d=readSnapshot('/var/lib/escapers-clan-events/admin.json',guild);
  let wom=null;try{wom=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/events.json','utf8'))}catch{}
  const rows=eventCalendarRows(d,wom);
+ if(result?.ok&&result.data?.enabled&&Array.isArray(result.data.items)){for(const e of result.data.items){if(e.status==='open'&&validTime(e.due)&&e.due>=Date.now())rows.push({title:String(e.title).slice(0,100),time:e.due,type:'Clan event',status:String(e.count)+' / '+String(e.capacity)+' reserved',path:'/event-signups'});}rows.sort((a,b)=>a.time-b.time);}
  const day=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'Europe/London'});
  const clock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'});
  const grouped=new Map();for(const row of rows){const key=day.format(row.time);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(row)}
