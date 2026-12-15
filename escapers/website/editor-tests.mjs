@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {execute,editorTemplates,editorPlan,layoutFingerprint,arrangePlan,arrangementConfirmed,roleVisibility,restoreLayoutPlan} from '../backend/files/control.mjs';
+import {execute,editorTemplates,editorPlan,layoutFingerprint,arrangePlan,arrangementConfirmed,roleVisibility,restoreLayoutPlan,draftFingerprint} from '../backend/files/control.mjs';
 import {renderDiscordEditor,editorTemplates as displayed} from '../backend/files/server-controls.mjs';
 const guild='123456789012345678',owner='123456789012345679',bot='123456789012345680',role='123456789012345681';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,6 +14,8 @@ function fixture(){
   if(method==='POST'&&path===g+'/channels'){const r={...body,id:'123456789012345'+(++n),guild_id:guild,position:n,permission_overwrites:[]};channels.push(r);return r}
   if(method==='POST'&&path===g+'/roles'){const r={...body,id:'123456789012345'+(++n),position:1};roles.push(r);return r}
   if(method==='PATCH'&&path===g+'/channels'){for(const p of body){const c=channels.find(c=>c.id===p.id);if(!c)throw Error('Missing channel');c.position=p.position;if(Object.hasOwn(p,'parent_id'))c.parent_id=p.parent_id}return null}
+  if(method==='PATCH'&&path.startsWith('/channels/')){const ch=channels.find(c=>c.id===path.split('/').at(-1));if(!ch)throw Error('Missing channel');Object.assign(ch,body);return ch}
+  if(method==='PATCH'&&path.startsWith(g+'/roles/')){const role=roles.find(r=>r.id===path.split('/').at(-1));if(!role)throw Error('Missing role');Object.assign(role,body);return role}
   throw Error('Unexpected write');
  };
  return {channels,roles,writes,failAt:v=>{failAt=v},run:(action,fields,actor=owner)=>execute({action,fields,actor,owner,guild,call})};
@@ -164,4 +166,19 @@ test('legacy Friends template voice channel is retained rather than duplicated',
  const result=await f.run('editor-read',{template:'friends'});
  assert.ok(result.data.plan.existing.some(s=>s.includes('existing legacy name')));
  assert.ok(!result.data.plan.steps.some(s=>s.kind==='channel'&&s.name==='Game voice'));
+});
+
+test('visual builder validates complete draft before applying appearance or layout',async()=>{
+ const f=fixture(),a='123456789012345695',x='123456789012345696',r='123456789012345697';
+ f.channels.push({id:a,guild_id:guild,type:4,name:'A',position:0,permission_overwrites:[]},{id:x,guild_id:guild,type:0,name:'general',position:0,parent_id:a,permission_overwrites:[]});
+ f.roles.push({id:r,name:'Member',permissions:'0',position:1,color:0});
+ const fields={fingerprint:draftFingerprint(f.channels,f.roles,guild),moves:'[]',edits:JSON.stringify([['channel',x,'chat','New topic'],['role',r,'Recruit','#abcdef']]),confirm:'CONFIRM'};
+ await assert.rejects(f.run('editor-publish-draft',{...fields,edits:JSON.stringify([['channel',x,'chat','New topic'],['role',role,'Bot','#abcdef']])}),/managed/);
+ assert.equal(f.writes.length,0);
+ const result=await f.run('editor-publish-draft',fields);
+ assert.equal(result.data.completed,2);assert.equal(f.channels[1].name,'chat');assert.equal(f.roles.at(-1).color,0xabcdef);
+ await assert.rejects(f.run('editor-publish-draft',fields),/changed since/);
+ const d=(await f.run('editor-read',{template:''})).data;
+ const page=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data:d},tab:'builder'});
+ assert.match(page,/Item settings/);assert.match(page,/Visual builder/);assert.match(page,/editor-publish-draft/);
 });

@@ -508,3 +508,19 @@ test('template preview preserves search and grouped selections; apply uses JSON 
   assert.equal(input.value,'OSRS');
  }finally{dom.window.close()}
 });
+
+test('visual builder stages appearance and restores an unpublished local draft',async()=>{
+ const {renderDiscordEditor}=await import('../backend/files/server-controls.mjs');
+ const id='123456789012345721',data={name:'Clan',guild:'123456789012345678',canChannels:true,canRoles:true,canName:true,draftFingerprint:'b'.repeat(64),layoutFingerprint:'a'.repeat(64),roles:[],channels:[{id,name:'general',type:0,parent:'',position:0,topic:'Hello',overwrites:0}]};
+ const dom=make(renderDiscordEditor({csrf:'token',esc:String,result:{ok:true,data},tab:'builder'}),false),w=dom.window,d=w.document,q=s=>d.querySelector(s);
+ try{
+ q('[data-ar-display]').click();assert.equal(q('[data-ar-inspect]').value,id);
+ q('[data-ar-name-input]').value='chat';q('[data-ar-topic]').value='New topic';q('[data-ar-stage-edit]').click();
+ assert.deepEqual(JSON.parse(q('.ar-save [name=edits]').value),[['channel',id,'chat','New topic']]);
+ assert.equal(q('[data-ar-display]').textContent,'# chat');
+ assert.match(w.sessionStorage.getItem('escapers-builder-draft:'+data.guild),/New topic/);
+ q('[data-ar-undo]').click();assert.equal(q('[data-ar-display]').textContent,'# general');
+ q('[data-ar-redo]').click();assert.equal(q('[data-ar-display]').textContent,'# chat');
+ q('[data-ar-reset]').click();assert.equal(q('.ar-save button').disabled,true);
+ }finally{dom.window.close()}
+});

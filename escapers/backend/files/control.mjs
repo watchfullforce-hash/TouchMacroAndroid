@@ -39,6 +39,8 @@ const actions={
  'editor-channel-move':{fields:['channel','parent'],permission:4,confirm:true},
  'editor-arrange':{fields:['channel','parent','before','fingerprint'],permission:4,confirm:true},
  'editor-publish-layout':{fields:['moves','fingerprint'],permission:4,confirm:true},
+ 'editor-publish-draft':{fields:['moves','edits','fingerprint'],confirm:true},
+ 'editor-history':{fields:[]},
  'channel-position':{fields:['channel','position'],permission:4,confirm:true},
  'voice-edit':{fields:['channel','name','limit'],permission:4},
  'timeout':{fields:['member','minutes'],permission:40,confirm:true},
@@ -191,6 +193,35 @@ export function restoreLayoutPlan(raw,channels,guild){
  const signature=rows=>JSON.stringify([...new Set(rows.map(c=>(c.parent_id||'')+'|'+layoutLane(c.type)))].sort().map(k=>[k,rows.filter(c=>(c.parent_id||'')+'|'+layoutLane(c.type)===k).sort(layoutSort).map(c=>c.id)]));
  return {patch,verify:after=>Array.isArray(after)&&signature(after)===signature([...next.values()]),changes:patch.map(p=>({name:byId.get(p.id).name,position:p.position,parent:Object.hasOwn(p,'parent_id')?(byId.get(p.parent_id)?.name||'Uncategorised'):null}))};
 }
+
+export function draftFingerprint(channels,roles,guild){
+ const settings=channels.map(c=>[c.id,c.topic||'',c.rate_limit_per_user||0,!!c.nsfw,c.user_limit||0]).sort((a,b)=>a[0].localeCompare(b[0]));
+ const roleSettings=roles.map(r=>[r.id,r.name,r.color||0,!!r.hoist,!!r.mentionable,r.position,!!r.managed,String(r.permissions)]).sort((a,b)=>a[0].localeCompare(b[0]));
+ return createHash('sha256').update(JSON.stringify([layoutFingerprint(channels,guild),settings,roleSettings])).digest('hex');
+}
+export function buildEditorDraft({channels,roles,guild,fields,canChannels,canRoles,editRole}){
+ requireIt(Array.isArray(channels)&&channels.length<=500&&channels.every(c=>id(c.id)&&c.guild_id===guild),'Server layout unavailable.');
+ requireIt(fields.fingerprint===draftFingerprint(channels,roles,guild),'Server settings changed since this draft. Reload the live layout and review your changes.');
+ let moves,edits;try{moves=JSON.parse(fields.moves);edits=JSON.parse(fields.edits)}catch{throw new Refused('Invalid draft JSON.')}
+ requireIt(Array.isArray(moves)&&moves.length<=30&&Array.isArray(edits)&&edits.length<=12&&moves.length+edits.length>0,'Choose up to 30 moves and 12 appearance edits.');
+ requireIt(!moves.length||canChannels,'Bot needs Manage Channels.');
+ const layout=moves.length?batchArrangePlan(channels,guild,{moves:fields.moves,fingerprint:layoutFingerprint(channels,guild)}):null;
+ const seen=new Set(),writes=[];
+ for(const e of edits){
+  requireIt(Array.isArray(e)&&e.length===4&&['channel','role'].includes(e[0])&&id(e[1])&&!seen.has(e[1])&&typeof e[2]==='string'&&clean(e[2].trim(),1,100)&&typeof e[3]==='string','Invalid or duplicate draft edit.');
+  const [kind,key,name,value]=e;seen.add(key);
+  if(kind==='role'){
+   requireIt(canRoles&&/^#[a-f0-9]{6}$/i.test(value),'Invalid role colour or missing Manage Roles.');
+   editRole(key);writes.push({path:'/guilds/'+guild+'/roles/'+key,body:{name:name.trim(),color:parseInt(value.slice(1),16)},name});
+  }else{
+   const ch=channels.find(x=>x.id===key);
+   requireIt(canChannels&&ch&&[0,2,4].includes(ch.type)&&value.length<=1024&&(ch.type===0||value===''),'Invalid channel settings or missing Manage Channels.');
+   const body={name:name.trim(),...(ch.type===0?{topic:value||null}:{})};
+   writes.push({path:'/channels/'+key,body,name});
+  }
+ }
+ return {layout,writes};
+}
 export async function execute({action,fields,actor,owner,guild,call,now=Date.now()}){
  requireIt(id(actor)&&id(owner)&&id(guild)&&actor===owner,'Configured server owner required.');
  requireIt(Object.hasOwn(actions,action),'Unknown action.');
@@ -245,7 +276,7 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
   const plan=template?editorPlan({template,channels,roles,guild}):null;
   if(action==='editor-read'||action==='editor-preview-design'||viewing||restoring){
    return {message:'Live server layout loaded.',data:{
-    name:String(server.name).slice(0,100),guild,canChannels,canRoles,canName:permission(bits(own),5),layoutFingerprint:layoutFingerprint(channels,guild),
+    name:String(server.name).slice(0,100),guild,canChannels,canRoles,canName:permission(bits(own),5),layoutFingerprint:layoutFingerprint(channels,guild),draftFingerprint:draftFingerprint(channels,roles,guild),
     channels:channels.map(c=>({id:c.id,name:String(c.name).slice(0,100),type:c.type,parent:c.parent_id||'',position:c.position,topic:String(c.topic||'').slice(0,1024),slowmode:c.rate_limit_per_user||0,nsfw:!!c.nsfw,limit:c.user_limit||0,overwrites:(c.permission_overwrites||[]).length})),
     roles:roles.map(r=>({id:r.id,name:String(r.name).slice(0,100),color:'#'+(Number(r.color)||0).toString(16).padStart(6,'0'),hoist:!!r.hoist,mentionable:!!r.mentionable,position:r.position,editable:r.id!==guild&&!r.managed&&r.position<botTop&&!sensitive(BigInt(r.permissions))&&canRoles})),
     plan,botAdmin:!!(bits(own)&8n),...(custom?{design:fields.design}:{}),...(viewing?{roleView:{role:fields.role,rows:roleVisibility(channels,roles,guild,fields.role)}}:{}),...(restoring?{restore:{backup:fields.backup,changes:restoreLayoutPlan(fields.backup,channels,guild).changes}}:{})
@@ -317,6 +348,30 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
   requireIt(id(first?.id),'Creation could not be confirmed.');
   let completed=1;for(const child of children.sort(layoutSort)){try{const r=await call(g+'/channels','POST',body(child,child.name,first.id),reason);requireIt(id(r?.id),'Creation could not be confirmed.');completed++}catch{return {message:'Duplicate stopped after '+completed+' confirmed creations. Review Discord before retrying.',data:{partial:true}}}}
   return 'Duplicated '+completed+' layout item(s). No messages or access rules copied.';
+ }
+ case 'editor-history':{
+  requireIt(permission(bits(own),7),'Bot needs View Audit Log to display change history.');
+  const log=await call(g+'/audit-logs?limit=100');
+  requireIt(Array.isArray(log?.audit_log_entries),'Discord audit log unavailable.');
+  const entries=log.audit_log_entries.filter(e=>id(e.id)&&typeof e.reason==='string'&&e.reason.startsWith('Escapers website owner '+owner+' | ')).slice(0,50).map(e=>({id:e.id,actor:owner,action:e.reason.slice(('Escapers website owner '+owner+' | ').length,180),target:id(e.target_id)?e.target_id:'',at:Number((BigInt(e.id)>>22n)+1420070400000n)}));
+  return {message:'Recent Escapers actions loaded.',data:{entries}};
+ }
+ case 'editor-publish-draft':{
+  const channels=await call(g+'/channels'),plan=buildEditorDraft({channels,roles,guild,fields,canChannels:permission(bits(own),4),canRoles:permission(bits(own),28),editRole});
+  let completed=0;const total=plan.writes.length+(plan.layout?.patch.length?1:0),deadline=Date.now()+36000;
+  if(plan.layout?.patch.length){
+   try{await call(g+'/channels','PATCH',plan.layout.patch,reason);requireIt(plan.layout.verify(await call(g+'/channels')),'Channel order not confirmed.');completed++}
+   catch{return {message:'Could not confirm the layout change. Review the live server before retrying.',data:{partial:true,completed,total}}}
+  }
+  for(const step of plan.writes){
+   if(Date.now()>=deadline)return {message:'Stopped after '+completed+' of '+total+' confirmed operations. Review live settings before retrying.',data:{partial:true,completed,total}};
+   try{
+    const saved=await call(step.path,'PATCH',step.body,reason);
+    requireIt(saved&&Object.entries(step.body).every(([k,val])=>(saved[k]??null)===val),'Discord did not confirm the requested settings.');
+    completed++;
+   }catch{return {message:'Stopped after '+completed+' of '+total+' confirmed operations. Review live settings before retrying.',data:{partial:true,completed,total}}}
+  }
+  return {message:'Draft published: '+completed+' confirmed operations. No channels, roles or permissions deleted or changed beyond the reviewed appearance and order.',data:{completed,total}};
  }
  case 'editor-publish-layout':{
   const channels=await call(g+'/channels'),plan=batchArrangePlan(channels,guild,fields);
