@@ -1,5 +1,6 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 const socket='/run/escapers-server-actions/control.sock';
 const api='https://discord.com/api/v10';
 const id=x=>typeof x==='string'&&/^\d{17,20}$/.test(x);
@@ -10,7 +11,11 @@ const elevated=[1,2,3,4,5,7,13,17,19,22,23,24,27,28,29,30,33,34,40,41,43,44,48,5
 const sensitive=bits=>elevated.some(n=>(bits&(1n<<BigInt(n)))!==0n);
 const clean=(v,min,max)=>typeof v==='string'&&v.length>=min&&v.length<=max&&!/[\x00-\x1f\x7f]/.test(v);
 const ordinaryBits=["6","9","10","11","14","15","16","18","20","21","25","26","31","35","36","37","38","42"];
+export const editorTemplates=[{"id":"osrs","name":"OSRS Clan","description":"Welcome, clan chat, events and bossing.","categories":[["START HERE",[["welcome",0],["rules",0]]],["CLAN",[["general",0],["clan-events",0]]],["PVM",[["loot-drops",0],["bossing",2]]]],"roles":[["Clan Member","#d6ae64"],["Recruit","#7ea889"]]},{"id":"pvm","name":"PvM & Raids","description":"Find teams, share drops and coordinate raids.","categories":[["PVM HUB",[["raid-finder",0],["loot-splits",0],["boss-guides",0]]],["VOICE",[["Raids 1",2],["Raids 2",2]]]],"roles":[["Raider","#b18ae0"],["Learner","#79b4d0"]]},{"id":"gaming","name":"Gaming Community","description":"A simple gaming server with LFG and voice rooms.","categories":[["WELCOME",[["welcome",0],["announcements",0]]],["GAMING",[["general",0],["looking-for-group",0],["Gaming",2]]]],"roles":[["Gamer","#79aee4"],["Regular","#8cc69b"]]},{"id":"friends","name":"Friends & Chill","description":"A small, relaxed community without unnecessary channels.","categories":[["HANGOUT",[["general",0],["memes",0],["Chill",2]]],["GAMES",[["gaming",0],["Gaming",2]]]],"roles":[["Friend","#e0a5b8"]]},{"id":"community","name":"Creator Community","description":"Updates, discussion and community ideas.","categories":[["INFORMATION",[["welcome",0],["announcements",0]]],["COMMUNITY",[["general",0],["suggestions",0],["Hangout",2]]]],"roles":[["Supporter","#d4af66"],["Member","#82b7d6"]]}];
 const actions={
+ 'editor-read':{fields:['template']},
+ 'editor-apply':{fields:['template','fingerprint'],confirm:true},
+ 'editor-name':{fields:['name'],permission:5},
  'nickname':{fields:['member','nickname'],permission:27},
  'role-add':{fields:['member','role'],permission:28},
  'role-remove':{fields:['member','role'],permission:28},
@@ -31,6 +36,31 @@ const actions={
  'ban':{fields:['member'],permission:2,confirm:true},
  'unban':{fields:['member'],permission:2,confirm:true}
 };
+// Additive plan only: never rename/delete/re-permission an existing object.
+export function editorPlan({template,channels,roles,guild}){
+ const steps=[],existing=[],blocked=[],parents=[];
+ const same=(a,b)=>String(a).trim().toLowerCase()===String(b).trim().toLowerCase();
+ for(const [category,children] of template.categories){
+  const found=channels.filter(c=>c.type===4&&same(c.name,category));
+  if(found.length>1||found.length===1&&(found[0].permission_overwrites||[]).length){
+   blocked.push(category+' — duplicate or custom permission category; left untouched.');continue;
+  }
+  const parent=found[0]?.id;
+  if(parent){parents.push([category,parent]);existing.push(category+' (category)')}
+  else steps.push({kind:'category',name:category});
+  for(const [name,type] of children){
+   const matches=parent?channels.filter(c=>c.parent_id===parent&&same(c.name,name)):[];
+   if(matches.length){if(matches.some(c=>c.type===type))existing.push(category+' / '+name);else blocked.push(category+' / '+name+' — name already used by another channel type.');continue}
+   steps.push({kind:'channel',category,name,type});
+  }
+ }
+ for(const [name,color] of template.roles){
+  if(roles.some(r=>same(r.name,name)))existing.push(name+' (role)');
+  else steps.push({kind:'role',name,color});
+ }
+ const fingerprint=createHash('sha256').update(JSON.stringify({guild,template:template.id,steps,parents,existing,blocked})).digest('hex');
+ return {template:template.id,steps,existing,blocked,parents,fingerprint};
+}
 export async function execute({action,fields,actor,owner,guild,call,now=Date.now()}){
  requireIt(id(actor)&&id(owner)&&id(guild)&&actor===owner,'Configured server owner required.');
  requireIt(Object.hasOwn(actions,action),'Unknown action.');
@@ -48,7 +78,7 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
  function bits(member){return roleList(member).reduce((a,r)=>a|BigInt(r.permissions),0n)}
  function top(member){return Math.max(0,...roleList(member).map(r=>Number(r.position)))}
  const botTop=top(own);
- requireIt(permission(bits(own),spec.permission),'The bot is missing the required Discord permission.');
+ if(spec.permission!==undefined)requireIt(permission(bits(own),spec.permission),'The bot is missing the required Discord permission.');
  const reason='Escapers website owner '+actor+' | '+action;
  const editRole=roleId=>{
   requireIt(id(roleId)&&roleId!==guild,'Select a valid non-default role.');
@@ -68,6 +98,50 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
  }
  const memberPath=g+'/members/'+fields.member;
  switch(action){
+ case 'editor-read':
+ case 'editor-apply':{
+  requireIt(fields.template===''||editorTemplates.some(t=>t.id===fields.template),'Choose a known template.');
+  const channels=await call(g+'/channels');
+  requireIt(Array.isArray(channels)&&channels.length<=500&&channels.every(c=>id(c.id)&&c.guild_id===guild),'Server channels could not be verified.');
+  const canChannels=permission(bits(own),4),canRoles=permission(bits(own),28);
+  const template=editorTemplates.find(t=>t.id===fields.template);
+  const plan=template?editorPlan({template,channels,roles,guild}):null;
+  if(action==='editor-read'){
+   return {message:'Live server layout loaded.',data:{
+    name:String(server.name).slice(0,100),guild,canChannels,canRoles,canName:permission(bits(own),5),
+    channels:channels.map(c=>({id:c.id,name:String(c.name).slice(0,100),type:c.type,parent:c.parent_id||'',position:c.position,topic:String(c.topic||'').slice(0,1024),slowmode:c.rate_limit_per_user||0,nsfw:!!c.nsfw,limit:c.user_limit||0,overwrites:(c.permission_overwrites||[]).length})),
+    roles:roles.map(r=>({id:r.id,name:String(r.name).slice(0,100),color:'#'+(Number(r.color)||0).toString(16).padStart(6,'0'),hoist:!!r.hoist,mentionable:!!r.mentionable,position:r.position,editable:r.id!==guild&&!r.managed&&r.position<botTop&&!sensitive(BigInt(r.permissions))&&canRoles})),
+    plan
+   }};
+  }
+  requireIt(plan&&/^[a-f0-9]{64}$/.test(fields.fingerprint)&&plan.fingerprint===fields.fingerprint,'Server layout changed since preview. Review the template again.');
+  requireIt(plan.steps.length>0,'Everything in this template is already present or blocked.');
+  requireIt(!plan.steps.some(x=>x.kind!=='role')||canChannels,'Bot needs Manage Channels.');
+  requireIt(!plan.steps.some(x=>x.kind==='role')||canRoles,'Bot needs Manage Roles.');
+  requireIt(channels.length+plan.steps.filter(x=>x.kind!=='role').length<=500&&roles.length+plan.steps.filter(x=>x.kind==='role').length<=250,'This template would exceed the server limit.');
+  const parents=new Map(plan.parents);let completed=0;
+  for(const step of plan.steps){
+   try{
+    if(step.kind==='category'){
+     const c=await call(g+'/channels','POST',{name:step.name,type:4},reason);
+     requireIt(id(c?.id),'Category creation could not be verified.');parents.set(step.name,c.id);
+    }else if(step.kind==='channel'){
+     const parent=parents.get(step.category);
+     requireIt(id(parent),'Category unavailable.');
+     const c=await call(g+'/channels','POST',{name:step.name,type:step.type,parent_id:parent},reason);
+     requireIt(id(c?.id),'Channel creation could not be verified.');
+    }else{
+     const r=await call(g+'/roles','POST',{name:step.name,color:parseInt(step.color.slice(1),16),permissions:'0',mentionable:false,hoist:false},reason);
+     requireIt(id(r?.id),'Role creation could not be verified.');
+    }
+    completed++;
+   }catch(e){return {message:'Template stopped after '+completed+' of '+plan.steps.length+' confirmed additions. '+(e instanceof Refused?e.message:'Discord did not confirm the next change.')+' Review the live layout and preview again before retrying.',data:{partial:true,completed,total:plan.steps.length}}}
+  }
+  return {message:'Template applied: '+completed+' additions. Existing channels, messages, roles and permissions were not changed.',data:{completed,total:completed}};
+ }
+ case 'editor-name':
+  requireIt(clean(fields.name.trim(),2,100),'Server name must be 2–100 characters.');
+  await call(g,'PATCH',{name:fields.name.trim()},reason);break;
  case 'nickname':
   requireIt(clean(fields.nickname,0,32),'Nickname must be 0–32 characters.');
   await call(memberPath,'PATCH',{nick:fields.nickname||null},reason);break;
@@ -176,7 +250,7 @@ function start(){
  if(!id(cfg.guild)||!id(cfg.owner))throw Error('Invalid deployment configuration');
  let busy=false;
  const server=http.createServer(async(req,res)=>{
-  const reply=(status,message)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify({message}))};
+  const reply=(status,message,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify({message,data}))};
   if(req.method!=='POST'||req.url!=='/action')return reply(404,'Unavailable.');
   if(busy)return reply(429,'Another action is in progress.');
   busy=true;
@@ -197,7 +271,7 @@ function start(){
    const message=await execute({action:request.action,fields:request.fields,actor,owner:cfg.owner,guild:cfg.guild,call:requestFactory(bot.token)});
    const target=['member','role','channel'].map(k=>request.fields[k]).find(id)||'-';
    console.log('Website server action success: '+action+' actor='+actor+' target='+target);
-   return reply(200,message);
+   return typeof message==='string'?reply(200,message):reply(message.data?.partial?409:200,message.message,message.data);
   }catch(error){
    console.warn('Website server action refused or unconfirmed: '+action+' actor='+actor);
    return reply(error instanceof Refused?400:503,error instanceof Refused?error.message:'Action could not be confirmed. Check Discord before retrying.');

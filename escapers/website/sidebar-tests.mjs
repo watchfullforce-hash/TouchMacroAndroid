@@ -8,7 +8,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const section=source.slice(source.indexOf('const portalGroups='),source.indexOf('function updateStatus('));
 const {portalSidebar,portalHeader,portalGroups,portalMenuScript,page}=new Function('esc',section+'\nreturn {portalSidebar,portalHeader,portalGroups,portalMenuScript,page};')(esc);
 const links=html=>[...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(m=>m[1]);
-const ownerOnly=['/automation','/discord-controls','/website-updates','/staff-permissions','/backups'];
+const ownerOnly=['/automation','/discord-editor','/discord-controls','/website-updates','/staff-permissions','/backups'];
 test('all existing tools appear once in the owner navigation; all feature routes covered',()=>{
  const html=portalSidebar({admin:true,owner:true,path:'/'});
  const urls=links(html);
