@@ -47,6 +47,12 @@ test('feature cards send only the desired new state and respect feature visibili
  const switches=[...d.querySelectorAll('[role=switch]')];
  assert.deepEqual(switches.map(s=>s.getAttribute('aria-label')),['Welcome messages','Weekly reports']);
  assert.deepEqual(Object.fromEntries(new w.FormData(switches[0].form)),{csrf:'token',action:'automation-welcome',quick:'1',enabled:'1'});
+ for(const button of switches){
+  assert.equal(button.form.querySelectorAll('button').length,1);
+  assert.equal(button.form.querySelector('[role=status], .portal-save-note'),null);
+  assert.equal(button.form.textContent.trim(),'');
+ }
+ assert.deepEqual(Object.fromEntries(new w.FormData(switches[1].form)),{csrf:'token',action:'report-schedule',quick:'1',enabled:'0'});
  assert.equal(d.querySelector('a[aria-label="Settings for Anti-spam"]').getAttribute('href'),'/automation?feature=spam#feature-spam');
  assert.equal(d.querySelector('a[aria-label="Open OSRS Bingo"]').getAttribute('href'),'/bingo');
  owner.window.close();
