@@ -297,3 +297,31 @@ test('simple and advanced views retain values, do not submit, and remember choic
 test('setup guide navigates original fields without applying settings',()=>{
  const html='<div class="portal-mode-bar" hidden><button type="button" data-portal-mode="simple">Simple</button></div>'+wrap('automation-welcome',binary('enabled',0)+'<label>Channel<select name="channel"><option value="123">General</option></select></label><label>Message<textarea name="message" required>Hello</textarea></label>');const dom=make(html,false);try{const w=dom.window,d=w.document,f=d.querySelector('form'),panel=f.querySelector('.portal-guide-panel');let submitted=0;f.addEventListener('submit',()=>submitted++);f.querySelector('.portal-guide-launch').click();assert.match(panel.textContent,/Step 1 of 4/);const next=panel.querySelectorAll('button')[1];next.click();assert.match(panel.textContent,/Choose the destination channel/);assert.equal(f.querySelector('.portal-optional-settings').open,true);next.click();next.click();assert.match(panel.textContent,/Nothing has been saved/);next.click();assert.equal(panel.hidden,true);assert.equal(new w.FormData(f).get('message'),'Hello');assert.equal(submitted,0)}finally{dom.window.close()}
 });
+
+test('every feature category uses the same header, status and action structure',()=>{
+ const now=Date.now(),snapshot={schema:1,generated:now};
+ const rows=featureStatusRows(snapshot,true,now),dom=make(renderFeatureCards({rows,snapshot,esc:String}));
+ const d=dom.window.document;
+ assert.equal(d.querySelectorAll('.esc-feature').length,rows.length);
+ assert.equal(d.querySelectorAll('[data-feature-quick]').length,1);
+ assert.equal(d.querySelectorAll('[data-feature-group]').length,5);
+ for(const card of d.querySelectorAll('.esc-feature')){
+  assert.equal(card.querySelectorAll('.esc-feature-head > .esc-feature-icon[aria-hidden=true]').length,1);
+  assert.ok(card.querySelector('.fs-info h3').textContent);
+  assert.ok(card.querySelector('.fs-actions > .feature-status-control > .fs-state').textContent);
+  assert.equal(card.querySelectorAll('.fs-actions > a').length,1);
+  if(card.querySelector('.feature-result')){
+   assert.equal(card.querySelector('.feature-result-copy strong').textContent,'Last result');
+   assert.ok(card.querySelector('.feature-result-copy span').textContent);
+  }
+ }
+ dom.window.close();
+});
+test('feature library styles override legacy row widths and preserve filtered hiding',()=>{
+ const html=featureRoutes['/feature-status']({page:x=>x,esc:String,guild:'123456789012345678',owner:true});
+ assert.ok(html.includes('grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))'));
+ assert.ok(html.includes('max-width:none;width:100%'));
+ assert.ok(html.includes('.esc-feature[hidden]'));
+ assert.ok(html.includes('display:none!important'));
+ assert.ok(html.includes('[data-feature-quick] .feature-cards'));
+});
