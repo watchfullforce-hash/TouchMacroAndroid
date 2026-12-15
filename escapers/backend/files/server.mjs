@@ -73,7 +73,8 @@ const portalGroups=[
       [
         "/clan-analytics",
         "Clan analytics"
-      ]
+      ],
+      ["/hall-of-fame","Clan hall of fame"],["/member-dashboard","Clan member dashboard"],["/clan-achievements","Clan achievements"]
     ]
   },
   {
@@ -111,7 +112,8 @@ const portalGroups=[
       [
         "/weekly-reports",
         "Weekly reports"
-      ]
+      ],
+      ["/bossing-groups","Bossing group finder"],["/event-signups","Clan event sign-ups"],["/loot-split","Loot split calculator"],["/clan-goals","Clan goals"],["/clan-challenges","Clan challenges"],["/monthly-recap","Monthly clan recap"]
     ]
   },
   {
@@ -168,7 +170,8 @@ const portalGroups=[
       [
         "/server-statistics",
         "Server statistics & invites"
-      ]
+      ],
+      ["/suggestions","Suggestions board"],["/personal-reminders","Personal reminders"]
     ]
   },
   {
@@ -209,7 +212,7 @@ const portalGroups=[
       [
         "/feature-status",
         "Feature library"
-      ],
+      ], ["/feature-presets","Feature setup presets"],
       [
         "/setup-assistant",
         "Setup assistant"
@@ -372,7 +375,8 @@ const portalCss="<style>\n:root{color-scheme:dark;--canvas:#101114;--surface:#19
 
 const portalSidebarCss="<style>\n:root{--portal-side-width:258px;--portal-header-height:60px}\nhtml{scroll-padding-top:80px}\nbody.portal{background:#101114}\nbody.portal .portal-top-inner{max-width:none;height:var(--portal-header-height);padding:0 20px;gap:12px}\nbody.portal .portal-top{z-index:50}\nbody.portal .portal-menu-toggle{display:none;align-items:center;gap:7px;border:1px solid #3a3b41;background:#1c1d22;border-radius:9px;padding:8px 10px;min-height:38px;color:var(--ink)}\nbody.portal.portal-menu-ready .portal-menu-toggle{display:inline-flex}\nbody.portal .portal-menu-toggle:hover{background:#30281e;color:var(--gold)}\n.portal-menu-toggle svg{width:20px;height:20px;flex:none}\nbody.portal .portal-sidebar{position:fixed;z-index:40;top:var(--portal-header-height);bottom:0;left:0;width:var(--portal-side-width);background:#141519;border-right:1px solid #303137;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#44454d transparent}\n.portal-side-inner{padding:18px 13px 24px;min-height:100%;display:flex;flex-direction:column}\n.portal-side-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 9px 14px;color:#a8a9b0;font-size:.68rem;font-weight:750;letter-spacing:.12em}\n.portal-side-heading small{color:var(--gold);font-size:.68rem;font-weight:600}\n.portal-menu-search{margin:0 4px 16px}\n.portal-menu-search label{display:block;font-size:.73rem;color:var(--muted);margin:0 0 4px}\nbody.portal .portal-menu-search input{width:100%;min-height:40px;padding:8px 10px;background:#101114;border-color:#35363c}\n.portal-sidebar nav{display:grid;gap:4px}\nbody.portal .portal-side-link{display:flex;align-items:center;gap:9px;min-height:38px;border:1px solid transparent;background:transparent;color:#c0c0c7;padding:8px 10px;border-radius:7px;font-size:.83rem;font-weight:520;line-height:1.35;overflow-wrap:anywhere}\nbody.portal .portal-side-link:hover{background:#222329;color:var(--ink)}\nbody.portal .portal-side-link[aria-current=page]{color:var(--gold);background:#30271d;border-color:#59472e;font-weight:700}\nbody.portal .portal-side-link.portal-side-home{font-size:.92rem;font-weight:650;min-height:44px;margin-bottom:5px}\n.portal-side-home svg,.portal-side-group summary>svg:first-child{color:var(--gold);flex-shrink:0;width:19px;height:19px}\n.portal-side-group{margin:0;border:0;background:transparent}\n.portal-side-group summary{min-height:44px;display:flex;align-items:center;gap:10px;padding:9px 10px;cursor:pointer;list-style:none;border-radius:8px;color:#e5e4e2;font-size:.87rem;font-weight:680;line-height:1.3}\n.portal-side-group summary::-webkit-details-marker{display:none}\n.portal-side-group summary>span{flex:1;min-width:0}\n.portal-side-group summary:hover,.portal-side-group[open]>summary{background:#1f2025}\n.portal-side-group summary.portal-group-active{color:var(--gold)}\n.portal-chevron{flex:none;color:#92939c;transition:transform .15s ease}\n.portal-side-group[open] .portal-chevron{transform:rotate(90deg);color:var(--gold)}\n.portal-side-items{display:grid;gap:2px;margin:3px 0 5px 19px;padding:0 0 0 8px;border-left:1px solid #35363c}\n.portal-side-footer{margin-top:auto;padding:24px 9px 0;font-size:.72rem;color:#90919a}\n.portal-menu-empty{padding:0 10px}\n.portal-sidebar [hidden]{display:none!important}\nbody.portal .portal-backdrop{display:none}\nbody.portal.has-sidebar:not(.portal-menu-collapsed) main{margin-left:var(--portal-side-width);max-width:1270px;width:auto;margin-right:auto;padding:26px clamp(20px,3vw,42px) 36px}\nbody.portal.portal-menu-collapsed .portal-sidebar{display:none}\nbody.portal main{min-width:0}\nbody.portal .portal-welcome{align-items:center;margin:0 0 22px}\nbody.portal .portal-welcome h1{font-size:clamp(1.7rem,3vw,2.2rem);letter-spacing:-.04em}\nbody.portal .portal-crumb{margin:0 0 10px;font-size:.8rem}\nbody.portal .esc-summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin:12px 0}\nbody.portal .esc-stat{padding:17px;border-radius:10px}\nbody.portal .esc-stat strong{font-size:clamp(1.15rem,2vw,1.45rem)}\nbody.portal .esc-stat a{border:0;background:none;color:var(--gold);padding:0;font:inherit}\nbody.portal .esc-stat a:hover{text-decoration:underline}\nbody.portal .esc-data-note{margin-top:10px;font-size:.79rem}\nbody.portal .portal-dashboard-note{max-width:66ch;font-size:.9rem;margin-top:18px}\nbody.portal :where(.card,.b-panel,.si-entry){margin-bottom:10px}\nbody.portal .portal-shortcuts{display:none}\nbody.portal :where(summary){touch-action:manipulation}\nbody.portal .portal-skip{position:fixed;left:8px;top:8px;z-index:80;transform:translateY(-150%);background:var(--gold);color:var(--gold-text)}\nbody.portal .portal-skip:focus{transform:none}\n@media(max-width:860px){\n body.portal .portal-top-inner{padding:0 12px;gap:9px}\n body.portal .portal-menu-toggle{padding:8px;min-width:40px;justify-content:center}\n .portal-menu-toggle span{display:none}\n body.portal .portal-sidebar{position:static;width:auto;border-right:0;border-bottom:1px solid var(--line);max-height:65vh}\n body.portal .portal-sidebar .portal-side-inner{min-height:0}\n body.portal.portal-menu-ready .portal-sidebar{display:none;position:fixed;top:var(--portal-header-height);bottom:0;left:0;width:min(310px,calc(100vw - 34px));max-height:none;box-shadow:12px 0 40px #0006;border-right:1px solid var(--line)}\n body.portal.portal-menu-ready.portal-menu-open .portal-sidebar{display:block}\n body.portal.portal-menu-ready.portal-menu-open .portal-backdrop{display:block;position:fixed;z-index:35;inset:var(--portal-header-height) 0 0;background:#0009;border:0;border-radius:0;padding:0;width:100%;height:auto;min-height:0}\n body.portal.portal-menu-ready.portal-menu-open{overflow:hidden}\n body.portal.has-sidebar:not(.portal-menu-collapsed) main,body.portal main{margin:0 auto;width:auto;max-width:1120px;padding:18px 14px 30px}\n body.portal .portal-side-link{min-height:42px}\n body.portal .esc-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}\n body.portal .esc-stat{padding:13px}\n}\n@media(max-width:380px){body.portal .portal-brand{font-size:1rem;gap:6px}body.portal .portal-mark{width:27px;height:27px}body.portal .portal-account{max-width:42%}body.portal .portal-server{display:none}}\n@media(prefers-reduced-motion:reduce){.portal-chevron{transition:none}}\n\nbody.portal .portal-find-tool{display:none;align-items:center;gap:7px;background:#24262c;color:var(--ink);padding:8px 11px;border:1px solid var(--line);min-height:40px;font-size:.8rem}\nbody.portal.portal-menu-ready .portal-find-tool{display:inline-flex}\n.portal-find-tool svg{flex:none}\n.portal-menu-count{font-size:.75rem;margin:5px 0 0;color:var(--muted)}\nbody.portal .portal-member-nav{display:flex;gap:6px;max-width:1120px;margin:0 auto;padding:10px 14px 0}\nbody.portal .portal-member-nav a{flex:1;text-align:center;min-height:44px;display:grid;place-items:center;background:var(--surface);border-color:var(--line);font-size:.86rem}\nbody.portal .portal-member-nav a[aria-current=page]{background:#30281e;color:var(--gold);border-color:#705a34}\n@media(max-width:860px){body.portal .portal-find-tool{padding:8px;min-width:40px;justify-content:center}body.portal .portal-find-tool span{display:none}}\n@media(max-width:380px){body.portal .portal-top-inner{gap:6px}body.portal .portal-account{max-width:32%}}\n</style>";
 
-function portalMemberNav(ctx){if(!ctx||ctx.admin||!['/bingo','/my-profile','/staff-workspace'].includes(ctx.path)&&!ctx.path?.startsWith('/bingo/'))return '';const items=[['/bingo','Bingo boards'],['/my-profile','My profile']];if(ctx.path==='/staff-workspace')items.push(['/staff-workspace','Staff workspace']);return '<nav class="portal-member-nav" aria-label="Member navigation">'+items.map(([href,label])=>'<a href="'+href+'"'+((ctx.path===href||href==='/bingo'&&ctx.path.startsWith('/bingo/'))?' aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav>';}
+const clanExtraRoutes={"/bossing-groups":"groups","/event-signups":"signups","/loot-split":"splits","/clan-goals":"goals","/clan-challenges":"challenges","/suggestions":"suggestions","/hall-of-fame":"hall","/personal-reminders":"reminders","/member-dashboard":"memberhome","/clan-achievements":"achievements","/monthly-recap":"monthly"};
+function portalMemberNav(ctx){if(!ctx||ctx.admin||!['/bingo','/my-profile','/staff-workspace'].includes(ctx.path)&&!Object.hasOwn(clanExtraRoutes,ctx.path)&&!ctx.path?.startsWith('/bingo/'))return '';const items=[['/bingo','Bingo boards'],['/my-profile','My profile'],['/member-dashboard','Member dashboard']];if(ctx.path==='/staff-workspace')items.push(['/staff-workspace','Staff workspace']);return '<nav class="portal-member-nav" aria-label="Member navigation">'+items.map(([href,label])=>'<a href="'+href+'"'+((ctx.path===href||href==='/bingo'&&ctx.path.startsWith('/bingo/'))?' aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav>';}
 function portalPageTitle(ctx){if(!ctx)return 'Escapers Clan';const path=ctx.path;const label=path==='/'?'Dashboard':path==='/my-profile'?'My clan profile':path==='/staff-workspace'?'Staff workspace':portalGroups.flatMap(g=>g.items).find(i=>i[0]===path)?.[1]||(path?.startsWith('/bingo/')?'Bingo':null);return label?label+' · Escapers':'Escapers Clan';}
 
 const portalDesignCss="<style>\n:root{--canvas:#171a20;--surface:#20242c;--line:#363d4b;--ink:#f5f2eb;--muted:#bdc5d2;--gold:#efbd70;--gold-text:#211708;--portal-rail:#111419;--portal-field:#191d24;--portal-gold-wash:#3c3021;--portal-side-width:225px}\nbody.portal{background:var(--canvas);color:var(--ink)}\nbody.portal .portal-top,body.portal .portal-sidebar,body.portal .portal-bottom-nav{background:var(--portal-rail);border-color:var(--line)}\nbody.portal .portal-brand{font:700 1.35rem/1.1 Georgia,serif;letter-spacing:0}\nbody.portal .portal-mark,.portal-message-avatar{display:grid;place-items:center;background:var(--gold);color:var(--gold-text);font:700 1.25rem Georgia,serif;border:0;border-radius:7px 7px 12px 12px;width:31px;height:34px;flex:none}\nbody.portal .portal-side-link.portal-side-home{gap:9px;margin-bottom:4px}\n.portal-primary-nav{padding-bottom:10px;margin-bottom:9px;border-bottom:1px solid var(--line)}\nbody.portal .portal-side-link[aria-current=page],body.portal .portal-group-active{background:var(--portal-gold-wash);color:var(--gold)}\nbody.portal .portal-side-group>summary,body.portal .portal-side-link{border-radius:8px}\nbody.portal main{min-width:0}\nbody.portal main h1{font-size:clamp(1.75rem,4.2vw,2.55rem);letter-spacing:-.04em;line-height:1.12}\nbody.portal main .card,body.portal main .esc-feature{border-radius:12px;background:var(--surface);border-color:var(--line);color:var(--ink)}\nbody.portal main input:not([type=checkbox]):not([type=radio]),body.portal main select,body.portal main textarea{max-width:100%;background:var(--portal-field);border-color:var(--line);color:var(--ink)}\nbody.portal main input[type=checkbox],body.portal main input[type=radio]{accent-color:var(--gold)}\nbody.portal main :is(button,a,input,textarea,select,summary):focus-visible{outline:2px solid var(--gold);outline-offset:3px}\nbody.portal main .portal-action-primary{background:var(--gold);color:var(--gold-text);border:1px solid var(--gold);border-radius:8px;font-weight:750}\nbody.portal main .portal-action-primary:hover{text-decoration:underline}\nbody.portal main .portal-home-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;place-items:center start;padding:24px;margin:0 0 16px;background:#2b2821;border:1px solid #53462f;border-radius:14px}\n.portal-home-hero h2{font-size:clamp(1.4rem,3vw,1.9rem);margin:2px 0 5px}.portal-home-hero p{margin:0 0 12px}.portal-home-hero .portal-hero-label{display:block;color:var(--gold);font-weight:750;font-size:.7rem;letter-spacing:.13em}\n.portal-hero-board{display:grid;grid-template-columns:repeat(3,33px);gap:5px;transform:rotate(-3deg)}\n.portal-hero-board span{display:grid;place-items:center;height:33px;background:var(--surface);color:var(--gold);border:1px solid #554733;border-radius:6px}\n.portal-hero-board span:nth-child(odd){background:var(--portal-gold-wash)}\nbody.portal main .home-simple{max-width:none}\n.portal-home-upper{display:grid;grid-template-columns:1fr 1fr;gap:13px;align-items:start}\n.portal-home-activity ul{list-style:none;margin:0;padding:0}.portal-home-activity li{display:flex;align-items:flex-start;gap:10px;border-top:1px solid var(--line);padding:10px 0}.portal-home-activity li:before{content:'';width:7px;height:7px;margin-top:7px;background:#8dca9f;border-radius:50%;flex:none}.portal-home-activity li small{display:block;letter-spacing:0;color:var(--muted)}\nbody.portal main .portal-settings-split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:12px;align-items:start}\nbody.portal main .portal-settings-split .card{margin:0}\n.portal-message-box{display:flex;gap:10px;align-items:flex-start;background:var(--portal-field);padding:12px;border-radius:9px;border:1px solid var(--line)}\n.portal-message-box p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}\n.portal-preview-result{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}\n.portal-feature-link{margin-bottom:10px}\nbody.portal main .feature-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}\nbody.portal main .esc-feature .fs-info p{overflow-wrap:anywhere}\nbody.portal main .fs-filter{display:flex;flex-wrap:wrap;gap:9px;align-items:center}\nbody.portal main .fs-filter input[type=search]{flex:1 1 150px}\nbody.portal main .portal-filter-pills{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}\nbody.portal main .portal-filter-pills button{padding:6px 11px;min-height:34px;background:var(--surface);border:1px solid var(--line);border-radius:7px;color:var(--ink)}\nbody.portal main .portal-filter-pills button[aria-pressed=true]{background:var(--portal-gold-wash);color:var(--gold)}\n@media(max-width:660px){.portal-home-upper,body.portal main .portal-settings-split{grid-template-columns:minmax(0,1fr)}body.portal main .portal-home-hero{padding:16px;gap:10px}.portal-hero-board{grid-template-columns:repeat(3,22px)}.portal-hero-board span{height:22px;font-size:.78rem}}\n@media(pointer:coarse){body.portal main .portal-filter-pills button,body.portal main .portal-action-primary{min-height:44px}}\n</style>";
@@ -462,6 +466,7 @@ async function discord(path, token) {
 
 const managementSocket = '/var/lib/escapers-clan-events/manage.sock';
 const managementRoutes = new Map([
+  ...Object.entries(clanExtraRoutes).map(([path,kind])=>['tool-'+kind,path]),
   ['profile-osrs-config','/osrs-activity'],['profile-osrs-absence','/osrs-activity'],['profile-config','/member-profiles'],['profile-review','/member-profiles'],
   ['staff-policy-save','/staff-permissions'],['maintenance-backup','/backups'],['maintenance-validate','/backups'],['maintenance-test','/feature-tests'],
   ['rule-save','/automation-rules'],
@@ -506,7 +511,7 @@ const managementRoutes = new Map([
 
 function quickFeatureFormValid(action,fields){
   if(fields.quick!=='1'||!['0','1'].includes(fields.enabled))return false;
-  const simple=['automation-welcome','automation-goodbye','automation-role','automation-commands','automation-reaction-toggle','automation-spam','report-schedule','events-schedule','onboarding-save','recruit-intake','community-birthday','community-tickets','expansion-economy','expansion-invites','tool-loot','tool-giveaways','tool-messages','tool-stats'];
+  const simple=['automation-welcome','automation-goodbye','automation-role','automation-commands','automation-reaction-toggle','automation-spam','report-schedule','events-schedule','onboarding-save','recruit-intake','community-birthday','community-tickets','expansion-economy','expansion-invites','tool-loot','tool-giveaways','tool-messages','tool-stats',...Object.values(clanExtraRoutes).map(kind=>'tool-'+kind)];
   const scopes={'community-moderation':['words','raid'],'community-xp':['xp','rewards'],'expansion-voice':['rooms','tracking']};
   if(simple.includes(action))return Object.keys(fields).length===2;
   if(Object.hasOwn(scopes,action))return scopes[action].includes(fields.scope)&&Object.keys(fields).length===3;
@@ -538,7 +543,7 @@ async function sendManagement(token, action, fields) {
         let text='';
         for await (const data of response) {
           text+=data;
-          if (Buffer.byteLength(text)>(action==='profile-osrs-list'?131072:action.startsWith('profile-')?32768:2048)) throw Error('Invalid management response');
+          if (Buffer.byteLength(text)>(action.startsWith('clan-')?196608:action==='profile-osrs-list'?131072:action.startsWith('profile-')?32768:2048)) throw Error('Invalid management response');
         }
         const {message,data}=JSON.parse(text);
         if (typeof message !== 'string') throw Error('Invalid management message');
@@ -684,6 +689,7 @@ const server = http.createServer(async (req,res) => {
     const dashboardApi=url.pathname==='/api/dashboard-status';
     const staffRoute=url.pathname==='/staff-workspace';
     const profileRoute=url.pathname==='/my-profile';
+    const clanExtraRoute=Object.hasOwn(clanExtraRoutes,url.pathname);
     const ownerDownload=['/backup-download','/settings-export'].includes(url.pathname);
     const manageRoute = req.method === 'POST' && url.pathname === '/manage';
     const controlRoute = url.pathname === '/discord-controls';
@@ -691,7 +697,7 @@ const server = http.createServer(async (req,res) => {
     const websitePage = url.pathname === '/website-updates';
     const featureRoute = /^\/[a-z][a-z0-9-]{0,63}$/.test(url.pathname) &&
       !websitePage && url.pathname !== '/logout';
-    if (!profileRoute && !staffRoute && !dashboardApi && !updateRoute && !manageRoute && !controlRoute && !bingoRoute && (req.method !== 'GET' || (!featureRoute && !websitePage && url.pathname !== '/')))
+    if (!clanExtraRoute && !profileRoute && !staffRoute && !dashboardApi && !updateRoute && !manageRoute && !controlRoute && !bingoRoute && (req.method !== 'GET' || (!featureRoute && !websitePage && url.pathname !== '/')))
       return page(res,'Page not found',404);
 
     const session = sessions.get(sid);
@@ -749,6 +755,27 @@ const server = http.createServer(async (req,res) => {
     const guilds = await discord('/users/@me/guilds?limit=200',session.token);
     const guild = guilds.find(g => g.id === guildId);
     const owner = session.user.id === ownerId && guild?.owner === true;
+    if(clanExtraRoute){
+      if(!guild)return page(res,'Server membership required.',403);
+      const admin=hasPortalAdmin(guild),kind=clanExtraRoutes[url.pathname],feature=await websiteFeature();
+      res.portal={admin,owner,path:url.pathname,name:session.user.global_name||session.user.username,server:guild.name};
+      if(typeof feature.clanExtraPage!=='function')return page(res,'Update the website to use this tool.',503);
+      if(req.method==='POST'){
+        if(req.headers.origin!==origin||req.headers['content-type']?.split(';')[0]!=='application/x-www-form-urlencoded')return page(res,'Invalid clan request.',403);
+        const form=await readManagementForm(req);if(!form)return page(res,'Invalid form.',400);
+        const {csrf,action,...fields}=form;
+        if(typeof csrf!=='string'||!/^[a-f0-9]{64}$/.test(csrf)||!crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))return page(res,'Refresh and try again.',403);
+        if(!['clan-create','clan-join','clan-leave','clan-close','clan-progress','clan-split'].includes(action))return page(res,'Unknown clan action.',400);
+        let result;try{result=await sendManagement(session.token,action,{...fields,kind})}catch{result={ok:false,message:'Could not confirm change. Refresh before retrying.'}}
+        session.clanNotice={route:url.pathname,message:result.message};
+        if(action==='clan-split')session.clanSplit=result.ok?result.data:null;
+        return redirect(res,url.pathname);
+      }
+      if(req.method!=='GET')return page(res,'Method not allowed.',405);
+      let result;try{result=await sendManagement(session.token,'clan-read',{kind})}catch{result={ok:false,message:'Clan tools unavailable.'}}
+      const notice=session.clanNotice?.route===url.pathname?session.clanNotice:null;if(notice)delete session.clanNotice;
+      return feature.clanExtraPage({page:(html,status)=>page(res,html,status),esc,csrf:session.csrf,notice,result,kind,admin,split:kind==='splits'?session.clanSplit:null});
+    }
     if (updateRoute) {
       if (!owner) return json(res,403,{error:'The configured Discord server owner is required.'});
       if (req.method === 'GET') return json(res,200,updateStatus(updateDir));
@@ -826,7 +853,7 @@ const server = http.createServer(async (req,res) => {
       return json(res,200,typeof feature.dashboardStatus==='function'?await feature.dashboardStatus(guildId):{state:'unknown'});
     }
     if(!admin){
-      if(guild&&req.method==='GET'&&url.pathname==='/')return redirect(res,'/bingo');
+      if(guild&&req.method==='GET'&&url.pathname==='/')return redirect(res,'/member-dashboard');
       res.portal={admin:false,path:'/bingo',name:session.user.global_name||session.user.username};
       return page(res,'<h1>Bingo member access</h1><p>This area is restricted to Discord administrators. Your Bingo boards and leaderboards are available below.</p><a class="portal-primary" href="/bingo">Open Bingo</a>',403);
     }

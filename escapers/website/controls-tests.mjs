@@ -378,3 +378,16 @@ test('feature card hover is layout-safe, pointer-specific and reduced-motion acc
  assert.ok(html.includes('.feature-status-control{display:flex;align-items:center;gap:8px;flex-wrap:nowrap'));
  assert.ok(html.includes('.esc-feature[hidden]'));
 });
+
+test('clan tools are grouped, render persistent controls and show honest paused states',async()=>{
+ const {clanExtraPage}=await import('./feature.mjs');
+ const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+ const result={ok:true,data:{enabled:true,admin:false,items:[{id:3,title:'<Raid>',body:'Learner',name:'Host',status:'open',due:Date.now()+3600000,capacity:5,count:1,mine:0,owned:false}]}};
+ const dom=make(clanExtraPage({page:x=>x,esc,csrf:'token',kind:'groups',result}));
+ try{const d=dom.window.document,join=[...d.querySelectorAll('form')].find(f=>f.querySelector('[name=action]')?.value==='clan-join');assert.ok(join);assert.deepEqual(Object.fromEntries(new dom.window.FormData(join)),{csrf:'token',action:'clan-join',item:'3'});assert.ok(d.body.textContent.includes('<Raid>'));assert.ok(!d.querySelector('raid'));assert.ok(!d.querySelector('[name=kind]'));}finally{dom.window.close()}
+ const paused=clanExtraPage({page:x=>x,esc,kind:'groups',result:{ok:true,data:{enabled:false}}});assert.match(paused,/Feature paused/);assert.ok(!paused.includes('name="action"'));
+ const split=clanExtraPage({page:x=>x,esc,csrf:'token',kind:'splits',result:{ok:true,data:{enabled:true}},split:{split:{total:100,cost:10,players:4,each:22,net:90,remainder:2}}});assert.match(split,/22 GP/);assert.match(split,/2 GP remaining/);
+ const now=Date.now(),snapshot={schema:1,generated:now,featureSwitches:1,toolSwitches:{groups:true,signups:false,splits:true}};
+ const rows=featureStatusRows(snapshot,true,now);assert.equal(rows.find(r=>r.name==='Bossing group finder').state,'on');assert.equal(rows.find(r=>r.name==='Clan event sign-ups').state,'off');
+ const cards=make(renderFeatureCards({rows,snapshot,management:true,csrf:'token',esc}));try{const sw=[...cards.window.document.querySelectorAll('[role=switch]')].find(b=>b.getAttribute('aria-label')==='Bossing group finder');assert.deepEqual(Object.fromEntries(new cards.window.FormData(sw.form)),{csrf:'token',action:'tool-groups',quick:'1',enabled:'0'});}finally{cards.window.close()}
+});
