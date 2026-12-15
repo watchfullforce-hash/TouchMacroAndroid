@@ -403,7 +403,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.33';
+export const version = '0.1.34';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice,focusFeature}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
@@ -600,11 +600,69 @@ const featureCardsStyles='<style>'+[
  'body .esc-feature button.feature-switch[aria-checked=true]{background:#326b4c;border-color:#78b88f}',
  '.feature-switch::after{content:"";position:absolute;width:15px;height:15px;border-radius:50%;background:#fff5dd;top:4px;left:4px}',
  '.feature-switch[aria-checked=true]::after{left:21px}',
+ '.feature-preview{border-top:1px solid var(--line);padding-top:9px}',
+ '.feature-preview summary{font-weight:700;color:var(--gold);cursor:pointer}',
+ '.feature-preview p,.feature-result,.feature-setup{margin:5px 0 0;font-size:.84rem;line-height:1.45;overflow-wrap:anywhere}',
+ '.feature-preview-output{background:#181611;border:1px solid #473a27;border-left:3px solid #bd9754;border-radius:7px;padding:10px;margin-top:8px;white-space:pre-wrap}',
+ '.feature-result strong{color:var(--ink)}.feature-setup{color:#ebca83}.feature-fix{font-weight:700}',
  '.feature-switch:focus-visible{outline:2px solid #efc47c;outline-offset:3px}',
  '@media(pointer:coarse){body .esc-feature button.feature-switch{min-height:44px;height:44px}.feature-switch::after{top:13px}}'
 ].join('')+'</style>';
 
-export function renderFeatureCards({rows,snapshot,management,csrf,esc}){
+function cardSetup(key,snapshot,inventory,check){
+ const cards=snapshot?.featureCards;
+ const channel={welcome:snapshot?.automation?.welcome?.channel,spam:snapshot?.automation?.spam?.channel,weekly:snapshot?.weekly?.channel,bingo:cards?.bingo?.channel}[key];
+ if(check?.check==='missing')return check.detail;
+ if(key==='bingo'&&snapshot&&cards&&!cards.bingo)return 'Publish a Bingo board and choose its Discord channel.';
+ if(key==='bingo'&&cards?.bingo&&(!validId(channel)||!cards.bingo.discordEnabled))return 'Open the published board’s Discord settings and choose a channel.';
+ const perms=cards?.channelAccess?.[channel];
+ const required={welcome:['ViewChannel','SendMessages'],weekly:['ViewChannel','SendMessages','EmbedLinks'],bingo:['ViewChannel','SendMessages','ReadMessageHistory','EmbedLinks','AttachFiles'],spam:['ViewChannel','SendMessages']}[key];
+ const names={ViewChannel:'View Channel',SendMessages:'Send Messages',ReadMessageHistory:'Read Message History',EmbedLinks:'Embed Links',AttachFiles:'Attach Files'};
+ const missing=required.filter(permission=>perms?.[permission]===false).map(permission=>names[permission]);
+ if(key==='spam'&&snapshot?.automation?.spam?.mode==='timeout'&&inventory?.permissions?.some(p=>p.name==='Moderate Members'&&p.allowed===false))missing.push('Moderate Members');
+ const savedChannel=inventory?.channels?.find(ch=>ch.id===channel);
+ if(validId(channel)&&Array.isArray(inventory?.channels)&&(!savedChannel||![0,5].includes(savedChannel.type)))return 'The selected Discord channel is missing or is no longer a text channel.';
+ return missing.length?'Bot needs '+missing.join(', ')+(savedChannel?' for #'+savedChannel.name:' for the selected channel')+'.':'';
+}
+
+function cardPreview(key,snapshot,esc){
+ const preview=(label,body)=>'<details class="feature-preview"><summary>Preview</summary><p>'+label+'</p><div class="feature-preview-output">'+body+'</div></details>';
+ if(key==='welcome'){
+  const template=snapshot?.automation?.welcome?.message;
+  return preview(template?'Saved welcome message with example names.':'Example welcome message.',
+   esc(String(template||'Welcome {user} to {server}!').replace(/\{user\}|\{server\}/g,token=>token==='{user}'?'Example Member':'Escapers')));
+ }
+ if(key==='spam'){
+  const saved=snapshot?.automation?.spam;
+  const threshold=[5,6,8,10,12].includes(saved?.threshold)?saved.threshold:6;
+  const window=[5,8,10,15].includes(saved?.window)?saved.window:8;
+  const action=saved?.mode==='timeout'?'The bot applies a one-minute timeout when allowed.':'The bot posts a slow-down warning.';
+  return preview(saved?'From your saved anti-spam rule.':'Example anti-spam rule.',threshold+' messages within '+window+' seconds. '+action);
+ }
+ if(key==='weekly'){
+  const report=snapshot?.featureCards?.reportPreview;
+  return report?preview('Excerpt from your latest posted recap.', '<strong>'+esc(report.title)+'</strong><p>'+esc(report.description)+'</p>'+report.fields.map(f=>'<p><strong>'+esc(f.name)+'</strong><br>'+esc(f.value)+'</p>').join(''))
+   :preview('Example recap format.','<strong>Escapers Weekly Recap</strong><p>Clan loot, XP gains and bossing highlights appear here when those sections are enabled.</p>');
+ }
+ const board=snapshot?.featureCards?.bingo;
+ if(board&&/^[a-f0-9]{24}$/.test(board.id))return preview('Latest published board.', '<strong>'+esc(board.title)+'</strong><p>'+esc(board.size)+' × '+esc(board.size)+' · '+esc(board.teams)+' teams</p><a href="/bingo?event='+board.id+'">Open pictured board</a>');
+ return preview('Example Bingo post.','<strong>Clan Bingo</strong><p>A pictured board and a live Discord scoreboard for each team.</p>');
+}
+
+function cardResult(key,snapshot,esc){
+ let result=snapshot?.featureCards?.results?.[key];
+ if(!result&&key==='weekly'&&Array.isArray(snapshot?.reports)){
+  const latest=snapshot.reports.reduce((best,r)=>!best||r.created>best.created?r:best,null);
+  if(latest)result={result:'Report posted',at:latest.created,channel:latest.channel,message:latest.message};
+ }
+ const timestamp=result?.at;
+ const time=Number.isFinite(timestamp)&&timestamp>0&&timestamp<=Date.now()+30000?'<time datetime="'+new Date(timestamp).toISOString()+'">'+esc(date.format(timestamp))+' UK</time>':'';
+ const link=validId(snapshot?.guild)&&validId(result?.channel)&&validId(result?.message)?'<a href="https://discord.com/channels/'+snapshot.guild+'/'+result.channel+'/'+result.message+'">View Discord post</a>':'';
+ const errors=typeof result?.result==='string'&&result.result.toLowerCase().includes('failed');
+ return '<p class="feature-result"><strong>Last result</strong> · '+esc(result?.result||'No result recorded yet')+(time?' · '+time:'')+(link?' · '+link:errors?' · <a href="/diagnostics">View diagnostics</a>':'')+'</p>';
+}
+
+export function renderFeatureCards({rows,snapshot,inventory,management,csrf,esc}){
  const featured=[
   ['OSRS Bingo','▦',null],
   ['Welcome messages','✦','automation-welcome'],
@@ -613,15 +671,24 @@ export function renderFeatureCards({rows,snapshot,management,csrf,esc}){
  ];
  const labels={on:'Enabled',off:'Disabled',setup:'Needs setup',unknown:'Status unavailable',manual:'Per event / tool'};
  const known=new Map(featured.map(f=>[f[0],f]));
+ const checks=new Map(setupChecks(snapshot,inventory,true).map(row=>[row.name,row]));
  const renderCard=row=>{
   const [,symbol='·',action]=known.get(row.name)||[];
   const timeoutEnable=action==='automation-spam'&&snapshot?.automation?.spam?.mode==='timeout'&&row.state==='off';
-  const canSwitch=action&&management&&csrf&&(row.state==='on'||row.state==='off')&&!timeoutEnable;
+  const key={'OSRS Bingo':'bingo','Welcome messages':'welcome','Anti-spam':'spam','Weekly reports':'weekly'}[row.name];
+  const setup=key?cardSetup(key,snapshot,inventory,checks.get(row.name)):'';
+  const canSwitch=action&&management&&csrf&&(row.state==='on'||row.state==='off')&&!timeoutEnable&&(!setup||row.state==='on');
   const hidden=(name,value)=>'<input type="hidden" name="'+name+'" value="'+esc(value)+'">';
   const toggle=canSwitch?'<form class="feature-switch-form" method="post" action="/manage">'+hidden('csrf',csrf)+hidden('action',action)+hidden('quick','1')+hidden('enabled',row.state==='on'?'0':'1')+'<button class="feature-switch" type="submit" role="switch" aria-checked="'+(row.state==='on')+'" aria-label="'+esc(row.name)+'"></button></form>':'';
   const href={'automation-welcome':'/automation?feature=welcome#feature-welcome','automation-spam':'/automation?feature=spam#feature-spam','report-schedule':'/weekly-reports#management-settings'}[action]||row.path;
+  const boardId=snapshot?.featureCards?.bingo?.id;
+  const fixHref=key==='bingo'&&/^[a-f0-9]{24}$/.test(boardId)?'/bingo?event='+boardId+'&step=send':href;
   const detail=timeoutEnable?'Open Settings to enable automatic timeouts.':row.detail;
-  return '<article class="card esc-feature" data-feature-state="'+row.state+'"><div class="esc-feature-head">'+(action||known.has(row.name)?'<span class="esc-feature-icon" aria-hidden="true">'+symbol+'</span>':'')+'<div class="fs-info"><h3>'+esc(row.name)+'</h3><small>'+esc(detail)+'</small></div></div><div class="fs-actions">'+toggle+'<span class="fs-state '+row.state+'">'+labels[row.state]+(row.needsSetup?' · check setup':'')+'</span><a href="'+esc(href)+'" aria-label="'+esc((row.state==='manual'?'Open ':'Settings for ')+row.name)+'">'+(row.state==='manual'?'Open':'Settings')+'</a></div></article>';
+  const preview=key?cardPreview(key,snapshot,esc):'';
+  const result=key?cardResult(key,snapshot,esc):'';
+  const fix=setup?'<p class="feature-setup">'+esc(setup)+'</p>':'';
+  const label=setup?'Fix setup':row.state==='manual'?'Open':'Settings';
+  return '<article class="card esc-feature" data-feature-state="'+row.state+'"><div class="esc-feature-head">'+(action||known.has(row.name)?'<span class="esc-feature-icon" aria-hidden="true">'+symbol+'</span>':'')+'<div class="fs-info"><h3>'+esc(row.name)+'</h3><small>'+esc(detail)+'</small></div></div>'+fix+preview+result+'<div class="fs-actions">'+toggle+'<span class="fs-state '+row.state+'">'+labels[row.state]+(row.needsSetup?' · check setup':'')+'</span><a'+(setup?' class="feature-fix"':'')+' href="'+esc(setup?fixHref:href)+'" aria-label="'+esc(label+(label==='Open'?' ':' for ')+row.name)+'">'+label+'</a></div></article>';
  };
  const pinned=featured.map(([name])=>rows.find(row=>row.name===name)).filter(Boolean);
  const sections=new Map();
@@ -642,7 +709,7 @@ function featureStatusPage({page,esc,guild,owner=false,management,csrf,notice}){
  (notice?'<p class="fs-status-note" role="status">'+esc(notice.message)+'</p>':'')+
  (!management?'<p class="fs-status-note">Bot management is offline. Switches will return when it reconnects.</p>':'')+
  '<div class="fs-filter"><input id="feature-status-search" type="search" placeholder="Find a feature…" aria-label="Search feature status" maxlength="80" hidden><label for="feature-status-filter">Show features</label><select id="feature-status-filter" hidden><option value="all">All</option><option value="on">Enabled</option><option value="off">Disabled</option><option value="setup">Needs setup</option><option value="unknown">Unknown</option><option value="manual">Per event / tool</option></select><a href="/feature-status">Refresh</a></div><p id="feature-status-count" class="fs-count" role="status"></p>'+
- renderFeatureCards({rows,snapshot:d,management,csrf,esc})+
+ renderFeatureCards({rows,snapshot:d,inventory:readSnapshot('/var/lib/escapers-server-inventory/inventory.json',guild,Date.now(),720000),management,csrf,esc})+
  '<p id="feature-status-empty" hidden>No features match this filter.</p>';
  return page(theme+featureCardsStyles+shell('feature-status',html));
 }

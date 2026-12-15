@@ -28,6 +28,25 @@ test('feature cards send only the desired new state and respect feature visibili
  assert.equal(offline.window.document.querySelectorAll('[role=switch]').length,0);
  admin.window.close();offline.window.close();
 });
+test('feature previews escape saved data and show setup and delivery from the matching feature',()=>{
+ const now=Date.now(),guild='123456789012345678',channel='123456789012345679',message='123456789012345680';
+ const snapshot={schema:1,guild,generated:now,weekly:{enabled:1,channel},automation:{welcome:{enabled:false,channel,message:'Hi {user} <img src=x>'}},featureCards:{
+  results:{weekly:{result:'Report posted',at:now,channel,message}},channelAccess:{[channel]:{SendMessages:false}}
+ }};
+ const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+ const dom=make(renderFeatureCards({rows:featureStatusRows(snapshot,true,now),snapshot,inventory:{generated:now,roles:[],channels:[{id:channel,type:0,name:'reports'}]},management:true,csrf:'token',esc}));
+ const cards=Array.from(dom.window.document.querySelectorAll('.esc-feature'));
+ const card=name=>cards.find(c=>c.querySelector('h3').textContent===name);
+ const welcome=card('Welcome messages'),weekly=card('Weekly reports');
+ assert.match(welcome.querySelector('.feature-preview-output').textContent,/Hi Example Member <img src=x>/);
+ assert.equal(welcome.querySelector('img'),null);
+ assert.equal(welcome.querySelector('[role=switch]'),null);
+ assert.match(weekly.querySelector('.feature-setup').textContent,/Send Messages for #reports/);
+ assert.equal(weekly.querySelector('.feature-fix').getAttribute('href'),'/weekly-reports#management-settings');
+ assert.equal(weekly.querySelector('.feature-result a').getAttribute('href'),'https://discord.com/channels/'+guild+'/'+channel+'/'+message);
+ assert.equal(weekly.querySelector('[role=switch]').getAttribute('aria-checked'),'true');
+ dom.window.close();
+});
 test('switch changes exactly one submitted field and never auto-submits',()=>{const dom=make(wrap('community-xp',binary('enabled')+confirm));const w=dom.window,d=w.document,form=d.querySelector('form'),sw=d.querySelector('[role="switch"]');let submitted=0;form.addEventListener('submit',e=>{submitted++;e.preventDefault()});assert.equal(sw.checked,false);assert.equal(sw.closest('label').control,sw);d.querySelector('.portal-toggle-track').click();assert.deepEqual(new w.FormData(form).getAll('enabled'),['1']);assert.equal(submitted,0);assert.match(d.querySelector('.portal-save-note').textContent,/Unsaved/);sw.click();assert.deepEqual(new w.FormData(form).getAll('enabled'),['0']);assert.equal(submitted,0);dom.window.close()});
 test('checkboxes preserve independent settings and acknowledgement sends existing confirmation value',()=>{const dom=make(wrap('expansion-voice',binary('enabled',1)+binary('track')+confirm));const w=dom.window,d=w.document,form=d.querySelector('form'),check=d.querySelector('.portal-checkbox-wrap input'),ack=d.querySelector('.portal-acknowledge input');assert.equal(form.checkValidity(),false);check.click();ack.click();assert.equal(form.checkValidity(),true);const data=new w.FormData(form);assert.deepEqual(data.getAll('enabled'),['1']);assert.deepEqual(data.getAll('track'),['1']);assert.deepEqual(data.getAll('confirm'),['CONFIRM']);ack.click();assert.equal(form.checkValidity(),false);dom.window.close()});
 test('typed confirmation retained for deletion, acceptance, publication and moderation',()=>{for(const action of ['recruit-accept','rule-delete','onboarding-save','community-moderation','community-embed','bingo-delete']){const dom=make(wrap(action,confirm,action.startsWith('bingo')?'/bingo':'/manage'));assert.equal(dom.window.document.querySelector('.portal-acknowledge'),null);assert.equal(dom.window.document.querySelector('[name="confirm"]').required,true);dom.window.close()}});
