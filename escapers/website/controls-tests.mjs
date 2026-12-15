@@ -437,3 +437,25 @@ test('live feature fragment requires a fresh matching guild snapshot and retains
  assert.equal(featureSwitchCards({...args,guild:id}),null);
  assert.equal(featureSwitchCards({...args,now:now+181000}),null);
 });
+
+test('dashboard promotes Discord Editor for owner and retains safe admin navigation',async()=>{
+ const {dashboard,routes}=await import('./feature.mjs');
+ const snapshot={featureCards:{results:{bingo:{result:'Published',at:Date.now()}}}};
+ for(const owner of [true,false]){
+  const dom=make(dashboard({owner,snapshot}),false),d=dom.window.document;
+  try{
+   const hero=d.querySelector('.portal-home-hero');
+   assert.equal(hero.querySelector('h2').textContent,owner?'Discord Editor':'Discord Server');
+   assert.equal(hero.querySelector('.portal-action-primary').getAttribute('href'),owner?'/discord-editor':'/discord-hub');
+   assert.equal(!!hero.querySelector('a[href="/discord-editor?tab=templates"]'),owner);
+   assert.equal(d.querySelector('.home-actions a[href="/bingo"]'),null);
+   assert.equal(d.querySelector('.portal-home-activity a[href="/bingo"]'),null);
+   assert.ok(d.querySelector('.home-actions a[href="/feature-status"]'));
+   assert.ok(d.querySelector('.home-more a[href="/events-hub"]'));
+   assert.ok(d.querySelector('#dashboard-live'));
+   if(!owner)assert.equal(d.querySelector('a[href="/discord-editor"]'),null);
+  }finally{dom.window.close()}
+ }
+ const events=routes['/events-hub']({page:x=>x,owner:true});
+ assert.match(events,/href="\/bingo"/);
+});
