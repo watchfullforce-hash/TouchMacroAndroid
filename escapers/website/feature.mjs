@@ -414,7 +414,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.35';
+export const version = '0.1.37';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice,focusFeature,reader=fs.readFileSync}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
