@@ -64,7 +64,7 @@ test('custom template selection creates only selected items and requires a new p
  assert.equal(f.roles.length,3);
 });
 test('editor offers eight presets and a progressive selection interface',async()=>{
- assert.equal(editorTemplates.length,8);assert.deepEqual(editorTemplates,displayed);
+ assert.equal(editorTemplates.length,11);assert.deepEqual(editorTemplates,displayed);
  const f=fixture(),r=await f.run('editor-read',{template:'events'}),page=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data:r.data},tab:'templates',template:'events'});
  assert.match(page,/CUSTOMISE YOUR TEMPLATE/);assert.match(page,/data-de-choice="0"/);assert.match(page,/Clear selection/);
  assert.match(page,/Clan Recruitment/);assert.match(page,/Minimal Starter/);assert.match(page,/Find a template/);
@@ -102,4 +102,18 @@ test('batch arrangement validates all moves before writing and publishes one req
  const result=await f.run('editor-publish-layout',fields([[x,b,y],[y,a,'']]));
  assert.match(result,/Discord confirmed/);assert.equal(f.writes.length,1);
  assert.equal(f.channels.find(c=>c.id===x).parent_id,b);assert.equal(f.channels.find(c=>c.id===y).parent_id,a);
+});
+
+test('portable design preview is read-only and applies additive safe objects only',async()=>{
+ const f=fixture(),design=JSON.stringify({schema:1,name:'My design',categories:[['My category',[['general',0]]]],roles:[['Member','#abcdef']]});
+ const result=await f.run('editor-preview-design',{design});assert.equal(f.writes.length,0);assert.equal(result.data.plan.steps.length,3);
+ const invalid=JSON.stringify({...JSON.parse(design),roles:[['Admin','#abcdef','8']]});
+ await assert.rejects(f.run('editor-preview-design',{design:invalid}),/Invalid role/);
+ await assert.rejects(f.run('editor-apply-design',{design,fingerprint:result.data.plan.fingerprint,confirm:'CONFIRM'},bot),/owner/);
+ const applied=await f.run('editor-apply-design',{design,fingerprint:result.data.plan.fingerprint,confirm:'CONFIRM'});
+ assert.equal(applied.data.completed,3);assert.equal(f.writes.find(w=>w.path.endsWith('/roles')).body.permissions,'0');
+ const after=await f.run('editor-preview-design',{design});assert.equal(after.data.plan.steps.length,0);
+ const page=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data:result.data},tab:'designs'});
+ assert.match(page,/Review imported design/);assert.match(page,/Apply design/);assert.match(page,/Save layout reference/);
+ const health=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data:result.data},tab:'setup'});assert.match(health,/Server health checklist/);assert.match(health,/Nothing is deleted automatically/);
 });
