@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
-import {featureStatusRows,renderFeatureCards} from './feature.mjs';
+import {featureStatusRows,renderFeatureCards,routes as featureRoutes} from './feature.mjs';
 const require=createRequire(import.meta.url);
 const {JSDOM}=require(process.env.ESCAPERS_UI_DEPS+'/node_modules/jsdom');
 const source=fs.readFileSync(new URL('../backend/files/server.mjs',import.meta.url),'utf8');
@@ -12,6 +12,33 @@ const make=(html,openPanels=true)=>{const dom=new JSDOM('<main>'+html+'</main>',
 const wrap=(action,fields,path='/manage')=>'<form method="post" action="'+path+'"><input type="hidden" name="action" value="'+action+'"><input type="hidden" name="csrf" value="token">'+fields+'<button type="submit">Save</button></form>';
 const binary=(name,value=0)=>'<label>Feature <select name="'+name+'"><option value="0"'+(value===0?' selected':'')+'>Disabled</option><option value="1"'+(value===1?' selected':'')+'>Enabled</option></select></label>';
 const confirm='<label>Type CONFIRM<input name="confirm" required pattern="CONFIRM"></label>';
+test('redesigned feature library combines category, text, and status filters',()=>{
+ const now=Date.now(),snapshot={generated:now,schema:1,weekly:{enabled:1}};
+ const controls='<input id="feature-status-search" type="search" hidden><select id="feature-status-filter" hidden><option value="all">All</option><option value="on">Enabled</option></select><button data-feature-category-pick="Clan" hidden>Clan</button><p id="feature-status-count"></p>';
+ const dom=make(controls+renderFeatureCards({rows:featureStatusRows(snapshot,false,now),snapshot,esc:String}));
+ const w=dom.window,d=w.document;
+ d.querySelector('[data-feature-category-pick]').click();
+ assert.ok([...d.querySelectorAll('[data-feature-state]:not([hidden])')].every(row=>row.dataset.featureCategory==='Clan'));
+ const search=d.querySelector('input[type=search]'),status=d.querySelector('select');
+ search.value='reports';search.dispatchEvent(new w.Event('input'));
+ status.value='on';status.dispatchEvent(new w.Event('change'));
+ assert.deepEqual([...d.querySelectorAll('[data-feature-state]:not([hidden]) h3')].map(h=>h.textContent),['Weekly reports']);
+ dom.window.close();
+});
+test('focused Welcome settings previews edits and preserves the existing submit fields',()=>{
+ const guild='123456789012345678',channel='123456789012345679';
+ const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+ const reader=path=>JSON.stringify(path.endsWith('/admin.json')?{guild,automation:{welcome:{channel,enabled:true,message:'Hi {user} at {server}'}}}:{guild,channels:[{id:channel,type:0,name:'welcome'}],roles:[]});
+ const html=featureRoutes['/automation']({page:x=>x,owner:true,guild,esc,reader,csrf:'token',management:true,focusFeature:'welcome'});
+ const dom=make(html),w=dom.window,d=w.document;
+ assert.match(d.querySelector('[data-portal-template-preview]').textContent,/Hi Example Member at Escapers/);
+ const input=d.querySelector('[name=message]');
+ input.value='<hello> {user}';input.dispatchEvent(new w.Event('input',{bubbles:true}));
+ assert.equal(d.querySelector('[data-portal-template-preview]').textContent,'<hello> Example Member');
+ assert.deepEqual(Object.fromEntries(new w.FormData(input.form)),{csrf:'token',action:'automation-welcome',channel,enabled:'1',message:'<hello> {user}'});
+ assert.equal(d.querySelector('[data-portal-template-preview]').children.length,0);
+ dom.window.close();
+});
 test('feature cards send only the desired new state and respect feature visibility and setup',()=>{
  const id='123456789012345678',now=Date.now();
  const snapshot={schema:1,generated:now,weekly:{enabled:1,channel:id},automation:{welcome:{enabled:false,channel:id,message:'Hi'},spam:{enabled:false,channel:id,mode:'timeout'}}};

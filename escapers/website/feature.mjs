@@ -170,7 +170,7 @@ const sectionIcons = {
 };
 const groups=[{"key":"clan-hub","title":"Clan Members","icon":"◆","desc":"Manage recruitment, linked RuneScape names and recorded member activity.","items":["member-profiles","osrs-activity","recruitment","clan-analytics"]},{"key":"events-hub","title":"Events & Bingo","icon":"▦","desc":"Competitions, boards, event schedules and recorded loot.","items":["bingo","event-calendar","clan-events","giveaways","loot-tracker","member-insights","weekly-reports"]},{"key":"discord-hub","title":"Discord Server","icon":"◇","desc":"Manage Discord members, channels and roles.","items":["discord-members","discord-roles","discord-channels","discord-controls"]},{"key":"community-hub","title":"Community","icon":"◉","desc":"Messages, polls, support tickets, levels and server statistics.","items":["announcements","support-tickets","community-tools","voice-tools","server-statistics"]},{"key":"automation-hub","title":"Automation & Safety","icon":"⚡","desc":"Configure automated messages, rules and server protection.","items":["automation","automation-rules","moderation-tools","discord-moderation"]},{"key":"administration-hub","title":"Settings & Access","icon":"⚙","desc":"Switch features on or off and configure roles and access.","items":["feature-status","setup-assistant","settings","staff-permissions"]},{"key":"maintenance-hub","title":"System & Maintenance","icon":"＋","desc":"Check health, investigate problems, manage backups and install updates.","items":["notifications","system-health","diagnostics","feature-tests","backups","audit-log","website-updates"]}];
 const extraAreas=[
- ['event-calendar','Event Calendar','Upcoming competitions, giveaways and announcements'],['clan-analytics','Clan Analytics','Recorded activity, loot, growth and recruitment'],['member-profiles','Member Profiles & Promotions','Link usernames and review activity and promotion requirements'],['osrs-activity','OSRS Player Activity (WOM)','Full linked WOM group roster, XP gains, boss kills and inactivity review'],['feature-status','Bot Features','See enabled, disabled and unconfigured features in one place'],
+ ['event-calendar','Event Calendar','Upcoming competitions, giveaways and announcements'],['clan-analytics','Clan Analytics','Recorded activity, loot, growth and recruitment'],['member-profiles','Member Profiles & Promotions','Link usernames and review activity and promotion requirements'],['osrs-activity','OSRS Player Activity (WOM)','Full linked WOM group roster, XP gains, boss kills and inactivity review'],['feature-status','Feature Library','See enabled, disabled and unconfigured features in one place'],
  ['notifications','Notifications','Current issues and setup warnings'],['diagnostics','Error Centre','Service checks and copyable diagnostics'],['setup-assistant','Setup Assistant','Check permissions and missing settings'],['feature-tests','Feature Tests','Preview and send safe test messages'],['backups','Backup & Recovery','Create and download database backups · Owner only'],['staff-permissions','Staff Permissions','Restrict website management by Discord role · Owner only'],
  ['automation-rules','Automation Rules','When an event happens, send a message'],
  ['voice-tools','Voice Rooms','Temporary voice rooms and voice activity'],
@@ -253,7 +253,18 @@ function liveOverview(health){
 
 
 const homeCss='<style>.home-simple{max-width:780px;margin:0 auto}.home-simple .dash-live{margin-bottom:8px;padding:10px 12px}.home-simple .dash-live-note{margin:4px 0 16px}.home-simple h2{font-size:1.05rem;margin:0 0 10px}.home-simple .home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 18px}.home-simple .home-action{display:flex;gap:10px;align-items:center;min-width:0;min-height:68px;padding:12px!important;border:1px solid var(--line);background:var(--surface);border-radius:10px;text-align:left;color:var(--ink)}.home-action>span:nth-child(2){min-width:0;flex:1;overflow-wrap:anywhere}.home-action strong,.home-action small{display:block;line-height:1.3}.home-action small{font-size:.76rem;font-weight:400;color:var(--muted);margin-top:4px}.home-symbol{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:8px;background:#30281e;color:var(--gold);font-size:1.05rem}.home-next{font-size:1.05rem;color:var(--gold)}.home-attention{padding:12px!important;margin:0 0 16px!important}.home-attention .home-attention-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.home-attention-head h2{margin:0}.home-attention-head a,.home-more a{font-size:.82rem;padding:7px 10px!important}.home-attention p{font-size:.86rem;margin:8px 0}.home-attention .home-issue{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:9px 0}.home-issue a{font-size:.83rem;padding:5px 8px!important}.home-issue strong{font-size:.86rem}.home-more summary{cursor:pointer;padding:8px 0;font-size:.86rem;color:var(--muted)}.home-more nav{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.home-simple .home-note{font-size:.78rem;color:var(--muted);margin:0 0 10px}@media(max-width:460px){.home-simple .home-action{padding:9px!important;gap:7px;min-height:64px}.home-symbol{flex-basis:26px;width:26px;height:26px;font-size:.9rem}.home-action strong{font-size:.9rem}.home-next{display:none}.home-simple .dash-members .esc-stat{padding:9px 7px}.home-simple .dash-members .esc-stat span{font-size:.73rem}}@media(max-width:320px){.home-simple .home-actions{grid-template-columns:1fr}}</style>';
-export function dashboard({owner=false,health,production,guild,pending=homePendingApplications(guild)}={}){
+
+function dashboardActivity(snapshot,esc){
+ const results=snapshot?.featureCards?.results;
+ const rows=[['Bingo',results?.bingo,'/bingo'],['Weekly reports',results?.weekly,'/weekly-reports']]
+  .filter(([,result])=>result&&typeof result.result==='string'&&Number.isFinite(result.at)&&result.at>0&&result.at<=Date.now()+30000)
+  .sort((a,b)=>b[1].at-a[1].at);
+ return '<section class="card portal-home-activity"><h2>Recent activity</h2>'+
+  (rows.length?'<ul>'+rows.map(([feature,result,href])=>'<li><div><a href="'+href+'">'+esc(feature)+'</a><small>'+esc(result.result)+' · '+esc(date.format(result.at))+' UK</small></div></li>').join('')+'</ul>':'<p>No recent deliveries recorded.</p>')+'</section>';
+}
+const dashboardHero='<section class="portal-home-hero"><div><span class="portal-hero-label">EVENTS &amp; BINGO</span><h2>Clan Bingo</h2><p>Manage pictured boards and track team progress.</p><a class="portal-action-primary" href="/events-hub">Explore event tools <span aria-hidden="true">→</span></a></div><div class="portal-hero-board" aria-hidden="true"><span>✓</span><span>◆</span><span>✓</span><span>✦</span><span>✓</span><span>◇</span><span>◆</span><span>◇</span><span>✦</span></div></section>';
+
+export function dashboard({owner=false,health,production,guild,pending=homePendingApplications(guild),snapshot=guild?readSnapshot('/var/lib/escapers-clan-events/admin.json',guild):null}={}){
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const checked=Array.isArray(production)&&production.length>0;
  const rows=checked?production:[];
@@ -266,7 +277,7 @@ export function dashboard({owner=false,health,production,guild,pending=homePendi
  const issue=alerts[0],destination=issue&&validPaths.has(issue.path)&&(!ownerTools.has(issue.path.slice(1))||owner)?issue.path:'/notifications';
  const attention='<section class="card home-attention"><div class="home-attention-head"><h2>Needs attention</h2><a href="/notifications">View checks</a></div>'+(checked?(alerts.length?'<p><strong>'+alerts.length+' '+(alerts.length===1?'issue':'issues')+' to review</strong></p><div class="home-issue"><strong>'+esc(issue.name)+'</strong><a href="'+esc(destination)+'">Open</a></div>':'<p>No errors or warnings in the current checks.</p>')+(unverified?'<p class="home-note">'+unverified+' '+(unverified===1?'check not verified':'checks not verified')+' · view checks for details.</p>':''):'<p class="home-note">System checks are not available yet.</p>')+(count!==null&&pending>0?'<div class="home-issue"><strong>'+esc(count)+' pending '+(pending===1?'application':'applications')+'</strong><a href="/recruitment">Review</a></div>':'')+'</section>';
  const more='<details class="home-more"><summary>More tools</summary><nav aria-label="All management sections">'+groups.map(g=>'<a href="/'+g.key+'">'+esc(g.title)+'</a>').join('')+'</nav><p class="home-note">All features are also available from the side menu.</p></details>';
- return theme+dashboardLiveCss+homeCss+shell('','<div id="escapers-sections" class="home-simple">'+liveOverview(health)+actions+attention+more+'</div>');
+ return theme+dashboardLiveCss+homeCss+shell('','<div id="escapers-sections" class="home-simple">'+dashboardHero+liveOverview(health)+actions+'<div class="portal-home-upper">'+attention+dashboardActivity(snapshot,esc)+'</div>'+more+'</div>');
 }
 
 const date = new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'});
@@ -403,12 +414,12 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.34';
+export const version = '0.1.35';
 
-function automationPage({page,esc,owner,guild,csrf,management,notice,focusFeature}){
+function automationPage({page,esc,owner,guild,csrf,management,notice,focusFeature,reader=fs.readFileSync}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
  let a,s;
- try{const d=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));if(d.guild!==guild)throw Error();a=d.automation;s=JSON.parse(fs.readFileSync('/var/lib/escapers-server-inventory/inventory.json','utf8'));if(s.guild!==guild||!a)throw Error()}catch{return page(theme+shell('automation','<h1>Automation</h1><p>Waiting for the updated bot and inventory snapshot. Refresh after the bot update.</p>'))}
+ try{const d=JSON.parse(reader('/var/lib/escapers-clan-events/admin.json','utf8'));if(d.guild!==guild)throw Error();a=d.automation;s=JSON.parse(reader('/var/lib/escapers-server-inventory/inventory.json','utf8'));if(s.guild!==guild||!a)throw Error()}catch{return page(theme+shell('automation','<h1>Automation</h1><p>Waiting for the updated bot and inventory snapshot. Refresh after the bot update.</p>'))}
  const id=v=>typeof v==='string'&&/^\d{17,20}$/.test(v);
  const opts=(xs,selected)=>xs.map(([v,t])=>'<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(t)+'</option>').join('');
  const channels=[['','Select a channel'],...s.channels.filter(c=>id(c.id)&&[0,5].includes(c.type)).map(c=>[c.id,c.name])];
@@ -423,6 +434,15 @@ function automationPage({page,esc,owner,guild,csrf,management,notice,focusFeatur
  const text='<style>.auto-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}.auto-card form{display:grid;gap:10px;margin:12px 0}.auto-card label{display:grid;gap:5px;font-size:.88rem;color:var(--muted)}.auto-card textarea,.auto-card input,.auto-card select{width:100%;background:#101012;color:#eee;border:1px solid #625038;padding:10px;border-radius:8px;font:inherit}.auto-card button{background:var(--gold);color:var(--gold-text)}.auto-command{border-top:1px solid var(--line);padding-top:12px}.auto-command p{overflow-wrap:anywhere}</style><h1>Automation</h1><p>Choose a feature to configure it. Messages do not ping users. Use {user} and {server} in message templates.</p>'+(notice?'<p role="status">'+esc(notice.message)+'</p>':'');
  if(!management||typeof csrf!=='string'||!csrf)return page(theme+shell('automation',text+'<p>Waiting for the authorised bot connection.</p>'));
  const noticeCard=(kind,title)=>card(title,form('automation-'+kind,enabled(a[kind].enabled)+choice('channel','Channel',channels,a[kind].channel)+message('message','Message',a[kind].message),'Save '+kind));
+ if(focusFeature==='welcome'||focusFeature==='goodbye'){
+  const kind=focusFeature,item=a[kind],title=kind==='welcome'?'Welcome messages':'Goodbye messages';
+  const sample=String(item.message||'').replace(/\{user\}|\{server\}/g,key=>key==='{user}'?'Example Member':'Escapers');
+  const config=form('automation-'+kind,enabled(item.enabled)+choice('channel','Channel',channels,item.channel)+message('message','Message',item.message)+'<p>Use {user} for the member and {server} for your server.</p>','Save settings');
+  const html='<a class="portal-feature-link" href="/feature-status">‹ Feature library</a><h1>'+title+'</h1><p>Edit the message Escapers sends in Discord.</p>'+(notice?noticeHtml(notice,esc):'')+
+   '<div class="portal-settings-split" data-portal-template><section class="card auto-card"><h2>Configuration</h2>'+config+'</section><section class="card"><h2>Preview</h2><div class="portal-message-box"><span class="portal-message-avatar" aria-hidden="true">E</span><div><strong>Escapers Bot</strong><p data-portal-template-preview>'+esc(sample)+'</p></div></div>'+
+   '<div class="portal-preview-result"><h3>Delivery status</h3><a href="/feature-status">View last result in the feature library</a></div></section></div><p><a href="/automation">All automation settings</a></p>';
+  return page(theme+shell('automation',html));
+ }
  const cmds=a.commands.items.map(c=>'<div class="auto-command"><strong>!'+esc(c.trigger)+'</strong><p>'+esc(c.response)+'</p>'+form('automation-command-delete','<input type="hidden" name="trigger" value="'+esc(c.trigger)+'"><label>Type CONFIRM<input name="confirm" required pattern="CONFIRM"></label>','Remove command')+'</div>').join('');
 
  const reactions=a.reactions||{enabled:false,items:[]},spam=a.spam||{enabled:false,channel:'',threshold:6,window:8,mode:'warn'};
@@ -688,7 +708,7 @@ export function renderFeatureCards({rows,snapshot,inventory,management,csrf,esc}
   const result=key?cardResult(key,snapshot,esc):'';
   const fix=setup?'<p class="feature-setup">'+esc(setup)+'</p>':'';
   const label=setup?'Fix setup':row.state==='manual'?'Open':'Settings';
-  return '<article class="card esc-feature" data-feature-state="'+row.state+'"><div class="esc-feature-head">'+(action||known.has(row.name)?'<span class="esc-feature-icon" aria-hidden="true">'+symbol+'</span>':'')+'<div class="fs-info"><h3>'+esc(row.name)+'</h3><small>'+esc(detail)+'</small></div></div>'+fix+preview+result+'<div class="fs-actions">'+toggle+'<span class="fs-state '+row.state+'">'+labels[row.state]+(row.needsSetup?' · check setup':'')+'</span><a'+(setup?' class="feature-fix"':'')+' href="'+esc(setup?fixHref:href)+'" aria-label="'+esc(label+(label==='Open'?' ':' for ')+row.name)+'">'+label+'</a></div></article>';
+  return '<article class="card esc-feature" data-feature-state="'+row.state+'" data-feature-category="'+esc(row.group)+'"><div class="esc-feature-head">'+(action||known.has(row.name)?'<span class="esc-feature-icon" aria-hidden="true">'+symbol+'</span>':'')+'<div class="fs-info"><h3>'+esc(row.name)+'</h3><small>'+esc(detail)+'</small></div></div>'+fix+preview+result+'<div class="fs-actions">'+toggle+'<span class="fs-state '+row.state+'">'+labels[row.state]+(row.needsSetup?' · check setup':'')+'</span><a'+(setup?' class="feature-fix"':'')+' href="'+esc(setup?fixHref:href)+'" aria-label="'+esc(label+(label==='Open'?' ':' for ')+row.name)+'">'+label+'</a></div></article>';
  };
  const pinned=featured.map(([name])=>rows.find(row=>row.name===name)).filter(Boolean);
  const sections=new Map();
@@ -705,11 +725,13 @@ function featureStatusPage({page,esc,guild,owner=false,management,csrf,notice}){
  let d=null;
  try{const x=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));if(x.guild===guild&&x.schema===1)d=x}catch{}
  const rows=featureStatusRows(d,owner);
- const html='<h1>Bot features</h1><p>Use a switch to enable or pause a configured feature. Open Settings to choose channels and fine-tune how it works.</p>'+
+ const categories=['all',...new Set(rows.map(row=>row.group))];
+ const categoryButtons='<div class="portal-filter-pills" role="group" aria-label="Feature categories">'+categories.map(category=>'<button type="button" data-feature-category-pick="'+esc(category)+'" aria-pressed="'+(category==='all')+'" hidden>'+esc(category==='all'?'All categories':category)+'</button>').join('')+'</div>';
+ const html='<h1>Feature library</h1><p>Find, enable, and configure your Discord tools.</p>'+
  (notice?'<p class="fs-status-note" role="status">'+esc(notice.message)+'</p>':'')+
  (!management?'<p class="fs-status-note">Bot management is offline. Switches will return when it reconnects.</p>':'')+
  '<div class="fs-filter"><input id="feature-status-search" type="search" placeholder="Find a feature…" aria-label="Search feature status" maxlength="80" hidden><label for="feature-status-filter">Show features</label><select id="feature-status-filter" hidden><option value="all">All</option><option value="on">Enabled</option><option value="off">Disabled</option><option value="setup">Needs setup</option><option value="unknown">Unknown</option><option value="manual">Per event / tool</option></select><a href="/feature-status">Refresh</a></div><p id="feature-status-count" class="fs-count" role="status"></p>'+
- renderFeatureCards({rows,snapshot:d,inventory:readSnapshot('/var/lib/escapers-server-inventory/inventory.json',guild,Date.now(),720000),management,csrf,esc})+
+ categoryButtons+renderFeatureCards({rows,snapshot:d,inventory:readSnapshot('/var/lib/escapers-server-inventory/inventory.json',guild,Date.now(),720000),management,csrf,esc})+
  '<p id="feature-status-empty" hidden>No features match this filter.</p>';
  return page(theme+featureCardsStyles+shell('feature-status',html));
 }
