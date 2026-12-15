@@ -45,6 +45,8 @@ test('clan boards persist, reject forged fields, enforce capacity and private re
   assert.equal((await call(b,'clan-read',{kind:'reminders'})).data.items.length,1);
   mod.stop();mod=createClanExtras(deps);
   assert.equal((await call(c,'clan-read',{kind:'groups'})).data.items[0].mine,1);
+  assert.deepEqual((await call(c,'clan-read',{kind:'groups'})).data.items[0].participants,['Test']);
+  await assert.rejects(call(b,'clan-read',{kind:'monthly'}),/Administrator/);
   setToolEnabled(db,guild,'groups',false);await assert.rejects(call(c,'clan-join',{kind:'groups',item:String(row.id)}),/paused/);
   assert.deepEqual(calculateLootSplit('100','10','4'),{total:100,cost:10,net:90,players:4,each:22,remainder:2});
   assert.throws(()=>calculateLootSplit('100','101','4'));
