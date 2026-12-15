@@ -50,3 +50,21 @@ test('editor renders escaped names, safe templates, named controls and owner-onl
  const roles=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data},tab:'roles'});assert.match(roles,/Protected, managed or above the bot/);assert.doesNotMatch(roles,/name="role" value="123456789012345681"/);
  const layout=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data},tab:'layout'});assert.match(layout,/Add category/);assert.match(layout,/Add channel/);assert.match(layout,/No category/);
 });
+
+test('custom template selection creates only selected items and requires a new parent category',async()=>{
+ const f=fixture(),p=(await f.run('editor-read',{template:'osrs'})).data.plan;
+ const fields={template:'osrs',fingerprint:p.fingerprint,confirm:'CONFIRM'};
+ const category=p.steps.findIndex(s=>s.kind==='category'),child=p.steps.findIndex(s=>s.kind==='channel'),role=p.steps.findIndex(s=>s.kind==='role');
+ for(const selection of ['',String(child),'999',role+','+role])await assert.rejects(f.run('editor-apply-selection',{...fields,selection}));
+ assert.equal(f.writes.length,0);
+ const result=await f.run('editor-apply-selection',{...fields,selection:[category,child,role].join(',')});
+ assert.equal(result.data.completed,3);assert.equal(f.writes.length,3);
+ assert.equal(f.channels.length,2);assert.equal(f.channels[1].parent_id,f.channels[0].id);
+ assert.equal(f.roles.length,3);
+});
+test('editor offers eight presets and a progressive selection interface',async()=>{
+ assert.equal(editorTemplates.length,8);assert.deepEqual(editorTemplates,displayed);
+ const f=fixture(),r=await f.run('editor-read',{template:'events'}),page=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data:r.data},tab:'templates',template:'events'});
+ assert.match(page,/CUSTOMISE YOUR TEMPLATE/);assert.match(page,/data-de-choice="0"/);assert.match(page,/Clear selection/);
+ assert.match(page,/Clan Recruitment/);assert.match(page,/Minimal Starter/);assert.match(page,/Find a template/);
+});

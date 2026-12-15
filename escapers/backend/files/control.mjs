@@ -11,10 +11,11 @@ const elevated=[1,2,3,4,5,7,13,17,19,22,23,24,27,28,29,30,33,34,40,41,43,44,48,5
 const sensitive=bits=>elevated.some(n=>(bits&(1n<<BigInt(n)))!==0n);
 const clean=(v,min,max)=>typeof v==='string'&&v.length>=min&&v.length<=max&&!/[\x00-\x1f\x7f]/.test(v);
 const ordinaryBits=["6","9","10","11","14","15","16","18","20","21","25","26","31","35","36","37","38","42"];
-export const editorTemplates=[{"id":"osrs","name":"OSRS Clan","description":"Welcome, clan chat, events and bossing.","categories":[["START HERE",[["welcome",0],["rules",0]]],["CLAN",[["general",0],["clan-events",0]]],["PVM",[["loot-drops",0],["bossing",2]]]],"roles":[["Clan Member","#d6ae64"],["Recruit","#7ea889"]]},{"id":"pvm","name":"PvM & Raids","description":"Find teams, share drops and coordinate raids.","categories":[["PVM HUB",[["raid-finder",0],["loot-splits",0],["boss-guides",0]]],["VOICE",[["Raids 1",2],["Raids 2",2]]]],"roles":[["Raider","#b18ae0"],["Learner","#79b4d0"]]},{"id":"gaming","name":"Gaming Community","description":"A simple gaming server with LFG and voice rooms.","categories":[["WELCOME",[["welcome",0],["announcements",0]]],["GAMING",[["general",0],["looking-for-group",0],["Gaming",2]]]],"roles":[["Gamer","#79aee4"],["Regular","#8cc69b"]]},{"id":"friends","name":"Friends & Chill","description":"A small, relaxed community without unnecessary channels.","categories":[["HANGOUT",[["general",0],["memes",0],["Chill",2]]],["GAMES",[["gaming",0],["Gaming",2]]]],"roles":[["Friend","#e0a5b8"]]},{"id":"community","name":"Creator Community","description":"Updates, discussion and community ideas.","categories":[["INFORMATION",[["welcome",0],["announcements",0]]],["COMMUNITY",[["general",0],["suggestions",0],["Hangout",2]]]],"roles":[["Supporter","#d4af66"],["Member","#82b7d6"]]}];
+export const editorTemplates=[{"id":"osrs","name":"OSRS Clan","description":"Welcome, clan chat, events and bossing.","categories":[["START HERE",[["welcome",0],["rules",0]]],["CLAN",[["general",0],["clan-events",0]]],["PVM",[["loot-drops",0],["bossing",2]]]],"roles":[["Clan Member","#d6ae64"],["Recruit","#7ea889"]]},{"id":"pvm","name":"PvM & Raids","description":"Find teams, share drops and coordinate raids.","categories":[["PVM HUB",[["raid-finder",0],["loot-splits",0],["boss-guides",0]]],["VOICE",[["Raids 1",2],["Raids 2",2]]]],"roles":[["Raider","#b18ae0"],["Learner","#79b4d0"]]},{"id":"gaming","name":"Gaming Community","description":"A simple gaming server with LFG and voice rooms.","categories":[["WELCOME",[["welcome",0],["announcements",0]]],["GAMING",[["general",0],["looking-for-group",0],["Gaming",2]]]],"roles":[["Gamer","#79aee4"],["Regular","#8cc69b"]]},{"id":"friends","name":"Friends & Chill","description":"A small, relaxed community without unnecessary channels.","categories":[["HANGOUT",[["general",0],["memes",0],["Chill",2]]],["GAMES",[["gaming",0],["Gaming",2]]]],"roles":[["Friend","#e0a5b8"]]},{"id":"community","name":"Creator Community","description":"Updates, discussion and community ideas.","categories":[["INFORMATION",[["welcome",0],["announcements",0]]],["COMMUNITY",[["general",0],["suggestions",0],["Hangout",2]]]],"roles":[["Supporter","#d4af66"],["Member","#82b7d6"]]},{"id":"recruitment","name":"Clan Recruitment","description":"An application and new-member welcome area.","categories":[["JOIN THE CLAN",[["welcome",0],["how-to-join",0],["clan-information",0],["questions",0]]]],"roles":[["Guest","#9299a8"],["Verified","#71b8b0"],["Recruit","#7ea889"]]},{"id":"events","name":"Events & Bingo","description":"Dedicated competition spaces and group voice chat.","categories":[["EVENTS",[["event-calendar",0],["event-signups",0],["bingo-board",0],["event-results",0],["Event Chat",2]]]],"roles":[["Event Participant","#dcac61"]]},{"id":"minimal","name":"Minimal Starter","description":"A tidy starting point with just three channels.","categories":[["COMMUNITY",[["general",0],["announcements",0],["General Voice",2]]]],"roles":[]}];
 const actions={
  'editor-read':{fields:['template']},
  'editor-apply':{fields:['template','fingerprint'],confirm:true},
+ 'editor-apply-selection':{fields:['template','fingerprint','selection'],confirm:true},
  'editor-name':{fields:['name'],permission:5},
  'nickname':{fields:['member','nickname'],permission:27},
  'role-add':{fields:['member','role'],permission:28},
@@ -28,6 +29,7 @@ const actions={
  'channel-rename':{fields:['channel','name'],permission:4},
  'channel-edit':{fields:['channel','name','topic','slowmode','nsfw'],permission:4},
  'channel-move':{fields:['channel','parent'],permission:4,confirm:true},
+ 'editor-channel-move':{fields:['channel','parent'],permission:4,confirm:true},
  'channel-position':{fields:['channel','position'],permission:4,confirm:true},
  'voice-edit':{fields:['channel','name','limit'],permission:4},
  'timeout':{fields:['member','minutes'],permission:40,confirm:true},
@@ -99,6 +101,7 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
  const memberPath=g+'/members/'+fields.member;
  switch(action){
  case 'editor-read':
+ case 'editor-apply-selection':
  case 'editor-apply':{
   requireIt(fields.template===''||editorTemplates.some(t=>t.id===fields.template),'Choose a known template.');
   const channels=await call(g+'/channels');
@@ -115,6 +118,15 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
    }};
   }
   requireIt(plan&&/^[a-f0-9]{64}$/.test(fields.fingerprint)&&plan.fingerprint===fields.fingerprint,'Server layout changed since preview. Review the template again.');
+  if(action==='editor-apply-selection'){
+   requireIt(/^\d{1,3}(,\d{1,3})*$/.test(fields.selection)&&fields.selection.length<=1600,'Choose at least one template item.');
+   const chosen=fields.selection.split(',').map(Number);
+   requireIt(new Set(chosen).size===chosen.length&&chosen.every(i=>i>=0&&i<plan.steps.length),'Invalid template selection.');
+   const steps=plan.steps.filter((_,i)=>chosen.includes(i));
+   const categories=new Set([...plan.parents.map(([name])=>name),...steps.filter(s=>s.kind==='category').map(s=>s.name)]);
+   requireIt(steps.every(s=>s.kind!=='channel'||categories.has(s.category)),'Select the parent category for every new channel.');
+   plan.steps=steps;
+  }
   requireIt(plan.steps.length>0,'Everything in this template is already present or blocked.');
   requireIt(!plan.steps.some(x=>x.kind!=='role')||canChannels,'Bot needs Manage Channels.');
   requireIt(!plan.steps.some(x=>x.kind==='role')||canRoles,'Bot needs Manage Roles.');
@@ -202,11 +214,13 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
   requireIt(c.guild_id===guild&&c.type===0,'These settings are supported for text channels only.');
   await call('/channels/'+fields.channel,'PATCH',{name:fields.name.trim(),topic:fields.topic||null,rate_limit_per_user:Number(fields.slowmode),nsfw:fields.nsfw==='1'},reason);break;
  }
+ case 'editor-channel-move':
  case 'channel-move':{
   requireIt(id(fields.channel)&&(fields.parent===''||id(fields.parent)),'Invalid channel or category.');
   const c=await call('/channels/'+fields.channel);
   requireIt(c.guild_id===guild&&[0,2].includes(c.type),'Only text and voice channels in this server can be moved.');
-  if(fields.parent){const parent=await call('/channels/'+fields.parent);requireIt(parent.guild_id===guild&&parent.type===4,'Destination category must belong to this server.');}
+  if(action==='editor-channel-move')requireIt(!(c.permission_overwrites||[]).length,'Channels with custom access must be moved directly in Discord.');
+  if(fields.parent){const parent=await call('/channels/'+fields.parent);requireIt(parent.guild_id===guild&&parent.type===4,'Destination category must belong to this server.');if(action==='editor-channel-move')requireIt(!(parent.permission_overwrites||[]).length,'Categories with custom access must be managed directly in Discord.');}
   await call(g+'/channels','PATCH',[{id:c.id,parent_id:fields.parent||null,lock_permissions:false}],reason);break;
  }
  case 'channel-position':{
