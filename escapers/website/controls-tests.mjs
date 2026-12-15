@@ -459,3 +459,26 @@ test('dashboard promotes Discord Editor for owner and retains safe admin navigat
  const events=routes['/events-hub']({page:x=>x,owner:true});
  assert.match(events,/href="\/bingo"/);
 });
+
+test('arrange layout supports drag, select fallback and local undo',async()=>{
+ const {renderDiscordEditor}=await import('../backend/files/server-controls.mjs');
+ const id=n=>'123456789012345'+n,a=id(720),b=id(721),x=id(722),y=id(723);
+ const data={name:'Clan',guild:id(719),canChannels:true,canRoles:true,canName:true,layoutFingerprint:'a'.repeat(64),roles:[],channels:[
+ {id:a,name:'First',type:4,parent:'',position:0,overwrites:0},{id:b,name:'Second',type:4,parent:'',position:1,overwrites:0},
+ {id:x,name:'general',type:0,parent:a,position:0,overwrites:0},{id:y,name:'events',type:0,parent:b,position:1,overwrites:0}
+ ]};
+ const dom=make(renderDiscordEditor({csrf:'token',esc:String,result:{ok:true,data},tab:'arrange'}),false),w=dom.window,d=w.document;
+ try{
+ const q=s=>d.querySelector(s),board=q('[data-ar-board]'),src=q('[data-ar-source-select]'),target=q('[data-ar-target-select]'),save=q('.ar-save button'),undo=q('[data-ar-undo]');
+ assert.ok(board.hasAttribute('data-ready'));assert.equal(save.disabled,true);
+ src.value=x;src.dispatchEvent(new w.Event('change'));
+ target.value=[...target.options].find(o=>o.textContent==='Before events · Second').value;target.dispatchEvent(new w.Event('change'));q('[data-ar-preview]').click();
+ assert.equal(q('[data-ar-item="'+x+'"]').closest('[data-ar-category]').dataset.arCategory,b);
+ assert.equal(save.disabled,false);assert.equal(q('.ar-save [name=parent]').value,b);assert.equal(q('.ar-save [name=before]').value,y);
+ undo.click();assert.equal(q('[data-ar-item="'+x+'"]').closest('[data-ar-category]').dataset.arCategory,a);assert.equal(save.disabled,true);
+ const fire=(el,type)=>el.dispatchEvent(new w.Event(type,{bubbles:true,cancelable:true}));
+ fire(q('[data-ar-source="'+x+'"]'),'dragstart');fire(q('[data-ar-before="'+y+'"]'),'dragover');fire(q('[data-ar-before="'+y+'"]'),'drop');
+ assert.equal(q('.ar-save [name=channel]').value,x);assert.equal(save.disabled,false);assert.equal(q('[data-ar-item="'+x+'"]').closest('[data-ar-category]').dataset.arCategory,b);
+ undo.click();assert.equal(save.disabled,true);
+ }finally{dom.window.close()}
+});

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {execute,editorTemplates,editorPlan} from '../backend/files/control.mjs';
+import {execute,editorTemplates,editorPlan,layoutFingerprint,arrangePlan,arrangementConfirmed} from '../backend/files/control.mjs';
 import {renderDiscordEditor,editorTemplates as displayed} from '../backend/files/server-controls.mjs';
 const guild='123456789012345678',owner='123456789012345679',bot='123456789012345680',role='123456789012345681';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,6 +13,7 @@ function fixture(){
   writes.push({path,method,body});if(failAt===writes.length)throw Error('Failure');
   if(method==='POST'&&path===g+'/channels'){const r={...body,id:'123456789012345'+(++n),guild_id:guild,position:n,permission_overwrites:[]};channels.push(r);return r}
   if(method==='POST'&&path===g+'/roles'){const r={...body,id:'123456789012345'+(++n),position:1};roles.push(r);return r}
+  if(method==='PATCH'&&path===g+'/channels'){for(const p of body){const c=channels.find(c=>c.id===p.id);if(!c)throw Error('Missing channel');c.position=p.position;if(Object.hasOwn(p,'parent_id'))c.parent_id=p.parent_id}return null}
   throw Error('Unexpected write');
  };
  return {channels,roles,writes,failAt:v=>{failAt=v},run:(action,fields,actor=owner)=>execute({action,fields,actor,owner,guild,call})};
@@ -67,4 +68,27 @@ test('editor offers eight presets and a progressive selection interface',async()
  const f=fixture(),r=await f.run('editor-read',{template:'events'}),page=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data:r.data},tab:'templates',template:'events'});
  assert.match(page,/CUSTOMISE YOUR TEMPLATE/);assert.match(page,/data-de-choice="0"/);assert.match(page,/Clear selection/);
  assert.match(page,/Clan Recruitment/);assert.match(page,/Minimal Starter/);assert.match(page,/Find a template/);
+});
+
+test('arrange checks stale state, custom access, channel type and confirms saved order',async()=>{
+ const f=fixture(),id=n=>'123456789012345'+n;
+ const [a,b,x,y,z,voice]=[710,711,712,713,714,715].map(id);
+ f.channels.push(...[
+  {id:a,type:4,name:'First',position:0},{id:b,type:4,name:'Second',position:1},
+  {id:x,type:0,name:'x',position:0,parent_id:a},{id:y,type:0,name:'y',position:1,parent_id:a},
+  {id:z,type:0,name:'z',position:2,parent_id:b},{id:voice,type:2,name:'voice',position:0,parent_id:b}
+ ].map(c=>({...c,guild_id:guild,permission_overwrites:[]})));
+ const fields=(channel,parent,before)=>({channel,parent,before,fingerprint:layoutFingerprint(f.channels,guild),confirm:'CONFIRM'});
+ const draft=fields(y,b,z);
+ await assert.rejects(f.run('editor-arrange',draft,bot),/owner/);
+ await assert.rejects(f.run('editor-arrange',fields(a,b,'')),/nested/);
+ await assert.rejects(f.run('editor-arrange',fields(y,b,voice)),/same channel kind/);
+ assert.equal(f.writes.length,0);
+ const plan=arrangePlan(f.channels,guild,draft);assert.equal(plan.patch.filter(p=>Object.hasOwn(p,'parent_id')).length,1);assert.equal(plan.patch.find(p=>p.id===y).lock_permissions,false);
+ const result=await f.run('editor-arrange',draft);assert.match(result,/Discord confirmed/);assert.ok(arrangementConfirmed(f.channels,plan,y));
+ await assert.rejects(f.run('editor-arrange',draft),/changed since preview/);
+ f.channels.find(c=>c.id===a).permission_overwrites=[{id:guild,type:0,allow:'0',deny:'1024'}];
+ await assert.rejects(f.run('editor-arrange',fields(x,b,'')),/custom access/);
+ const catPlan=arrangePlan(f.channels,guild,fields(b,'',a));assert.equal(catPlan.lane,'category');
+ await f.run('editor-arrange',fields(b,'',a));assert.ok(arrangementConfirmed(f.channels,catPlan,b));
 });

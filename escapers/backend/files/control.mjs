@@ -30,6 +30,7 @@ const actions={
  'channel-edit':{fields:['channel','name','topic','slowmode','nsfw'],permission:4},
  'channel-move':{fields:['channel','parent'],permission:4,confirm:true},
  'editor-channel-move':{fields:['channel','parent'],permission:4,confirm:true},
+ 'editor-arrange':{fields:['channel','parent','before','fingerprint'],permission:4,confirm:true},
  'channel-position':{fields:['channel','position'],permission:4,confirm:true},
  'voice-edit':{fields:['channel','name','limit'],permission:4},
  'timeout':{fields:['member','minutes'],permission:40,confirm:true},
@@ -63,6 +64,52 @@ export function editorPlan({template,channels,roles,guild}){
  const fingerprint=createHash('sha256').update(JSON.stringify({guild,template:template.id,steps,parents,existing,blocked})).digest('hex');
  return {template:template.id,steps,existing,blocked,parents,fingerprint};
 }
+
+// Arrange only known Discord channel sorting buckets; permissions never sync.
+export const layoutLane=type=>type===4?'category':[0,5,15,16].includes(type)?'text':[2,13].includes(type)?'voice':'other';
+const layoutSort=(a,b)=>a.position-b.position||a.id.length-b.id.length||a.id.localeCompare(b.id);
+export function layoutFingerprint(channels,guild){
+ const rows=channels.map(c=>[c.id,c.type,c.parent_id||'',c.position,c.name,(c.permission_overwrites||[]).map(o=>[o.id,o.type,String(o.allow),String(o.deny)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]).sort((a,b)=>a[0].localeCompare(b[0]));
+ return createHash('sha256').update(JSON.stringify([guild,rows])).digest('hex');
+}
+export function arrangePlan(channels,guild,fields){
+ requireIt(Array.isArray(channels)&&channels.length<=500&&channels.every(c=>id(c.id)&&c.guild_id===guild&&Number.isInteger(c.position)&&c.position>=0),'Server layout could not be verified.');
+ const byId=new Map(channels.map(c=>[c.id,c]));
+ requireIt(byId.size===channels.length,'Duplicate channel IDs.');
+ requireIt(/^[a-f0-9]{64}$/.test(fields.fingerprint)&&layoutFingerprint(channels,guild)===fields.fingerprint,'Server layout changed since preview. Refresh before moving anything.');
+ const source=byId.get(fields.channel),parent=fields.parent?byId.get(fields.parent):null,before=fields.before?byId.get(fields.before):null;
+ requireIt(source&&[0,2,4].includes(source.type),'Only ordinary text, voice and category channels can be arranged.');
+ const lane=layoutLane(source.type),oldParent=source.parent_id||'',newParent=fields.parent;
+ requireIt(newParent===''||parent?.type===4,'Choose a valid destination category.');
+ requireIt(source.type!==4||newParent==='','Categories cannot be nested.');
+ requireIt(fields.before===''||before&&before.id!==source.id&&layoutLane(before.type)===lane&&(before.parent_id||'')===newParent,'Choose a destination of the same channel kind.');
+ if(oldParent!==newParent){
+  requireIt(source.type!==4&&!(source.permission_overwrites||[]).length&&!(byId.get(oldParent)?.permission_overwrites||[]).length&&!(parent?.permission_overwrites||[]).length,'Channels or categories with custom access must be moved directly in Discord.');
+  requireIt(!parent||channels.filter(c=>c.parent_id===parent.id).length<50,'This category already has 50 channels.');
+ }
+ const sorted=channels.filter(c=>layoutLane(c.type)===lane).sort(layoutSort);
+ const peers=sorted.filter(c=>(c.parent_id||'')===newParent&&c.id!==source.id);
+ const expected=peers.map(c=>c.id);
+ expected.splice(before?expected.indexOf(before.id):expected.length,0,source.id);
+ const oldPeers=sorted.filter(c=>(c.parent_id||'')===oldParent).map(c=>c.id);
+ if(oldParent===newParent&&JSON.stringify(oldPeers)===JSON.stringify(expected))return {patch:[],expected,lane,parent:newParent};
+ const reordered=sorted.filter(c=>c.id!==source.id),last=peers.at(-1);
+ const at=before?reordered.findIndex(c=>c.id===before.id):last?reordered.findIndex(c=>c.id===last.id)+1:reordered.length;
+ reordered.splice(at,0,source);
+ const distinct=new Set(sorted.map(c=>c.position)).size===sorted.length;
+ const slots=distinct?sorted.map(c=>c.position):sorted.map((_,i)=>i);
+ const patch=reordered.flatMap((c,i)=>{
+  const moved=c.id===source.id&&oldParent!==newParent;
+  if(c.position===slots[i]&&!moved)return [];
+  return [{id:c.id,position:slots[i],...(moved?{parent_id:newParent||null,lock_permissions:false}:{})}];
+ });
+ return {patch,expected,lane,parent:newParent};
+}
+export function arrangementConfirmed(channels,plan,source){
+ const current=channels.find(c=>c.id===source);
+ return !!current&&(current.parent_id||'')===plan.parent&&JSON.stringify(channels.filter(c=>layoutLane(c.type)===plan.lane&&(c.parent_id||'')===plan.parent).sort(layoutSort).map(c=>c.id))===JSON.stringify(plan.expected);
+}
+
 export async function execute({action,fields,actor,owner,guild,call,now=Date.now()}){
  requireIt(id(actor)&&id(owner)&&id(guild)&&actor===owner,'Configured server owner required.');
  requireIt(Object.hasOwn(actions,action),'Unknown action.');
@@ -111,7 +158,7 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
   const plan=template?editorPlan({template,channels,roles,guild}):null;
   if(action==='editor-read'){
    return {message:'Live server layout loaded.',data:{
-    name:String(server.name).slice(0,100),guild,canChannels,canRoles,canName:permission(bits(own),5),
+    name:String(server.name).slice(0,100),guild,canChannels,canRoles,canName:permission(bits(own),5),layoutFingerprint:layoutFingerprint(channels,guild),
     channels:channels.map(c=>({id:c.id,name:String(c.name).slice(0,100),type:c.type,parent:c.parent_id||'',position:c.position,topic:String(c.topic||'').slice(0,1024),slowmode:c.rate_limit_per_user||0,nsfw:!!c.nsfw,limit:c.user_limit||0,overwrites:(c.permission_overwrites||[]).length})),
     roles:roles.map(r=>({id:r.id,name:String(r.name).slice(0,100),color:'#'+(Number(r.color)||0).toString(16).padStart(6,'0'),hoist:!!r.hoist,mentionable:!!r.mentionable,position:r.position,editable:r.id!==guild&&!r.managed&&r.position<botTop&&!sensitive(BigInt(r.permissions))&&canRoles})),
     plan
@@ -150,6 +197,14 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
    }catch(e){return {message:'Template stopped after '+completed+' of '+plan.steps.length+' confirmed additions. '+(e instanceof Refused?e.message:'Discord did not confirm the next change.')+' Review the live layout and preview again before retrying.',data:{partial:true,completed,total:plan.steps.length}}}
   }
   return {message:'Template applied: '+completed+' additions. Existing channels, messages, roles and permissions were not changed.',data:{completed,total:completed}};
+ }
+ case 'editor-arrange':{
+  const channels=await call(g+'/channels'),plan=arrangePlan(channels,guild,fields);
+  if(!plan.patch.length)return 'Layout already matches your preview.';
+  await call(g+'/channels','PATCH',plan.patch,reason);
+  const after=await call(g+'/channels');
+  if(!Array.isArray(after)||!arrangementConfirmed(after,plan,fields.channel))return {message:'Discord accepted the request, but the exact layout could not be confirmed. Review the live layout before trying again.',data:{partial:true}};
+  return 'Layout saved. Discord confirmed the new order. Channel permissions were not changed.';
  }
  case 'editor-name':
   requireIt(clean(fields.name.trim(),2,100),'Server name must be 2–100 characters.');
