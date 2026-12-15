@@ -414,7 +414,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.38';
+export const version = '0.1.39';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice,focusFeature,reader=fs.readFileSync}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
@@ -621,23 +621,28 @@ export function featureStatusRows(d,owner=false,now=Date.now()){
  return result;
 }
 const featureCardsStyles='<style>'+[
- 'body.portal main [data-feature-group]{margin:22px 0 28px;min-width:0}',
- 'body.portal main [data-feature-group]>h2{font-size:1.05rem;margin:0 0 12px;letter-spacing:.01em}',
- 'body.portal main [data-feature-group] .feature-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px;margin:0;align-items:stretch}',
- 'body.portal main [data-feature-quick] .feature-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));align-items:start}',
+ 'body.portal main [data-feature-group]{margin:26px 0 32px;min-width:0;container-type:inline-size}',
+ 'body.portal main [data-feature-group]>h2{display:flex;align-items:center;gap:12px;font-size:1.05rem;margin:0 0 14px;letter-spacing:.015em}body.portal main [data-feature-group]>h2::after{content:"";height:1px;background:var(--line);flex:1;min-width:0}',
+ 'body.portal main [data-feature-group] .feature-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px;margin:0;align-items:stretch}',
+ 'body.portal main [data-feature-quick] .feature-cards{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}',
  'body.portal main [data-feature-group] .esc-feature[hidden],body.portal main [data-feature-group][hidden]{display:none!important}',
- 'body.portal main [data-feature-group] .esc-feature{min-width:0;margin:0;padding:16px;display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:12px}',
- 'body.portal main [data-feature-quick] .esc-feature{min-height:220px}',
- '.esc-feature-head{display:flex;gap:11px;align-items:flex-start;min-width:0}',
+ 'body.portal main [data-feature-group] .esc-feature{box-sizing:border-box;position:relative;min-width:0;min-height:172px;margin:0;padding:17px;display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 3px 12px #0003;transition:transform 160ms ease,box-shadow 160ms ease,border-color 160ms ease,background-color 160ms ease}',
+ 'body.portal main [data-feature-quick] .esc-feature{min-height:238px}',
+ 'body.portal main [data-feature-group] .esc-feature:focus-within{border-color:var(--gold);box-shadow:0 0 0 1px #d6ac6555,0 8px 20px #0004;z-index:1}',
+ '@media(hover:hover) and (pointer:fine){body.portal main [data-feature-group] .esc-feature:hover{transform:translateY(-4px);border-color:var(--gold);background:color-mix(in srgb,var(--surface) 94%,var(--gold));box-shadow:0 12px 28px #0006,0 0 0 1px #d6ac6540;z-index:2}body.portal main [data-feature-group] .esc-feature:hover .esc-feature-icon{border-color:var(--gold);color:#ffdb96}}',
+ '@media(prefers-reduced-motion:reduce){body.portal main [data-feature-group] .esc-feature,body.portal main [data-feature-group] .esc-feature:hover{transition:none;transform:none}}',
+ '@container (max-width:680px){body.portal main [data-feature-quick] .feature-cards{grid-template-columns:minmax(0,1fr)}body.portal main [data-feature-quick] .esc-feature{min-height:0}}',
+ '.esc-feature-head{display:flex;gap:12px;align-items:flex-start;min-width:0}',
  'body.portal main .esc-feature .fs-info{min-width:0;flex:1}',
- 'body.portal main .esc-feature .fs-info h3{font-size:1rem;line-height:1.35;margin:0 0 5px;color:var(--ink);overflow-wrap:anywhere}',
- 'body.portal main .esc-feature .fs-info small{display:block;margin:0;color:var(--muted);font-size:.82rem;line-height:1.5;letter-spacing:0;overflow-wrap:anywhere}',
+ 'body.portal main .esc-feature .fs-info h3{font-size:1rem;line-height:1.35;margin:0 0 6px;color:var(--ink);overflow-wrap:anywhere}',
+ 'body.portal main .esc-feature .fs-info small{display:block;margin:0;color:var(--muted);font-size:.85rem;line-height:1.5;letter-spacing:0;overflow-wrap:anywhere}',
  '.esc-feature-icon{background:#3c3021;color:var(--gold);border:1px solid #57462a;border-radius:9px;font-size:1.15rem;width:36px;height:36px;flex:none;display:grid;place-items:center}',
- 'body.portal main [data-feature-group] .esc-feature .fs-actions{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;max-width:none;width:100%;margin:auto 0 0;padding-top:12px;border-top:1px solid var(--line)}',
- '.feature-status-control{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;flex:1 1 auto}',
- 'body.portal main .esc-feature .fs-state{white-space:normal;line-height:1.3;border-radius:20px;padding:5px 9px;max-width:100%;font-size:.73rem;overflow-wrap:anywhere}',
+ 'body.portal main [data-feature-group] .esc-feature .fs-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;max-width:none;width:100%;margin:auto 0 0;padding-top:13px;border-top:1px solid var(--line)}',
+ 'body.portal main .esc-feature .feature-status-control{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0}',
+ 'body.portal main .esc-feature .fs-state{display:inline-flex;align-items:center;gap:5px;white-space:normal;line-height:1.3;border-radius:7px;padding:5px 7px;min-width:0;max-width:100%;font-size:.73rem;font-weight:650;overflow-wrap:anywhere}',
  'body.portal main .esc-feature .fs-state::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}',
- 'body.portal main .esc-feature .fs-actions>a{margin:0 0 0 auto;min-height:36px;padding:8px 12px;font-size:.8rem;display:inline-flex;align-items:center;justify-content:center;flex:none;border-color:#515660}',
+ 'body.portal main .esc-feature .fs-state.on{background:#22392c;color:#9bdbb3}body.portal main .esc-feature .fs-state.off{background:#31343b;color:#c4c8d1}body.portal main .esc-feature .fs-state.setup{background:#3a2e1c;color:#f0c77f}body.portal main .esc-feature .fs-state.unknown,body.portal main .esc-feature .fs-state.manual{background:#2d3037;color:#bec3cc}',
+ 'body.portal main .esc-feature .fs-actions>a{box-sizing:border-box;margin:0;min-width:84px;min-height:38px;padding:8px 10px;font-size:.8rem;display:inline-flex;align-items:center;justify-content:center;flex:none;border-color:#515660;text-align:center;text-decoration:none;white-space:normal}',
  'body.portal main .esc-feature .fs-actions>a.feature-fix{color:var(--gold);border-color:#705a34;background:#322a1d}',
  'body.portal main .esc-feature .feature-switch-form{margin:0;padding:0;display:flex;align-items:center;flex:none;min-width:0;width:auto;min-height:32px}',
  'body.portal main .esc-feature button.feature-switch{margin:0;padding:0;min-width:44px;width:44px;height:26px;min-height:26px;border-radius:32px;border:1px solid #777982;background:#353942;color:var(--ink);position:relative;box-shadow:none;flex:none}',
@@ -656,6 +661,10 @@ const featureCardsStyles='<style>'+[
  'body.portal main .esc-feature .feature-setup{margin:0;padding:9px 11px;border-radius:8px;background:#322a1d;border:1px solid #705a34;color:#ebca83;font-size:.82rem;line-height:1.5;overflow-wrap:anywhere}',
  '.feature-switch:focus-visible{outline:2px solid var(--gold);outline-offset:3px}',
  'body.portal main .esc-feature button.feature-switch:disabled{opacity:.48;cursor:not-allowed}',
+ 'body.portal main .feature-library .fs-filter{box-sizing:border-box;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:13px;margin:16px 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}',
+ 'body.portal main .feature-library .fs-filter input[type=search]{flex:1 1 220px;min-width:0;width:auto;min-height:42px;margin:0}body.portal main .feature-library .fs-filter select{width:auto;min-width:110px;max-width:100%;min-height:42px;margin:0}body.portal main .feature-library .fs-filter label{font-size:.8rem;color:var(--muted);margin:0}body.portal main .feature-library .fs-filter a{margin:0;min-height:42px;display:inline-flex;align-items:center;text-decoration:none}',
+ 'body.portal main .feature-library .portal-filter-pills{gap:8px;margin:12px 0 18px}body.portal main .feature-library .fs-count{font-size:.8rem;color:var(--muted);margin:8px 0}body.portal main .feature-library .fs-filter [hidden],body.portal main .feature-library .portal-filter-pills [hidden]{display:none!important}',
+ '@media(max-width:480px){body.portal main [data-feature-group] .feature-cards,body.portal main [data-feature-quick] .feature-cards{grid-template-columns:minmax(0,1fr);gap:12px}body.portal main [data-feature-group] .esc-feature{min-height:0;padding:14px}body.portal main .feature-library .fs-filter input[type=search]{flex:1 1 100%}body.portal main .feature-library .fs-filter select{flex:1 1 100px}}',
  '@media(pointer:coarse){body.portal main .esc-feature button.feature-switch{min-height:44px;height:44px}.feature-switch::after{top:13px}body.portal main .esc-feature .fs-actions>a,body.portal main .esc-feature .feature-result>a,body.portal main .esc-feature .feature-preview summary{min-height:44px}}'
 ].join('')+'</style>';
 
@@ -794,7 +803,7 @@ function featureStatusPage({page,esc,guild,owner=false,management,csrf,notice}){
  '<div class="fs-filter"><input id="feature-status-search" type="search" placeholder="Find a feature…" aria-label="Search feature status" maxlength="80" hidden><label for="feature-status-filter">Show features</label><select id="feature-status-filter" hidden><option value="all">All</option><option value="on">Enabled</option><option value="off">Disabled</option><option value="setup">Needs setup</option><option value="unknown">Unknown</option><option value="manual">Per event / tool</option></select><a href="/feature-status">Refresh</a></div><p id="feature-status-count" class="fs-count" role="status"></p>'+
  categoryButtons+renderFeatureCards({rows,snapshot:d,inventory:readSnapshot('/var/lib/escapers-server-inventory/inventory.json',guild,Date.now(),720000),management,csrf,esc})+
  '<p id="feature-status-empty" hidden>No features match this filter.</p>';
- return page(theme+featureCardsStyles+shell('feature-status',html));
+ return page(theme+featureCardsStyles+shell('feature-status','<div class="feature-library">'+html+'</div>'));
 }
 
 

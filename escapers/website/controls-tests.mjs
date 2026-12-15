@@ -319,7 +319,7 @@ test('every feature category uses the same header, status and action structure',
 });
 test('feature library styles override legacy row widths and preserve filtered hiding',()=>{
  const html=featureRoutes['/feature-status']({page:x=>x,esc:String,guild:'123456789012345678',owner:true});
- assert.ok(html.includes('grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))'));
+ assert.ok(html.includes('grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))'));
  assert.ok(html.includes('max-width:none;width:100%'));
  assert.ok(html.includes('.esc-feature[hidden]'));
  assert.ok(html.includes('display:none!important'));
@@ -364,4 +364,17 @@ test('backend quick switch validator accepts only exact action-specific payloads
  assert.equal(validate('rule-delete',{quick:'1',enabled:'1'}),false);
  assert.equal(validate('tool-loot',{quick:'1',enabled:'0',mode:'replace'}),false);
  assert.equal(validate('tool-loot',{quick:'1',enabled:'0'}),true);
+});
+
+test('feature card hover is layout-safe, pointer-specific and reduced-motion accessible',()=>{
+ const html=featureRoutes['/feature-status']({page:x=>x,esc:String,guild:'123456789012345678',owner:true});
+ assert.ok(html.includes('class="feature-library"'));
+ assert.ok(html.includes('@media(hover:hover) and (pointer:fine)'));
+ assert.ok(html.includes('.esc-feature:hover{transform:translateY(-4px);border-color:var(--gold)'));
+ assert.ok(html.includes('.esc-feature:focus-within{border-color:var(--gold)'));
+ assert.ok(html.includes('.esc-feature:hover{transition:none;transform:none}'));
+ assert.ok(html.includes('@container (max-width:680px)'));
+ assert.ok(html.includes('grid-template-columns:minmax(0,1fr) auto'));
+ assert.ok(html.includes('.feature-status-control{display:flex;align-items:center;gap:8px;flex-wrap:nowrap'));
+ assert.ok(html.includes('.esc-feature[hidden]'));
 });
