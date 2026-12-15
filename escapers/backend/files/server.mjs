@@ -208,7 +208,7 @@ const portalGroups=[
       ],
       [
         "/feature-status",
-        "Feature status"
+        "Bot features"
       ],
       [
         "/setup-assistant",
@@ -855,8 +855,14 @@ const server = http.createServer(async (req,res) => {
           !crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))
         return page(res,'Refresh the page and try again.',403);
       if (typeof action==='string'&&(action.startsWith('automation-')||action.startsWith('maintenance-')||action==='staff-policy-save'||action==='profile-config'||action==='profile-osrs-config')&&!owner) return page(res,'Server owner required.',403);
-      const redirectTo=managementRoutes.get(action);
+      let redirectTo=managementRoutes.get(action);
       if (!redirectTo) return page(res,'Unknown management action.',400);
+      if(fields.quick==='1'){
+        if(!['automation-welcome','automation-spam','report-schedule'].includes(action)||
+           Object.keys(fields).some(key=>!['quick','enabled'].includes(key))||
+           !['0','1'].includes(fields.enabled))return page(res,'Invalid feature switch.',400);
+        redirectTo='/feature-status';
+      }
       let returnQuery='';if(redirectTo==='/osrs-activity'){returnQuery=activityReturnQuery(fields.returnActivity);delete fields.returnActivity;}
       try {
         session.managementNotice={route:redirectTo,...await sendManagement(session.token,action,fields)};
@@ -894,7 +900,7 @@ const server = http.createServer(async (req,res) => {
       if(['/staff-permissions','/backups'].includes(url.pathname)&&!owner)return page(res,'Owner access required.',403);
       const [health,maintenance]=await Promise.all([['/setup-assistant','/system-health','/notifications','/diagnostics'].includes(url.pathname)&&typeof feature.dashboardStatus==='function'?feature.dashboardStatus(guildId):undefined,owner&&['/staff-permissions','/backups','/notifications','/diagnostics'].includes(url.pathname)&&typeof feature.readMaintenance==='function'?feature.readMaintenance(guildId):undefined]);
       return typeof route === 'function'
-        ? route({esc,management:fs.existsSync(managementSocket), csrf:session.csrf, notice,owner,guild:guildId,health,maintenance,result,updates:owner&&['/notifications','/diagnostics'].includes(url.pathname)?productionUpdateStatus():undefined,
+        ? route({esc,management:fs.existsSync(managementSocket), csrf:session.csrf, notice,owner,guild:guildId,health,maintenance,result,focusFeature:url.pathname==="/automation"?url.searchParams.get("feature"):undefined,updates:owner&&['/notifications','/diagnostics'].includes(url.pathname)?productionUpdateStatus():undefined,
             page:(content,status) => page(res,content,status)})
         : page(res,'Page not found',404);
     }

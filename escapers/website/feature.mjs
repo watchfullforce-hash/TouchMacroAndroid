@@ -170,7 +170,7 @@ const sectionIcons = {
 };
 const groups=[{"key":"clan-hub","title":"Clan Members","icon":"◆","desc":"Manage recruitment, linked RuneScape names and recorded member activity.","items":["member-profiles","osrs-activity","recruitment","clan-analytics"]},{"key":"events-hub","title":"Events & Bingo","icon":"▦","desc":"Competitions, boards, event schedules and recorded loot.","items":["bingo","event-calendar","clan-events","giveaways","loot-tracker","member-insights","weekly-reports"]},{"key":"discord-hub","title":"Discord Server","icon":"◇","desc":"Manage Discord members, channels and roles.","items":["discord-members","discord-roles","discord-channels","discord-controls"]},{"key":"community-hub","title":"Community","icon":"◉","desc":"Messages, polls, support tickets, levels and server statistics.","items":["announcements","support-tickets","community-tools","voice-tools","server-statistics"]},{"key":"automation-hub","title":"Automation & Safety","icon":"⚡","desc":"Configure automated messages, rules and server protection.","items":["automation","automation-rules","moderation-tools","discord-moderation"]},{"key":"administration-hub","title":"Settings & Access","icon":"⚙","desc":"Switch features on or off and configure roles and access.","items":["feature-status","setup-assistant","settings","staff-permissions"]},{"key":"maintenance-hub","title":"System & Maintenance","icon":"＋","desc":"Check health, investigate problems, manage backups and install updates.","items":["notifications","system-health","diagnostics","feature-tests","backups","audit-log","website-updates"]}];
 const extraAreas=[
- ['event-calendar','Event Calendar','Upcoming competitions, giveaways and announcements'],['clan-analytics','Clan Analytics','Recorded activity, loot, growth and recruitment'],['member-profiles','Member Profiles & Promotions','Link usernames and review activity and promotion requirements'],['osrs-activity','OSRS Player Activity (WOM)','Full linked WOM group roster, XP gains, boss kills and inactivity review'],['feature-status','Feature Status','See enabled, disabled and unconfigured features in one place'],
+ ['event-calendar','Event Calendar','Upcoming competitions, giveaways and announcements'],['clan-analytics','Clan Analytics','Recorded activity, loot, growth and recruitment'],['member-profiles','Member Profiles & Promotions','Link usernames and review activity and promotion requirements'],['osrs-activity','OSRS Player Activity (WOM)','Full linked WOM group roster, XP gains, boss kills and inactivity review'],['feature-status','Bot Features','See enabled, disabled and unconfigured features in one place'],
  ['notifications','Notifications','Current issues and setup warnings'],['diagnostics','Error Centre','Service checks and copyable diagnostics'],['setup-assistant','Setup Assistant','Check permissions and missing settings'],['feature-tests','Feature Tests','Preview and send safe test messages'],['backups','Backup & Recovery','Create and download database backups · Owner only'],['staff-permissions','Staff Permissions','Restrict website management by Discord role · Owner only'],
  ['automation-rules','Automation Rules','When an event happens, send a message'],
  ['voice-tools','Voice Rooms','Temporary voice rooms and voice activity'],
@@ -399,13 +399,13 @@ function managementPanel(key,{esc,management,csrf,notice}) {
       <label>Posting day <select name="weekday">${options(days.map((day,index)=>[index,day]),data.weekly?.weekday??0)}</select></label>
       <label>Posting time (UK) <input type="time" name="time" value="${esc(data.weekly?.time||'09:00')}" required></label>`,'Save report schedule')
   };
-  return `${manageStyles}<section class="card management-controls"><h2>Settings</h2>${result}<details${notice?' open':''}><summary>Configure</summary>${controls[key]()}</details></section>`;
+  return `${manageStyles}<section class="card management-controls" id="management-settings"><h2>Settings</h2>${result}<details${notice||key==='weekly-reports'?' open':''}><summary>Configure</summary>${controls[key]()}</details></section>`;
 }
 
 
-export const version = '0.1.32';
+export const version = '0.1.33';
 
-function automationPage({page,esc,owner,guild,csrf,management,notice}){
+function automationPage({page,esc,owner,guild,csrf,management,notice,focusFeature}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
  let a,s;
  try{const d=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));if(d.guild!==guild)throw Error();a=d.automation;s=JSON.parse(fs.readFileSync('/var/lib/escapers-server-inventory/inventory.json','utf8'));if(s.guild!==guild||!a)throw Error()}catch{return page(theme+shell('automation','<h1>Automation</h1><p>Waiting for the updated bot and inventory snapshot. Refresh after the bot update.</p>'))}
@@ -419,7 +419,7 @@ function automationPage({page,esc,owner,guild,csrf,management,notice}){
  const enabled=x=>choice('enabled','Status',[['0','Disabled'],['1','Enabled']],x?'1':'0');
  const message=(name,label,value)=>'<label>'+label+'<textarea name="'+name+'" maxlength="400" rows="3" required>'+esc(value)+'</textarea></label>';
  const form=(action,body,label)=>'<form method="post" action="/manage"><input type="hidden" name="csrf" value="'+esc(csrf)+'"><input type="hidden" name="action" value="'+action+'">'+body+'<button type="submit">'+label+'</button></form>';
- const card=(title,body)=>{const keys={'Welcome messages':'welcome','Goodbye messages':'goodbye','Automatic roles':'autorole','Custom commands':'commands','Reaction roles':'reactions','Anti-spam':'spam'};const on=a[keys[title]]?.enabled===true;return '<details class="card auto-card"><summary><span>'+title+'</span><span class="auto-state'+(on?' on':'')+'">'+(on?'Enabled':'Disabled')+' · ▾</span></summary><div>'+body+'</div></details>'};
+ const card=(title,body)=>{const keys={'Welcome messages':'welcome','Goodbye messages':'goodbye','Automatic roles':'autorole','Custom commands':'commands','Reaction roles':'reactions','Anti-spam':'spam'};const on=a[keys[title]]?.enabled===true;return '<details class="card auto-card" id="feature-'+keys[title]+'"'+(focusFeature===keys[title]?' open':'')+'><summary><span>'+title+'</span><span class="auto-state'+(on?' on':'')+'">'+(on?'Enabled':'Disabled')+' · ▾</span></summary><div>'+body+'</div></details>'};
  const text='<style>.auto-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}.auto-card form{display:grid;gap:10px;margin:12px 0}.auto-card label{display:grid;gap:5px;font-size:.88rem;color:var(--muted)}.auto-card textarea,.auto-card input,.auto-card select{width:100%;background:#101012;color:#eee;border:1px solid #625038;padding:10px;border-radius:8px;font:inherit}.auto-card button{background:var(--gold);color:var(--gold-text)}.auto-command{border-top:1px solid var(--line);padding-top:12px}.auto-command p{overflow-wrap:anywhere}</style><h1>Automation</h1><p>Choose a feature to configure it. Messages do not ping users. Use {user} and {server} in message templates.</p>'+(notice?'<p role="status">'+esc(notice.message)+'</p>':'');
  if(!management||typeof csrf!=='string'||!csrf)return page(theme+shell('automation',text+'<p>Waiting for the authorised bot connection.</p>'));
  const noticeCard=(kind,title)=>card(title,form('automation-'+kind,enabled(a[kind].enabled)+choice('channel','Channel',channels,a[kind].channel)+message('message','Message',a[kind].message),'Save '+kind));
@@ -432,7 +432,7 @@ function automationPage({page,esc,owner,guild,csrf,management,notice}){
  const newTools=card('Reaction roles',form('automation-reaction-toggle',enabled(reactions.enabled),'Save status')+'<p>Choose an existing message and an ordinary self-assign role. Copy the message ID in Discord Developer Mode. New Unicode reactions grant the role while enabled; removing a reaction does not remove a role. No backfill.</p>'+form('automation-reaction-save',choice('channel','Message channel',channels,'')+'<label>Message ID<input name="message" inputmode="numeric" pattern="[0-9]{17,20}" required></label><label>Unicode emoji (e.g. ✅)<input name="emoji" maxlength="24" required></label>'+choice('role','Role to grant',roles,'')+confirm,'Save mapping and add reaction')+reactionRows)+
  card('Anti-spam',form('automation-spam',enabled(spam.enabled)+choice('channel','Monitored channel',channels,spam.channel)+choice('threshold','Number of messages',['5','6','8','10','12'].map(x=>[x,x]),String(spam.threshold))+choice('window','Within seconds',['5','8','10','15'].map(x=>[x,x]),String(spam.window))+choice('mode','Action',[['warn','Warn in channel'],['timeout','Timeout for 1 minute']],spam.mode)+confirm,'Save anti-spam')+'<p>Start with warning mode. Staff, bots and webhooks are excluded. One selected channel; no message deletion or bans.</p>');
 
- return page(theme+shell('automation',text+'<div class="auto-grid">'+noticeCard('welcome','Welcome messages')+noticeCard('goodbye','Goodbye messages')+card('Automatic roles',form('automation-role',enabled(a.autorole.enabled)+choice('role','Join role',roles,a.autorole.role),'Save automatic role')+'<p>New human members only. Staff and managed roles are protected.</p>')+'</div><details class="card portal-advanced-panel" data-advanced-panel><summary>More automation tools (commands, reaction roles and anti-spam)</summary><div class="auto-grid">'+card('Custom commands',form('automation-commands',enabled(a.commands.enabled)+choice('channel','Command channel',channels,a.commands.channel),'Save command settings')+form('automation-command-save','<label>Command name (without !)<input name="trigger" maxlength="24" pattern="[a-z0-9_-]{1,24}" required></label>'+message('response','Reply',''),'Add or update command')+cmds+'<p>Up to 20 exact-match !commands, one configured channel, with cooldowns.</p>')+newTools+'</div></details>'));
+ return page(theme+shell('automation',text+'<div class="auto-grid">'+noticeCard('welcome','Welcome messages')+noticeCard('goodbye','Goodbye messages')+card('Automatic roles',form('automation-role',enabled(a.autorole.enabled)+choice('role','Join role',roles,a.autorole.role),'Save automatic role')+'<p>New human members only. Staff and managed roles are protected.</p>')+'</div><details class="card portal-advanced-panel" data-advanced-panel'+(focusFeature==='spam'?' open':'')+'><summary>More automation tools (commands, reaction roles and anti-spam)</summary><div class="auto-grid">'+card('Custom commands',form('automation-commands',enabled(a.commands.enabled)+choice('channel','Command channel',channels,a.commands.channel),'Save command settings')+form('automation-command-save','<label>Command name (without !)<input name="trigger" maxlength="24" pattern="[a-z0-9_-]{1,24}" required></label>'+message('response','Reply',''),'Add or update command')+cmds+'<p>Up to 20 exact-match !commands, one configured channel, with cooldowns.</p>')+newTools+'</div></details>'));
 }
 
 
@@ -586,21 +586,65 @@ export function featureStatusRows(d,owner=false,now=Date.now()){
  }else add('Automation','Custom automation rules','/automation-rules',Array.isArray(d?.rules)?false:undefined,false,'','Create a rule and enable it when ready.');
  return result;
 }
-function featureStatusPage({page,esc,guild,owner=false,management}){
+const featureCardsStyles='<style>'+[
+ '.feature-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin:14px 0 24px}',
+ '.feature-cards>.esc-feature{margin:0;padding:16px;display:flex;flex-direction:column;gap:12px;border-color:#57462a}',
+ '.esc-feature .fs-info h3{font-size:1.02rem;margin:0 0 5px;color:inherit}',
+ '.esc-feature .fs-info small{display:block;line-height:1.45}',
+ '.esc-feature-head{display:flex;gap:12px;align-items:flex-start}',
+ '.esc-feature-icon{background:#382b18;color:#efc47c;border-radius:8px;font-size:1.25rem;width:34px;height:34px;flex:none;display:grid;place-items:center}',
+ '.esc-feature .fs-actions{justify-content:flex-start;gap:10px;flex-wrap:wrap;margin-top:auto}',
+ '.esc-feature .fs-actions a{margin-inline-start:auto}',
+ '.esc-feature .feature-switch-form{margin:0;padding:0;display:flex;align-items:center;min-height:32px}',
+ 'body .esc-feature button.feature-switch{margin:0;padding:0;min-width:42px;width:42px;height:25px;min-height:25px;border-radius:32px;border:1px solid #a98f63;background:#39352f;position:relative;box-shadow:none}',
+ 'body .esc-feature button.feature-switch[aria-checked=true]{background:#326b4c;border-color:#78b88f}',
+ '.feature-switch::after{content:"";position:absolute;width:15px;height:15px;border-radius:50%;background:#fff5dd;top:4px;left:4px}',
+ '.feature-switch[aria-checked=true]::after{left:21px}',
+ '.feature-switch:focus-visible{outline:2px solid #efc47c;outline-offset:3px}',
+ '@media(pointer:coarse){body .esc-feature button.feature-switch{min-height:44px;height:44px}.feature-switch::after{top:13px}}'
+].join('')+'</style>';
+
+export function renderFeatureCards({rows,snapshot,management,csrf,esc}){
+ const featured=[
+  ['OSRS Bingo','▦',null],
+  ['Welcome messages','✦','automation-welcome'],
+  ['Anti-spam','◇','automation-spam'],
+  ['Weekly reports','▤','report-schedule']
+ ];
+ const labels={on:'Enabled',off:'Disabled',setup:'Needs setup',unknown:'Status unavailable',manual:'Per event / tool'};
+ const known=new Map(featured.map(f=>[f[0],f]));
+ const renderCard=row=>{
+  const [,symbol='·',action]=known.get(row.name)||[];
+  const timeoutEnable=action==='automation-spam'&&snapshot?.automation?.spam?.mode==='timeout'&&row.state==='off';
+  const canSwitch=action&&management&&csrf&&(row.state==='on'||row.state==='off')&&!timeoutEnable;
+  const hidden=(name,value)=>'<input type="hidden" name="'+name+'" value="'+esc(value)+'">';
+  const toggle=canSwitch?'<form class="feature-switch-form" method="post" action="/manage">'+hidden('csrf',csrf)+hidden('action',action)+hidden('quick','1')+hidden('enabled',row.state==='on'?'0':'1')+'<button class="feature-switch" type="submit" role="switch" aria-checked="'+(row.state==='on')+'" aria-label="'+esc(row.name)+'"></button></form>':'';
+  const href={'automation-welcome':'/automation?feature=welcome#feature-welcome','automation-spam':'/automation?feature=spam#feature-spam','report-schedule':'/weekly-reports#management-settings'}[action]||row.path;
+  const detail=timeoutEnable?'Open Settings to enable automatic timeouts.':row.detail;
+  return '<article class="card esc-feature" data-feature-state="'+row.state+'"><div class="esc-feature-head">'+(action||known.has(row.name)?'<span class="esc-feature-icon" aria-hidden="true">'+symbol+'</span>':'')+'<div class="fs-info"><h3>'+esc(row.name)+'</h3><small>'+esc(detail)+'</small></div></div><div class="fs-actions">'+toggle+'<span class="fs-state '+row.state+'">'+labels[row.state]+(row.needsSetup?' · check setup':'')+'</span><a href="'+esc(href)+'" aria-label="'+esc((row.state==='manual'?'Open ':'Settings for ')+row.name)+'">'+(row.state==='manual'?'Open':'Settings')+'</a></div></article>';
+ };
+ const pinned=featured.map(([name])=>rows.find(row=>row.name===name)).filter(Boolean);
+ const sections=new Map();
+ for(const row of rows){
+  if(known.has(row.name))continue;
+  if(!sections.has(row.group))sections.set(row.group,[]);
+  sections.get(row.group).push(row);
+ }
+ const group=(title,items)=>items.length?'<section data-feature-group><h2>'+esc(title)+'</h2><div class="feature-cards">'+items.map(renderCard).join('')+'</div></section>':'';
+ return group('Quick controls',pinned)+[...sections].map(([title,items])=>group(title,items)).join('');
+}
+
+function featureStatusPage({page,esc,guild,owner=false,management,csrf,notice}){
  let d=null;
  try{const x=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));if(x.guild===guild&&x.schema===1)d=x}catch{}
  const rows=featureStatusRows(d,owner);
- const count=k=>rows.filter(r=>r.state===k).length;
- const labels={on:'On',off:'Off',setup:'Off · setup needed',unknown:'Unknown',manual:'Per event / tool'};
- const statusGroups=groups.map(g=>({title:g.title,items:g.items.map(k=>'/'+k)}));const known=new Set(statusGroups.flatMap(g=>g.items));const sections=[...statusGroups,{title:'Other tools',items:rows.filter(r=>!known.has(r.path)).map(r=>r.path)}];
- const totals=[['on','On'],['off','Off'],['setup','Needs setup'],['unknown','Unknown']];
- const html='<h1>Feature status</h1><p>See all saved feature states at a glance. Open settings to change a switch, then save. No feature is switched on or off from this overview accidentally.</p>'+
- '<div class="fs-summary">'+totals.map(([k,label])=>'<section class="card"><strong class="'+k+'">'+count(k)+'</strong><small>'+label+'</small></section>').join('')+'</div>'+
- '<p class="fs-status-note">'+(d&&Number.isFinite(d.generated)?'Last snapshot: '+esc(date.format(d.generated))+' UK. ':'No saved snapshot yet. ')+(management?'Saved configuration, not a live health check.':'Bot management connection unavailable; saved configuration only.')+' Off features retain their existing settings unless explicitly changed. Owner-only controls are shown only to the configured owner.</p>'+
- '<div class="fs-filter"><input id="feature-status-search" type="search" placeholder="Find a feature…" aria-label="Search feature status" maxlength="80" hidden><label for="feature-status-filter">Show features</label><select id="feature-status-filter" hidden><option value="all">All</option><option value="on">On</option><option value="off">Off (configured)</option><option value="setup">Needs setup</option><option value="unknown">Unknown</option><option value="manual">Per event / tool</option></select><a href="/feature-status">Refresh</a></div><p id="feature-status-count" class="fs-count" role="status"></p>'+
- sections.map(group=>{const items=rows.filter(r=>group.items.includes(r.path));return items.length?'<section class="card fs-group" data-feature-group><h2>'+esc(group.title)+'</h2>'+items.map(r=>'<div class="fs-row" data-feature-state="'+r.state+'"><div class="fs-info"><strong>'+esc(r.name)+'</strong><small>'+esc(r.detail)+'</small></div><div class="fs-actions"><span class="fs-state '+r.state+'">'+labels[r.state]+(r.needsSetup?' · check setup':'')+'</span><a href="'+r.path+'">'+(r.state==='manual'?'Open':'Settings')+'</a></div></div>').join('')+'</section>':''}).join('')+
- '<p id="feature-status-empty" hidden>No features match this filter.</p><p class="fs-status-note">Bingo, giveaways and announcements have individual event controls. Core server management and administration are available tools, not background features to switch off.</p>';
- return page(theme+shell('feature-status',html));
+ const html='<h1>Bot features</h1><p>Use a switch to enable or pause a configured feature. Open Settings to choose channels and fine-tune how it works.</p>'+
+ (notice?'<p class="fs-status-note" role="status">'+esc(notice.message)+'</p>':'')+
+ (!management?'<p class="fs-status-note">Bot management is offline. Switches will return when it reconnects.</p>':'')+
+ '<div class="fs-filter"><input id="feature-status-search" type="search" placeholder="Find a feature…" aria-label="Search feature status" maxlength="80" hidden><label for="feature-status-filter">Show features</label><select id="feature-status-filter" hidden><option value="all">All</option><option value="on">Enabled</option><option value="off">Disabled</option><option value="setup">Needs setup</option><option value="unknown">Unknown</option><option value="manual">Per event / tool</option></select><a href="/feature-status">Refresh</a></div><p id="feature-status-count" class="fs-count" role="status"></p>'+
+ renderFeatureCards({rows,snapshot:d,management,csrf,esc})+
+ '<p id="feature-status-empty" hidden>No features match this filter.</p>';
+ return page(theme+featureCardsStyles+shell('feature-status',html));
 }
 
 
