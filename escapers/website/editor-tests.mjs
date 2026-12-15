@@ -157,3 +157,11 @@ test('all expanded templates use consistent unique category and channel names an
   assert.match(page,/Select group/);assert.match(page,/Channels only/);assert.match(page,/View full layout and roles/);
  }
 });
+
+test('legacy Friends template voice channel is retained rather than duplicated',async()=>{
+ const f=fixture(),parent='123456789012345695',voice='123456789012345696';
+ f.channels.push({id:parent,guild_id:guild,type:4,name:'GAMES',position:0,permission_overwrites:[]},{id:voice,guild_id:guild,type:2,name:'Gaming',position:1,parent_id:parent,permission_overwrites:[]});
+ const result=await f.run('editor-read',{template:'friends'});
+ assert.ok(result.data.plan.existing.some(s=>s.includes('existing legacy name')));
+ assert.ok(!result.data.plan.steps.some(s=>s.kind==='channel'&&s.name==='Game voice'));
+});

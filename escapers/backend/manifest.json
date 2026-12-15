@@ -6,16 +6,16 @@
       "size": 167861
     },
     "server-controls.mjs": {
-      "sha256": "49ecb059d492983cee31b79085da64b8fdd4275edf7557886d492a75783b8694",
-      "size": 80093
+      "sha256": "930b59372f1b26be158084533bd8af3143f2eb8d7f2a6c1770016d0e15594f18",
+      "size": 80143
     },
     "server-inventory.mjs": {
       "sha256": "b72ebdea9e0a3eae1ed11c2168a78d3dfe6ae6b1d7055530a734a1cedbb73da2",
       "size": 18847
     },
     "control.mjs": {
-      "sha256": "6c5aa700afc073238da9808c86c2b609ed5ad1ee2c7cf99a30f35efaa99a8970",
-      "size": 46096
+      "sha256": "750eb5a616fce0b40d1bda0f2fa6a9d1daae3e2a4654d391a051690976e21ed9",
+      "size": 46411
     },
     "exporter.mjs": {
       "sha256": "4e7dfe2495d502516dd59c173006bd6225c69b0cee964e19b1d5c60d912e181f",
