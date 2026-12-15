@@ -146,3 +146,14 @@ test('duplicate normal text channel without copying messages or access rules',as
  f.channels[0].permission_overwrites=[{id:guild,type:0,deny:'1024',allow:'0'}];
  await assert.rejects(f.run('editor-duplicate',{channel:id,name:'private-copy',confirm:'CONFIRM'}),/restricted/);
 });
+
+test('all expanded templates use consistent unique category and channel names and bounded additions',async()=>{
+ for(const template of editorTemplates){
+  const f=fixture(),p=(await f.run('editor-read',{template:template.id})).data.plan;
+  assert.ok(p.steps.length>0&&p.steps.length<=30);assert.equal(new Set(template.categories.map(([n])=>n.toLowerCase())).size,template.categories.length);
+  for(const [,children] of template.categories)assert.equal(new Set(children.map(([n])=>n.toLowerCase())).size,children.length);
+  for(const step of p.steps)if(step.topic)assert.equal(step.type,0);
+  const page=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data:(await f.run('editor-read',{template:template.id})).data},tab:'templates',template:template.id});
+  assert.match(page,/Select group/);assert.match(page,/Channels only/);assert.match(page,/View full layout and roles/);
+ }
+});

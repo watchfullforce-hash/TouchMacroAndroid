@@ -486,3 +486,25 @@ test('arrange layout supports drag, select fallback and local undo',async()=>{
  q('[data-ar-reset]').click();assert.equal(save.disabled,true);assert.equal(q('[data-ar-item="'+x+'"]').closest('[data-ar-category]').dataset.arCategory,a);
  }finally{dom.window.close()}
 });
+
+test('template preview preserves search and grouped selections; apply uses JSON and refreshes the live plan',async()=>{
+ const {renderDiscordEditor,editorTemplates}=await import('../backend/files/server-controls.mjs');
+ const tpl=editorTemplates.find(t=>t.id==='osrs'),base={name:'Clan',guild:'123456789012345678',canChannels:true,canRoles:true,canName:true,channels:[],roles:[]};
+ const plan={template:'osrs',fingerprint:'a'.repeat(64),steps:[{kind:'category',name:'START HERE'},{kind:'channel',category:'START HERE',name:'welcome',type:0},{kind:'role',name:'Recruit',color:'#abcdef'}],existing:[],blocked:[]};
+ const render=(p,template='')=>renderDiscordEditor({csrf:'token',esc:String,result:{ok:true,data:{...base,plan:p}},tab:'templates',template});
+ const dom=new JSDOM('<main>'+render(null)+'</main>',{runScripts:'outside-only',url:'https://example.test/discord-editor?tab=templates'}),w=dom.window,d=w.document;
+ let requests=[],applied=false;
+ w.fetch=async(url,opts)=>{requests.push([url,opts]);if(opts.method==='POST'){applied=true;return {ok:true,headers:{get:()=> 'application/json'},json:async()=>({ok:true,message:'Template applied: 1 addition.'})}}return {ok:true,text:async()=>render(applied?{...plan,steps:[],existing:['Recruit']}:plan,tpl.id)}};
+ w.eval(portalControlsScript);
+ try{
+  const q=s=>d.querySelector(s),input=q('[data-de-toolbar] input');
+  input.value='OSRS';input.dispatchEvent(new w.Event('input'));
+  q('[data-de-preview-template="osrs"]').click();await new Promise(r=>setTimeout(r,0));
+  assert.equal(input.value,'OSRS');assert.equal(q('#template-review').dataset.deReviewTemplate,'osrs');
+  q('[data-de-pick="roles"]').click();assert.equal(q('#template-review [name=selection]').value,'2');
+  q('#template-review [name=confirm]').checked=true;q('#template-review form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+  await new Promise(r=>setTimeout(r,0));assert.equal(requests.filter(([url,opts])=>opts.method==='POST').length,1);
+  assert.equal(requests[1][1].body.get('selection'),'2');assert.match(q('#de-review-message').textContent,/Template applied/);assert.match(q('#template-review').textContent,/Nothing to add/);
+  assert.equal(input.value,'OSRS');
+ }finally{dom.window.close()}
+});
