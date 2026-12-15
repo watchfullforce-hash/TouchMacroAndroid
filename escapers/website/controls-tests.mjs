@@ -325,3 +325,43 @@ test('feature library styles override legacy row widths and preserve filtered hi
  assert.ok(html.includes('display:none!important'));
  assert.ok(html.includes('[data-feature-quick] .feature-cards'));
 });
+
+test('expanded library renders a real switch for every configured feature except per-board Bingo',()=>{
+ const now=Date.now(),id='123456789012345678',snapshot={schema:1,generated:now,featureSwitches:1,toolSwitches:{loot:true,giveaways:true,messages:true,stats:true},settings:{mode:'observe',channels:[id]},events:{enabled:true,group_id:1},feeds:[{channel:id}],weekly:{enabled:true,channel:id},
+ onboarding:{enabled:true,guest:id,verified:id,clanmember:id,recruit:id,verifyChannel:id,applyChannel:id,category:id,message:id},recruitment:{enabled:false,channel:id,message:id,role:id,rules:'Be kind'},
+ community:{config:{moderation:{enabled:true,raid:false,words:['spam'],channel:id,action:'warn'},tickets:{enabled:true,channel:id,category:id,message:id},xp:{enabled:true,role:id,rewardsPaused:true},birthdays:{enabled:false,channel:id}}},
+ expansion:{config:{economy:{enabled:true},voice:{enabled:true,lobby:id,track:false},invites:{enabled:false}}},
+ automation:{welcome:{enabled:true,channel:id,message:'Hi'},goodbye:{enabled:false,channel:id,message:'Bye'},autorole:{enabled:false,role:id},commands:{enabled:true,channel:id,items:[{}]},reactions:{enabled:true,items:[{}]},spam:{enabled:false,channel:id,mode:'warn'}},rules:[{id:42,name:'Greeting',enabled:true,channel:id,body:'Hi'}]};
+ const rows=featureStatusRows(snapshot,true,now),dom=make(renderFeatureCards({rows,snapshot,management:true,csrf:'token',esc:String}));
+ try{const d=dom.window.document,forms=[...d.querySelectorAll('.feature-switch-form')];
+ assert.equal(forms.length,rows.length-1);
+ const form=name=>forms.find(f=>f.querySelector('button').getAttribute('aria-label')===name);
+ const values=name=>Object.fromEntries(new dom.window.FormData(form(name)));
+ assert.deepEqual(values('Level role rewards'),{csrf:'token',action:'community-xp',quick:'1',enabled:'1',scope:'rewards'});
+ assert.deepEqual(values('Voice activity tracking'),{csrf:'token',action:'expansion-voice',quick:'1',enabled:'1',scope:'tracking'});
+ assert.deepEqual(values('Rule: Greeting'),{csrf:'token',action:'rule-save',quick:'1',enabled:'0',rule:'42'});
+ assert.equal(values('Application intake').enabled,'1');
+ assert.equal(values('Recruitment & verification').enabled,'0');
+ assert.equal(values('Giveaways').action,'tool-giveaways');
+ assert.equal(form('OSRS Bingo'),undefined);
+ assert.ok(!forms.some(f=>f.querySelector('.portal-save-note')));
+ }finally{dom.window.close()}
+ const nonOwner=featureStatusRows(snapshot,false,now);assert.ok(!nonOwner.some(r=>r.name==='Automatic join role'));
+});
+test('expanded switches show missing setup and block sensitive or unsafe transitions',()=>{
+ const now=Date.now(),id='123456789012345678',snapshot={schema:1,generated:now,featureSwitches:1,pending:1,onboarding:{enabled:true},automation:{spam:{enabled:false,channel:id,mode:'timeout'}},community:{config:{moderation:{enabled:false,words:['bad'],action:'timeout',raid:false,channel:''},birthdays:{enabled:false,channel:''}}}};
+ const rows=featureStatusRows(snapshot,true,now),dom=make(renderFeatureCards({rows,snapshot,management:true,csrf:'token',esc:String}));
+ try{for(const name of ['Anti-spam','Word filter','Birthday announcements','Recruitment & verification','Custom automation rules']){const sw=[...dom.window.document.querySelectorAll('button[role=switch]')].find(b=>b.getAttribute('aria-label')===name);assert.ok(sw?.disabled,name);assert.equal(sw.form,null,name)}}finally{dom.window.close()}
+});
+test('backend quick switch validator accepts only exact action-specific payloads',()=>{
+ const validate=new Function(source.slice(source.indexOf('function quickFeatureFormValid('),source.indexOf('async function readManagementForm'))+'\nreturn quickFeatureFormValid;')();
+ assert.equal(validate('automation-goodbye',{quick:'1',enabled:'1'}),true);
+ assert.equal(validate('community-xp',{quick:'1',enabled:'0',scope:'rewards'}),true);
+ assert.equal(validate('community-xp',{quick:'1',enabled:'0',scope:'raid'}),false);
+ assert.equal(validate('community-xp',{quick:'1',enabled:'0',scope:'xp',role:'forged'}),false);
+ assert.equal(validate('rule-save',{quick:'1',enabled:'0',rule:'123'}),true);
+ assert.equal(validate('rule-save',{quick:'1',enabled:'1'}),false);
+ assert.equal(validate('rule-delete',{quick:'1',enabled:'1'}),false);
+ assert.equal(validate('tool-loot',{quick:'1',enabled:'0',mode:'replace'}),false);
+ assert.equal(validate('tool-loot',{quick:'1',enabled:'0'}),true);
+});

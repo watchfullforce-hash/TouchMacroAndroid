@@ -482,6 +482,8 @@ const managementRoutes = new Map([
   ["community-schedule","/announcements"],
   ["community-schedule-cancel","/announcements"],
 
+  ['recruit-intake','/recruitment'],
+  ['tool-loot','/loot-tracker'],['tool-giveaways','/giveaways'],['tool-messages','/announcements'],['tool-stats','/server-statistics'],
   ['recruit-accept','/recruitment'],
   ['recruit-decline','/recruitment'],
   ['onboarding-save','/recruitment'],
@@ -501,6 +503,16 @@ const managementRoutes = new Map([
   ['events-refresh','/clan-events'],
   ['report-schedule','/weekly-reports']
 ]);
+
+function quickFeatureFormValid(action,fields){
+  if(fields.quick!=='1'||!['0','1'].includes(fields.enabled))return false;
+  const simple=['automation-welcome','automation-goodbye','automation-role','automation-commands','automation-reaction-toggle','automation-spam','report-schedule','events-schedule','onboarding-save','recruit-intake','community-birthday','community-tickets','expansion-economy','expansion-invites','tool-loot','tool-giveaways','tool-messages','tool-stats'];
+  const scopes={'community-moderation':['words','raid'],'community-xp':['xp','rewards'],'expansion-voice':['rooms','tracking']};
+  if(simple.includes(action))return Object.keys(fields).length===2;
+  if(Object.hasOwn(scopes,action))return scopes[action].includes(fields.scope)&&Object.keys(fields).length===3;
+  if(action==='rule-save')return /^\d{1,12}$/.test(fields.rule||'')&&Object.keys(fields).length===3;
+  return false;
+}
 
 async function readManagementForm(req) {
   let body = '';
@@ -861,9 +873,7 @@ const server = http.createServer(async (req,res) => {
       let redirectTo=managementRoutes.get(action);
       if (!redirectTo) return page(res,'Unknown management action.',400);
       if(fields.quick==='1'){
-        if(!['automation-welcome','automation-spam','report-schedule'].includes(action)||
-           Object.keys(fields).some(key=>!['quick','enabled'].includes(key))||
-           !['0','1'].includes(fields.enabled))return page(res,'Invalid feature switch.',400);
+        if(!quickFeatureFormValid(action,fields))return page(res,'Invalid feature switch.',400);
         redirectTo='/feature-status';
       }
       let returnQuery=redirectTo==='/automation'&&['automation-welcome','automation-goodbye'].includes(action)?'?feature='+action.slice('automation-'.length):'';if(redirectTo==='/osrs-activity'){returnQuery=activityReturnQuery(fields.returnActivity);delete fields.returnActivity;}

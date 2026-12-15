@@ -17,3 +17,12 @@ test('website release satisfies the deployed installer contract', async()=>{
  assert.equal(typeof mod.dashboard({esc:String}),'string');
  assert.equal(mod.version,manifest.version,'Feature version differs from manifest');
 });
+
+test('backend release files match the deployed manifest',()=>{
+ const manifest=JSON.parse(readFileSync(new URL('../backend/manifest.json',import.meta.url),'utf8'));
+ for(const [name,entry] of Object.entries(manifest.files)){
+  const file=readFileSync(new URL('../backend/files/'+name,import.meta.url));
+  assert.equal(file.length,entry.size,name);
+  assert.equal(createHash('sha256').update(file).digest('hex'),entry.sha256,name);
+ }
+});
