@@ -474,11 +474,15 @@ test('arrange layout supports drag, select fallback and local undo',async()=>{
  src.value=x;src.dispatchEvent(new w.Event('change'));
  target.value=[...target.options].find(o=>o.textContent==='Before events · Second').value;target.dispatchEvent(new w.Event('change'));q('[data-ar-preview]').click();
  assert.equal(q('[data-ar-item="'+x+'"]').closest('[data-ar-category]').dataset.arCategory,b);
- assert.equal(save.disabled,false);assert.equal(q('.ar-save [name=parent]').value,b);assert.equal(q('.ar-save [name=before]').value,y);
+ assert.equal(save.disabled,false);assert.deepEqual(JSON.parse(q('.ar-save [name=moves]').value),[[x,b,y]]);
  undo.click();assert.equal(q('[data-ar-item="'+x+'"]').closest('[data-ar-category]').dataset.arCategory,a);assert.equal(save.disabled,true);
  const fire=(el,type)=>el.dispatchEvent(new w.Event(type,{bubbles:true,cancelable:true}));
  fire(q('[data-ar-source="'+x+'"]'),'dragstart');fire(q('[data-ar-before="'+y+'"]'),'dragover');fire(q('[data-ar-before="'+y+'"]'),'drop');
- assert.equal(q('.ar-save [name=channel]').value,x);assert.equal(save.disabled,false);assert.equal(q('[data-ar-item="'+x+'"]').closest('[data-ar-category]').dataset.arCategory,b);
- undo.click();assert.equal(save.disabled,true);
+ assert.deepEqual(JSON.parse(q('.ar-save [name=moves]').value),[[x,b,y]]);assert.equal(save.disabled,false);assert.equal(q('[data-ar-item="'+x+'"]').closest('[data-ar-category]').dataset.arCategory,b);
+ fire(q('[data-ar-source="'+y+'"]'),'dragstart');fire(q('[data-ar-category="'+a+'"] [data-ar-lane="text"][data-ar-before=""]'),'drop');
+ assert.equal(JSON.parse(q('.ar-save [name=moves]').value).length,2);
+ undo.click();assert.equal(JSON.parse(q('.ar-save [name=moves]').value).length,1);
+ q('[data-ar-redo]').click();assert.equal(JSON.parse(q('.ar-save [name=moves]').value).length,2);
+ q('[data-ar-reset]').click();assert.equal(save.disabled,true);assert.equal(q('[data-ar-item="'+x+'"]').closest('[data-ar-category]').dataset.arCategory,a);
  }finally{dom.window.close()}
 });

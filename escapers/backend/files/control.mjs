@@ -31,6 +31,7 @@ const actions={
  'channel-move':{fields:['channel','parent'],permission:4,confirm:true},
  'editor-channel-move':{fields:['channel','parent'],permission:4,confirm:true},
  'editor-arrange':{fields:['channel','parent','before','fingerprint'],permission:4,confirm:true},
+ 'editor-publish-layout':{fields:['moves','fingerprint'],permission:4,confirm:true},
  'channel-position':{fields:['channel','position'],permission:4,confirm:true},
  'voice-edit':{fields:['channel','name','limit'],permission:4},
  'timeout':{fields:['member','minutes'],permission:40,confirm:true},
@@ -110,6 +111,23 @@ export function arrangementConfirmed(channels,plan,source){
  return !!current&&(current.parent_id||'')===plan.parent&&JSON.stringify(channels.filter(c=>layoutLane(c.type)===plan.lane&&(c.parent_id||'')===plan.parent).sort(layoutSort).map(c=>c.id))===JSON.stringify(plan.expected);
 }
 
+
+// A bounded sequence of draft moves is simulated before any Discord write.
+export function batchArrangePlan(channels,guild,fields){
+ requireIt(Array.isArray(channels)&&channels.length<=500&&channels.every(c=>id(c.id)&&c.guild_id===guild),'Server layout unavailable.');
+ requireIt(layoutFingerprint(channels,guild)===fields.fingerprint,'Server layout changed since preview. Refresh before publishing.');
+ let moves;try{moves=JSON.parse(fields.moves)}catch{throw new Refused('Invalid draft.')}
+ requireIt(Array.isArray(moves)&&moves.length>=1&&moves.length<=30,'Preview between 1 and 30 moves.');
+ const simulated=channels.map(c=>({...c})),original=new Map(channels.map(c=>[c.id,c]));
+ for(const move of moves){
+  requireIt(Array.isArray(move)&&move.length===3&&id(move[0])&&move.slice(1).every(x=>x===''||id(x)),'Invalid draft move.');
+  const [channel,parent,before]=move,plan=arrangePlan(simulated,guild,{channel,parent,before,fingerprint:layoutFingerprint(simulated,guild)});
+  for(const p of plan.patch){const item=simulated.find(c=>c.id===p.id);item.position=p.position;if(Object.hasOwn(p,'parent_id'))item.parent_id=p.parent_id}
+ }
+ const patch=simulated.flatMap(c=>{const o=original.get(c.id),moved=(o.parent_id||'')!==(c.parent_id||'');return moved||o.position!==c.position?[{id:c.id,position:c.position,...(moved?{parent_id:c.parent_id||null,lock_permissions:false}:{})}]:[]});
+ const order=rows=>JSON.stringify(rows.map(c=>[c.id,c.parent_id||'',layoutLane(c.type)]).sort((a,b)=>a[0].localeCompare(b[0])))+'|'+JSON.stringify([...new Set(rows.map(c=>(c.parent_id||'')+'|'+layoutLane(c.type)))].sort().map(key=>rows.filter(c=>(c.parent_id||'')+'|'+layoutLane(c.type)===key).sort(layoutSort).map(c=>c.id)));
+ return {patch,verify:after=>Array.isArray(after)&&order(after)===order(simulated)};
+}
 export async function execute({action,fields,actor,owner,guild,call,now=Date.now()}){
  requireIt(id(actor)&&id(owner)&&id(guild)&&actor===owner,'Configured server owner required.');
  requireIt(Object.hasOwn(actions,action),'Unknown action.');
@@ -197,6 +215,14 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
    }catch(e){return {message:'Template stopped after '+completed+' of '+plan.steps.length+' confirmed additions. '+(e instanceof Refused?e.message:'Discord did not confirm the next change.')+' Review the live layout and preview again before retrying.',data:{partial:true,completed,total:plan.steps.length}}}
   }
   return {message:'Template applied: '+completed+' additions. Existing channels, messages, roles and permissions were not changed.',data:{completed,total:completed}};
+ }
+ case 'editor-publish-layout':{
+  const channels=await call(g+'/channels'),plan=batchArrangePlan(channels,guild,fields);
+  if(!plan.patch.length)return 'Layout already matches your draft.';
+  await call(g+'/channels','PATCH',plan.patch,reason);
+  const after=await call(g+'/channels');
+  if(!plan.verify(after))return {message:'Discord accepted the request but the final layout could not be verified. Review the current server before retrying.',data:{partial:true}};
+  return 'Layout published. Discord confirmed the final channel order.';
  }
  case 'editor-arrange':{
   const channels=await call(g+'/channels'),plan=arrangePlan(channels,guild,fields);

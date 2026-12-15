@@ -92,3 +92,14 @@ test('arrange checks stale state, custom access, channel type and confirms saved
  const catPlan=arrangePlan(f.channels,guild,fields(b,'',a));assert.equal(catPlan.lane,'category');
  await f.run('editor-arrange',fields(b,'',a));assert.ok(arrangementConfirmed(f.channels,catPlan,b));
 });
+
+test('batch arrangement validates all moves before writing and publishes one request',async()=>{
+ const f=fixture(),id=n=>'123456789012345'+n,[a,b,x,y]=[720,721,722,723].map(id);
+ f.channels.push(...[{id:a,type:4,name:'A',position:0},{id:b,type:4,name:'B',position:1},{id:x,type:0,name:'x',position:0,parent_id:a},{id:y,type:0,name:'y',position:1,parent_id:b}].map(c=>({...c,guild_id:guild,permission_overwrites:[]})));
+ const fields=moves=>({moves:JSON.stringify(moves),fingerprint:layoutFingerprint(f.channels,guild),confirm:'CONFIRM'});
+ await assert.rejects(f.run('editor-publish-layout',fields([[x,b,y],[a,b,'']])),/nested/);
+ assert.equal(f.writes.length,0);
+ const result=await f.run('editor-publish-layout',fields([[x,b,y],[y,a,'']]));
+ assert.match(result,/Discord confirmed/);assert.equal(f.writes.length,1);
+ assert.equal(f.channels.find(c=>c.id===x).parent_id,b);assert.equal(f.channels.find(c=>c.id===y).parent_id,a);
+});
