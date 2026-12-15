@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {execute,editorTemplates,editorPlan,layoutFingerprint,arrangePlan,arrangementConfirmed} from '../backend/files/control.mjs';
+import {execute,editorTemplates,editorPlan,layoutFingerprint,arrangePlan,arrangementConfirmed,roleVisibility,restoreLayoutPlan} from '../backend/files/control.mjs';
 import {renderDiscordEditor,editorTemplates as displayed} from '../backend/files/server-controls.mjs';
 const guild='123456789012345678',owner='123456789012345679',bot='123456789012345680',role='123456789012345681';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -116,4 +116,33 @@ test('portable design preview is read-only and applies additive safe objects onl
  const page=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data:result.data},tab:'designs'});
  assert.match(page,/Review imported design/);assert.match(page,/Apply design/);assert.match(page,/Save layout reference/);
  const health=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data:result.data},tab:'setup'});assert.match(health,/Server health checklist/);assert.match(health,/Nothing is deleted automatically/);
+});
+
+test('role visibility applies everyone then selected role overrides without changing anything',async()=>{
+ const f=fixture(),member='123456789012345699',chan='123456789012345698';
+ f.roles.push({id:member,name:'Member',permissions:'1024',position:1,color:0});
+ f.channels.push({id:chan,guild_id:guild,type:0,name:'private',position:0,permission_overwrites:[{id:guild,type:0,deny:'1024',allow:'0'},{id:member,type:0,deny:'0',allow:'1024'}]});
+ assert.equal(roleVisibility(f.channels,f.roles,guild,guild)[0].visible,false);
+ assert.equal(roleVisibility(f.channels,f.roles,guild,member)[0].visible,true);
+ const r=await f.run('editor-view-role',{role:member});assert.equal(r.data.roleView.rows[0].visible,true);assert.equal(f.writes.length,0);
+ await f.run('editor-private-channel',{role:member,name:'members-only',confirm:'CONFIRM'});
+ assert.deepEqual(f.writes[0].body.permission_overwrites,[{id:guild,type:0,deny:'1024',allow:'0'},{id:member,type:0,deny:'0',allow:'1024'}]);
+});
+test('restore preview never writes and restores only the same set of current channels',async()=>{
+ const f=fixture(),a='123456789012345690',b='123456789012345691';
+ f.channels.push(...[{id:a,type:0,name:'A',position:0},{id:b,type:0,name:'B',position:1}].map(c=>({...c,guild_id:guild,permission_overwrites:[]})));
+ const backup=JSON.stringify({schema:1,kind:'layout-order',guild,channels:[[a,0,'',1],[b,0,'',0]]});
+ const preview=await f.run('editor-preview-restore',{backup});assert.equal(preview.data.restore.changes.length,2);assert.equal(f.writes.length,0);
+ const result=await f.run('editor-restore-layout',{backup,fingerprint:preview.data.layoutFingerprint,confirm:'CONFIRM'});
+ assert.match(result,/restored/);assert.equal(f.writes.length,1);assert.equal(f.channels[0].position,1);
+ const bad=JSON.stringify({...JSON.parse(backup),channels:[[a,0,'',1]]});
+ await assert.rejects(f.run('editor-preview-restore',{backup:bad}),/added or deleted/);
+});
+test('duplicate normal text channel without copying messages or access rules',async()=>{
+ const f=fixture(),id='123456789012345699';
+ f.channels.push({id,guild_id:guild,type:0,name:'general',position:0,topic:'Hello',permission_overwrites:[]});
+ await f.run('editor-duplicate',{channel:id,name:'general-copy',confirm:'CONFIRM'});
+ assert.equal(f.writes.length,1);assert.equal(f.writes[0].body.name,'general-copy');assert.equal(f.writes[0].body.topic,'Hello');assert.equal(Object.hasOwn(f.writes[0].body,'permission_overwrites'),false);
+ f.channels[0].permission_overwrites=[{id:guild,type:0,deny:'1024',allow:'0'}];
+ await assert.rejects(f.run('editor-duplicate',{channel:id,name:'private-copy',confirm:'CONFIRM'}),/restricted/);
 });

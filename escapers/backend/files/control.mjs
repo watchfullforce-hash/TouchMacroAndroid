@@ -14,6 +14,11 @@ const ordinaryBits=["6","9","10","11","14","15","16","18","20","21","25","26","3
 export const editorTemplates=[{"id":"osrs","name":"OSRS Clan","description":"Welcome, clan chat, events and bossing.","categories":[["START HERE",[["welcome",0],["rules",0]]],["CLAN",[["general",0],["clan-events",0]]],["PVM",[["loot-drops",0],["bossing",2]]]],"roles":[["Clan Member","#d6ae64"],["Recruit","#7ea889"]]},{"id":"pvm","name":"PvM & Raids","description":"Find teams, share drops and coordinate raids.","categories":[["PVM HUB",[["raid-finder",0],["loot-splits",0],["boss-guides",0]]],["VOICE",[["Raids 1",2],["Raids 2",2]]]],"roles":[["Raider","#b18ae0"],["Learner","#79b4d0"]]},{"id":"gaming","name":"Gaming Community","description":"A simple gaming server with LFG and voice rooms.","categories":[["WELCOME",[["welcome",0],["announcements",0]]],["GAMING",[["general",0],["looking-for-group",0],["Gaming",2]]]],"roles":[["Gamer","#79aee4"],["Regular","#8cc69b"]]},{"id":"friends","name":"Friends & Chill","description":"A small, relaxed community without unnecessary channels.","categories":[["HANGOUT",[["general",0],["memes",0],["Chill",2]]],["GAMES",[["gaming",0],["Gaming",2]]]],"roles":[["Friend","#e0a5b8"]]},{"id":"community","name":"Creator Community","description":"Updates, discussion and community ideas.","categories":[["INFORMATION",[["welcome",0],["announcements",0]]],["COMMUNITY",[["general",0],["suggestions",0],["Hangout",2]]]],"roles":[["Supporter","#d4af66"],["Member","#82b7d6"]]},{"id":"recruitment","name":"Clan Recruitment","description":"An application and new-member welcome area.","categories":[["JOIN THE CLAN",[["welcome",0],["how-to-join",0],["clan-information",0],["questions",0]]]],"roles":[["Guest","#9299a8"],["Verified","#71b8b0"],["Recruit","#7ea889"]]},{"id":"events","name":"Events & Bingo","description":"Dedicated competition spaces and group voice chat.","categories":[["EVENTS",[["event-calendar",0],["event-signups",0],["bingo-board",0],["event-results",0],["Event Chat",2]]]],"roles":[["Event Participant","#dcac61"]]},{"id":"minimal","name":"Minimal Starter","description":"A tidy starting point with just three channels.","categories":[["COMMUNITY",[["general",0],["announcements",0],["General Voice",2]]]],"roles":[]},{"id":"competitive","name":"Competitive Gaming","description":"Team announcements, tournaments and match voice chat.","categories":[["COMPETITION",[["announcements",0],["team-finder",0],["match-results",0],["Team voice",2]]]],"roles":[["Competitor","#79b4d0"],["Captain","#d6ae64"]]},{"id":"support","name":"Support Community","description":"Help centre, questions and product feedback.","categories":[["SUPPORT",[["getting-started",0],["questions",0],["feedback",0],["known-issues",0]]]],"roles":[["Community Member","#7ea889"]]},{"id":"marketplace","name":"Community Marketplace","description":"Listings, trade discussion and safety notices.","categories":[["MARKETPLACE",[["trade-rules",0],["listings",0],["trade-discussion",0]]]],"roles":[["Trader","#79aee4"]]}];
 const actions={
  'editor-read':{fields:['template']},
+ 'editor-view-role':{fields:['role']},
+ 'editor-private-channel':{fields:['role','name'],permission:4,confirm:true},
+ 'editor-duplicate':{fields:['channel','name'],permission:4,confirm:true},
+ 'editor-preview-restore':{fields:['backup']},
+ 'editor-restore-layout':{fields:['backup','fingerprint'],permission:4,confirm:true},
  'editor-preview-design':{fields:['design']},
  'editor-apply-design':{fields:['design','fingerprint'],confirm:true},
  'editor-apply':{fields:['template','fingerprint'],confirm:true},
@@ -149,6 +154,41 @@ export function parsePortableDesign(raw){
  requireIt(total>0&&total<=30,'Portable designs support 1–30 categories, channels and roles combined.');
  return {...d,id:'custom',description:'Imported portable design'};
 }
+
+export function roleVisibility(channels,roles,guild,roleId){
+ const everyone=roles.find(r=>r.id===guild),role=roles.find(r=>r.id===roleId);
+ requireIt(everyone&&role,'Role unavailable.');
+ const base=BigInt(everyone.permissions)|BigInt(role.permissions);
+ return channels.filter(c=>[0,2,4,5,13,15,16].includes(c.type)).map(c=>{
+  let bits=base;
+  if(!(base&8n))for(const key of [...new Set([guild,roleId])]){
+   const o=(c.permission_overwrites||[]).find(o=>o.id===key&&o.type===0);
+   if(o)bits=(bits&~BigInt(o.deny))|BigInt(o.allow);
+  }
+  return {id:c.id,visible:!!(base&8n)||!!(bits&1024n)};
+ });
+}
+export function restoreLayoutPlan(raw,channels,guild){
+ requireIt(typeof raw==='string'&&Buffer.byteLength(raw,'utf8')<=3500,'Layout backup exceeds 3,500 bytes.');
+ let saved;try{saved=JSON.parse(raw)}catch{throw new Refused('Invalid layout backup JSON.')}
+ requireIt(saved&&Object.keys(saved).length===4&&saved.schema===1&&saved.kind==='layout-order'&&saved.guild===guild&&Array.isArray(saved.channels),'Choose a layout-order backup from this exact server.');
+ requireIt(Array.isArray(channels)&&channels.length===saved.channels.length&&channels.length<=500&&channels.every(c=>id(c.id)&&c.guild_id===guild),'Channels have been added or deleted. Restore cannot recreate or delete items.');
+ const byId=new Map(channels.map(c=>[c.id,c])),next=new Map();
+ for(const row of saved.channels){
+  requireIt(Array.isArray(row)&&row.length===4&&id(row[0])&&!next.has(row[0])&&Number.isInteger(row[1])&&(row[2]===''||id(row[2]))&&Number.isInteger(row[3])&&row[3]>=0&&row[3]<=499,'Invalid saved channel.');
+  const [key,type,parent,position]=row,original=byId.get(key);
+  requireIt(original&&original.type===type&&(parent===''||byId.get(parent)?.type===4)&&(type!==4||!parent),'A saved channel or parent is no longer supported.');
+  const moved=(original.parent_id||'')!==parent;
+  if(moved)requireIt([0,2].includes(type)&&!(original.permission_overwrites||[]).length&&!(byId.get(original.parent_id)?.permission_overwrites||[]).length&&!(byId.get(parent)?.permission_overwrites||[]).length,'A custom-access or unsupported channel cannot be moved.');
+  requireIt(layoutLane(type)!=='other'||original.position===position&&!moved,'Unsupported channels cannot be rearranged.');
+  next.set(key,{...original,parent_id:parent||null,position});
+ }
+ requireIt(next.size===byId.size,'Saved channels do not match the server.');
+ for(const c of next.values())if(c.type===4)requireIt([...next.values()].filter(x=>x.parent_id===c.id).length<=50,'A saved category exceeds 50 channels.');
+ const patch=[...next.values()].flatMap(c=>{const o=byId.get(c.id),moved=(o.parent_id||'')!==(c.parent_id||'');return moved||o.position!==c.position?[{id:c.id,position:c.position,...(moved?{parent_id:c.parent_id,lock_permissions:false}:{})}]:[]});
+ const signature=rows=>JSON.stringify([...new Set(rows.map(c=>(c.parent_id||'')+'|'+layoutLane(c.type)))].sort().map(k=>[k,rows.filter(c=>(c.parent_id||'')+'|'+layoutLane(c.type)===k).sort(layoutSort).map(c=>c.id)]));
+ return {patch,verify:after=>Array.isArray(after)&&signature(after)===signature([...next.values()]),changes:patch.map(p=>({name:byId.get(p.id).name,position:p.position,parent:Object.hasOwn(p,'parent_id')?(byId.get(p.parent_id)?.name||'Uncategorised'):null}))};
+}
 export async function execute({action,fields,actor,owner,guild,call,now=Date.now()}){
  requireIt(id(actor)&&id(owner)&&id(guild)&&actor===owner,'Configured server owner required.');
  requireIt(Object.hasOwn(actions,action),'Unknown action.');
@@ -186,24 +226,27 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
  }
  const memberPath=g+'/members/'+fields.member;
  switch(action){
+ case 'editor-view-role':
+ case 'editor-preview-restore':
  case 'editor-preview-design':
  case 'editor-apply-design':
  case 'editor-read':
  case 'editor-apply-selection':
  case 'editor-apply':{
   const custom=action==='editor-preview-design'||action==='editor-apply-design';
-  requireIt(custom||fields.template===''||editorTemplates.some(t=>t.id===fields.template),'Choose a known template.');
+  const viewing=action==='editor-view-role',restoring=action==='editor-preview-restore';
+  requireIt(custom||viewing||restoring||fields.template===''||editorTemplates.some(t=>t.id===fields.template),'Choose a known template.');
   const channels=await call(g+'/channels');
   requireIt(Array.isArray(channels)&&channels.length<=500&&channels.every(c=>id(c.id)&&c.guild_id===guild),'Server channels could not be verified.');
   const canChannels=permission(bits(own),4),canRoles=permission(bits(own),28);
   const template=custom?parsePortableDesign(fields.design):editorTemplates.find(t=>t.id===fields.template);
   const plan=template?editorPlan({template,channels,roles,guild}):null;
-  if(action==='editor-read'||action==='editor-preview-design'){
+  if(action==='editor-read'||action==='editor-preview-design'||viewing||restoring){
    return {message:'Live server layout loaded.',data:{
     name:String(server.name).slice(0,100),guild,canChannels,canRoles,canName:permission(bits(own),5),layoutFingerprint:layoutFingerprint(channels,guild),
     channels:channels.map(c=>({id:c.id,name:String(c.name).slice(0,100),type:c.type,parent:c.parent_id||'',position:c.position,topic:String(c.topic||'').slice(0,1024),slowmode:c.rate_limit_per_user||0,nsfw:!!c.nsfw,limit:c.user_limit||0,overwrites:(c.permission_overwrites||[]).length})),
     roles:roles.map(r=>({id:r.id,name:String(r.name).slice(0,100),color:'#'+(Number(r.color)||0).toString(16).padStart(6,'0'),hoist:!!r.hoist,mentionable:!!r.mentionable,position:r.position,editable:r.id!==guild&&!r.managed&&r.position<botTop&&!sensitive(BigInt(r.permissions))&&canRoles})),
-    plan,...(custom?{design:fields.design}:{})
+    plan,botAdmin:!!(bits(own)&8n),...(custom?{design:fields.design}:{}),...(viewing?{roleView:{role:fields.role,rows:roleVisibility(channels,roles,guild,fields.role)}}:{}),...(restoring?{restore:{backup:fields.backup,changes:restoreLayoutPlan(fields.backup,channels,guild).changes}}:{})
    }};
   }
   requireIt(plan&&/^[a-f0-9]{64}$/.test(fields.fingerprint)&&plan.fingerprint===fields.fingerprint,'Server layout changed since preview. Review the template again.');
@@ -240,6 +283,37 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
    }catch(e){return {message:'Template stopped after '+completed+' of '+plan.steps.length+' confirmed additions. '+(e instanceof Refused?e.message:'Discord did not confirm the next change.')+' Review the live layout and preview again before retrying.',data:{partial:true,completed,total:plan.steps.length}}}
   }
   return {message:'Template applied: '+completed+' additions. Existing channels, messages, roles and permissions were not changed.',data:{completed,total:completed}};
+ }
+ case 'editor-restore-layout':{
+  const channels=await call(g+'/channels');
+  requireIt(layoutFingerprint(channels,guild)===fields.fingerprint,'Server layout changed since preview. Review the backup again.');
+  const plan=restoreLayoutPlan(fields.backup,channels,guild);
+  if(!plan.patch.length)return 'Saved layout already matches.';
+  await call(g+'/channels','PATCH',plan.patch,reason);
+  if(!plan.verify(await call(g+'/channels')))return {message:'Restore request accepted, but the final order could not be verified. Review Discord.',data:{partial:true}};
+  return 'Saved channel order restored. No channels were created or removed.';
+ }
+ case 'editor-private-channel':{
+  requireIt(!!(bits(own)&8n),'This shortcut requires the bot to already have Administrator; otherwise create private channels directly in Discord.');
+  const role=byId.get(fields.role);
+  requireIt(role&&role.id!==guild&&!role.managed&&clean(fields.name.trim(),1,100),'Choose a current non-managed role and channel name.');
+  await call(g+'/channels','POST',{name:fields.name.trim(),type:0,permission_overwrites:[{id:guild,type:0,deny:'1024',allow:'0'},{id:role.id,type:0,deny:'0',allow:'1024'}]},reason);
+  return 'Role-only text channel created. Review access in Discord; administrators bypass restrictions.';
+ }
+ case 'editor-duplicate':{
+  requireIt(id(fields.channel)&&clean(fields.name.trim(),1,100),'Enter a new name.');
+  const channels=await call(g+'/channels'),source=channels.find(c=>c.id===fields.channel);
+  requireIt(source&&source.guild_id===guild&&[0,2,4].includes(source.type)&&!(source.permission_overwrites||[]).length&&!source.nsfw,'Only ordinary non-restricted channels and categories can be duplicated here.');
+  const parent=channels.find(c=>c.id===source.parent_id);
+  requireIt(!(parent?.permission_overwrites||[]).length,'Custom-access categories must be duplicated directly in Discord.');
+  const children=source.type===4?channels.filter(c=>c.parent_id===source.id):[];
+  requireIt(children.length<=15&&children.every(c=>c.guild_id===guild&&[0,2].includes(c.type)&&!(c.permission_overwrites||[]).length&&!c.nsfw),'Category contains restricted or unsupported channels, or exceeds 15 children.');
+  requireIt(channels.length+1+children.length<=500&&(!parent||channels.filter(c=>c.parent_id===parent.id).length<50),'Server or category limit reached.');
+  const body=(c,name,p)=>({name,type:c.type,...(p?{parent_id:p}:{}),...(c.type===0?{topic:c.topic||null,rate_limit_per_user:c.rate_limit_per_user||0}:c.type===2?{user_limit:c.user_limit||0}:{})});
+  const first=await call(g+'/channels','POST',body(source,fields.name.trim(),source.parent_id),reason);
+  requireIt(id(first?.id),'Creation could not be confirmed.');
+  let completed=1;for(const child of children.sort(layoutSort)){try{const r=await call(g+'/channels','POST',body(child,child.name,first.id),reason);requireIt(id(r?.id),'Creation could not be confirmed.');completed++}catch{return {message:'Duplicate stopped after '+completed+' confirmed creations. Review Discord before retrying.',data:{partial:true}}}}
+  return 'Duplicated '+completed+' layout item(s). No messages or access rules copied.';
  }
  case 'editor-publish-layout':{
   const channels=await call(g+'/channels'),plan=batchArrangePlan(channels,guild,fields);

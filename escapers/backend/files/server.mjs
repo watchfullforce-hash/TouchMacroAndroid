@@ -864,7 +864,7 @@ const server = http.createServer(async (req,res) => {
     if (controlRoute) {
       if (!owner) return page(res,'Configured server owner required.',403);
       if(editorRoute){
-       const tabs=['layout','arrange','roles','templates','designs','setup','server'],tab=tabs.includes(url.searchParams.get('tab'))?url.searchParams.get('tab'):'layout';
+       const tabs=['layout','arrange','roles','templates','designs','access','setup','server'],tab=tabs.includes(url.searchParams.get('tab'))?url.searchParams.get('tab'):'layout';
        const template=tab==='templates'&&/^[a-z]{1,20}$/.test(url.searchParams.get('template')||'')?url.searchParams.get('template'):'';
        if(req.method==='GET'){
         let result;try{result=await sendControl(session.token,'editor-read',{template},true)}catch{result={ok:false,message:'Live Discord layout unavailable.'}}
@@ -876,11 +876,11 @@ const server = http.createServer(async (req,res) => {
        const form=await readManagementForm(req);if(!form)return page(res,'Invalid form.',400);
        const {csrf,action,editorTab,...fields}=form;
        if(typeof csrf!=='string'||!/^[a-f0-9]{64}$/.test(csrf)||!crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))return page(res,'Refresh and try again.',403);
-       if(!['editor-apply','editor-apply-selection','editor-preview-design','editor-apply-design','editor-name','channel-create','channel-rename','channel-edit','voice-edit','channel-position','editor-channel-move','editor-arrange','editor-publish-layout','role-create','role-edit'].includes(action))return page(res,'Unknown editor action.',400);
+       if(!['editor-apply','editor-apply-selection','editor-preview-design','editor-apply-design','editor-view-role','editor-private-channel','editor-duplicate','editor-preview-restore','editor-restore-layout','editor-name','channel-create','channel-rename','channel-edit','voice-edit','channel-position','editor-channel-move','editor-arrange','editor-publish-layout','role-create','role-edit'].includes(action))return page(res,'Unknown editor action.',400);
        const nextTab=tabs.includes(editorTab)?editorTab:'layout';
-       if(action==='editor-preview-design'){
+       if(['editor-preview-design','editor-view-role','editor-preview-restore'].includes(action)){
         let result;try{result=await sendControl(session.token,action,fields,true)}catch{result={ok:false,message:'Design preview unavailable.'}}
-        return page(res,renderDiscordEditor({csrf:session.csrf,esc,result,tab:'designs'}));
+        return page(res,renderDiscordEditor({csrf:session.csrf,esc,result,tab:action==='editor-view-role'?'access':'designs'}));
        }
        try{const result=await sendControl(session.token,action,fields,true);session.editorNotice=result.message}catch{session.editorNotice='Could not confirm the action. Check the live layout before retrying.'}
        return redirect(res,'/discord-editor?tab='+nextTab+(['editor-apply','editor-apply-selection'].includes(action)&&/^[a-z]{1,20}$/.test(fields.template||'')?'&template='+fields.template+'#template-review':''));
