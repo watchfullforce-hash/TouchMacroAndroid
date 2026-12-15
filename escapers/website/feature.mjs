@@ -416,7 +416,7 @@ function managementPanel(key,{esc,management,csrf,notice}) {
 }
 
 
-export const version = '0.1.40';
+export const version = '0.1.41';
 
 function automationPage({page,esc,owner,guild,csrf,management,notice,focusFeature,reader=fs.readFileSync}){
  if(!owner)return page(theme+shell('automation','<h1>Automation</h1><p>Server owner access is required.</p>'),403);
@@ -650,7 +650,8 @@ const featureCardsStyles='<style>'+[
  'body.portal main .esc-feature .feature-switch-form{margin:0;padding:0;display:flex;align-items:center;flex:none;min-width:0;width:auto;min-height:32px}',
  'body.portal main .esc-feature button.feature-switch{margin:0;padding:0;min-width:44px;width:44px;height:26px;min-height:26px;border-radius:32px;border:1px solid #777982;background:#353942;color:var(--ink);position:relative;box-shadow:none;flex:none}',
  'body.portal main .esc-feature button.feature-switch[aria-checked=true]{background:#326b4c;border-color:#78b88f}',
- '.feature-switch::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:#fff5dd;top:4px;left:4px}',
+ '.feature-switch::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:#fff5dd;top:4px;left:4px;transition:left 160ms ease}',
+ 'body.portal main .esc-feature button.feature-switch{transition:background-color 160ms ease,border-color 160ms ease}body.portal main .esc-feature[data-feature-saving] .feature-switch{opacity:.65;cursor:progress}body.portal main .esc-feature[data-feature-saving] .fs-state{color:var(--gold)}body.portal main .feature-switch[aria-disabled=true]{cursor:wait}body.portal main .feature-save-status[data-tone=error]{color:#ffc1ae;border-color:#9c5a46}body.portal main .feature-save-status[data-tone=success]{color:#a3dfb7}body.portal main .feature-switch-feedback{font-size:.8rem;color:#ffc1ae;margin:0;overflow-wrap:anywhere}body.portal main .feature-save-status[hidden]{display:none!important}',
  '.feature-switch[aria-checked=true]::after{left:22px}',
  'body.portal main .esc-feature .feature-preview{margin:0;border-top:1px solid var(--line);padding-top:8px;min-width:0}',
  'body.portal main .esc-feature .feature-preview summary{font-weight:650;font-size:.85rem;color:var(--gold);cursor:pointer;padding:4px 0;min-height:30px}',
@@ -782,7 +783,7 @@ export function renderFeatureCards({rows,snapshot,inventory,management,csrf,esc}
   const result=key?cardResult(key,snapshot,esc):'';
   const fix=setup?'<p class="feature-setup">'+esc(setup)+'</p>':'';
   const label=setup||emptyRules?'Fix setup':row.state==='manual'?'Open':'Settings';
-  return '<article class="card esc-feature" data-feature-state="'+row.state+'" data-feature-category="'+esc(row.group)+'"><div class="esc-feature-head">'+'<span class="esc-feature-icon" aria-hidden="true">'+symbol+'</span>'+'<div class="fs-info"><h3>'+esc(row.name)+'</h3><small>'+esc(detail)+'</small></div></div>'+fix+preview+result+'<div class="fs-actions"><div class="feature-status-control">'+toggle+'<span class="fs-state '+row.state+'">'+labels[row.state]+(row.needsSetup?' · check setup':'')+'</span></div><a'+(setup?' class="feature-fix"':'')+' href="'+esc(setup?fixHref:href)+'" aria-label="'+esc(label+(label==='Open'?' ':' for ')+row.name)+'">'+label+'</a></div></article>';
+  return '<article class="card esc-feature" data-feature-key="'+esc(row.ruleId?'rule:'+row.ruleId:row.group+':'+row.name)+'" data-feature-state="'+row.state+'" data-feature-category="'+esc(row.group)+'"><div class="esc-feature-head">'+'<span class="esc-feature-icon" aria-hidden="true">'+symbol+'</span>'+'<div class="fs-info"><h3>'+esc(row.name)+'</h3><small>'+esc(detail)+'</small></div></div>'+fix+preview+result+'<div class="fs-actions"><div class="feature-status-control">'+toggle+'<span class="fs-state '+row.state+'">'+labels[row.state]+(row.needsSetup?' · check setup':'')+'</span></div><a'+(setup?' class="feature-fix"':'')+' href="'+esc(setup?fixHref:href)+'" aria-label="'+esc(label+(label==='Open'?' ':' for ')+row.name)+'">'+label+'</a></div></article>';
  };
  const pinned=featured.map(([name])=>rows.find(row=>row.name===name)).filter(Boolean);
  const sections=new Map();
@@ -795,6 +796,14 @@ export function renderFeatureCards({rows,snapshot,inventory,management,csrf,esc}
  return group('Quick controls',pinned,true)+[...sections].map(([title,items])=>group(title,items)).join('');
 }
 
+// The same permission-aware renderer serves the in-place switch response.
+export function featureSwitchCards({esc,guild,owner=false,management,csrf,reader=fs.readFileSync,now=Date.now()}){
+ let snapshot=null,inventory=null;
+ try{const d=JSON.parse(reader('/var/lib/escapers-clan-events/admin.json','utf8'));if(d.guild===guild&&d.schema===1&&Number.isFinite(d.generated)&&d.generated<=now+30000&&now-d.generated<=180000)snapshot=d}catch{}
+ if(!snapshot)return null;
+ try{const d=JSON.parse(reader('/var/lib/escapers-server-inventory/inventory.json','utf8'));if(d.guild===guild&&Number.isFinite(d.generated)&&d.generated<=now+30000&&now-d.generated<=720000)inventory=d}catch{}
+ return {generated:snapshot.generated,html:renderFeatureCards({rows:featureStatusRows(snapshot,owner,now),snapshot,inventory,management,csrf,esc})};
+}
 function featureStatusPage({page,esc,guild,owner=false,management,csrf,notice}){
  let d=null;
  try{const x=JSON.parse(fs.readFileSync('/var/lib/escapers-clan-events/admin.json','utf8'));if(x.guild===guild&&x.schema===1)d=x}catch{}
@@ -802,7 +811,7 @@ function featureStatusPage({page,esc,guild,owner=false,management,csrf,notice}){
  const categories=['all',...new Set(rows.map(row=>row.group))];
  const categoryButtons='<div class="portal-filter-pills" role="group" aria-label="Feature categories">'+categories.map(category=>'<button type="button" data-feature-category-pick="'+esc(category)+'" aria-pressed="'+(category==='all')+'" hidden>'+esc(category==='all'?'All categories':category)+'</button>').join('')+'</div>';
  const html='<h1>Feature library</h1><p>Find, enable, and configure your Discord tools. <a href="/feature-presets">Setup presets</a></p>'+(d?.featureSwitches===1?'<p class="fs-status-note">Switches use your saved settings. Pausing retains configuration and history. Complete setup for unavailable switches; Bingo remains per board.</p>':'<p class="fs-status-note">Update the bot to unlock switches for every configurable feature.</p>')+
- (notice?'<p class="fs-status-note" role="status">'+esc(notice.message)+'</p>':'')+
+ '<p id="feature-save-status" class="fs-status-note feature-save-status" role="status" aria-live="polite"'+(notice?'':' hidden')+'>'+(notice?esc(notice.message):'')+'</p>'+
  (!management?'<p class="fs-status-note">Bot management is offline. Switches will return when it reconnects.</p>':'')+
  '<div class="fs-filter"><input id="feature-status-search" type="search" placeholder="Find a feature…" aria-label="Search feature status" maxlength="80" hidden><label for="feature-status-filter">Show features</label><select id="feature-status-filter" hidden><option value="all">All</option><option value="on">Enabled</option><option value="off">Disabled</option><option value="setup">Needs setup</option><option value="unknown">Unknown</option><option value="manual">Per event / tool</option></select><a href="/feature-status">Refresh</a></div><p id="feature-status-count" class="fs-count" role="status"></p>'+
  categoryButtons+renderFeatureCards({rows,snapshot:d,inventory:readSnapshot('/var/lib/escapers-server-inventory/inventory.json',guild,Date.now(),720000),management,csrf,esc})+

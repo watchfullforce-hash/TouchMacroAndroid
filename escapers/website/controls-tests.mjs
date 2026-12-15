@@ -393,3 +393,47 @@ test('clan tools are grouped, render persistent controls and show honest paused 
  const rows=featureStatusRows(snapshot,true,now);assert.equal(rows.find(r=>r.name==='Bossing group finder').state,'on');assert.equal(rows.find(r=>r.name==='Clan event sign-ups').state,'off');
  const cards=make(renderFeatureCards({rows,snapshot,management:true,csrf:'token',esc}));try{const sw=[...cards.window.document.querySelectorAll('[role=switch]')].find(b=>b.getAttribute('aria-label')==='Bossing group finder');assert.deepEqual(Object.fromEntries(new cards.window.FormData(sw.form)),{csrf:'token',action:'tool-groups',quick:'1',enabled:'0'});}finally{cards.window.close()}
 });
+
+test('live feature switches save once, preserve filters and update dependent cards without navigation',async()=>{
+ const now=Date.now(),id='123456789012345678',snapshot={schema:1,generated:now,featureSwitches:1,toolSwitches:{groups:true},weekly:{enabled:1,channel:id},automation:{welcome:{enabled:true,channel:id,message:'Hi'}}};
+ const cards=d=>renderFeatureCards({rows:featureStatusRows(d,true,now),snapshot:d,management:true,csrf:'token',esc:String});
+ const html='<p id="feature-save-status" hidden></p><input id="feature-status-search" hidden><select id="feature-status-filter"><option value="all">All</option><option value="on">On</option></select><button data-feature-category-pick="Clan">Clan</button><p id="feature-status-count"></p>'+cards(snapshot);
+ const dom=new JSDOM('<main>'+html+'</main>',{runScripts:'outside-only',url:'https://example.test/'}),w=dom.window,d=w.document;
+ let requests=[],resolve;
+ w.fetch=(url,options)=>{requests.push({url,options});return new Promise(r=>{resolve=r})};
+ w.eval(portalControlsScript);
+ const get=name=>[...d.querySelectorAll('[data-feature-key]')].find(r=>r.querySelector('h3').textContent===name);
+ try{
+  const weekly=get('Weekly reports'),welcome=get('Welcome messages'),sw=weekly.querySelector('button[role=switch]');
+  weekly.querySelector('details')?.setAttribute('open','');
+  d.querySelector('[data-feature-category-pick]').click();d.querySelector('#feature-status-search').value='reports';d.querySelector('#feature-status-search').dispatchEvent(new w.Event('input'));
+  sw.focus();sw.click();sw.click();
+  assert.equal(requests.length,1);assert.equal(requests[0].url,'/manage');assert.equal(requests[0].options.headers.Accept,'application/json');
+  assert.deepEqual(Object.fromEntries(requests[0].options.body),{csrf:'token',action:'report-schedule',quick:'1',enabled:'0'});
+  assert.equal(sw.getAttribute('aria-checked'),'true');assert.match(weekly.textContent,/Saving/);assert.equal(weekly.getAttribute('aria-busy'),'true');
+  const next={...snapshot,weekly:{...snapshot.weekly,enabled:0},automation:{welcome:{...snapshot.automation.welcome,enabled:false}}};
+  resolve({ok:true,headers:{get:()=> 'application/json'},json:async()=>({ok:true,message:'Saved',started:now,cards:{html:cards(next),generated:now}})});
+  await new Promise(r=>setTimeout(r,0));
+  const updated=get('Weekly reports'),updatedSwitch=updated.querySelector('button[role=switch]');
+  assert.equal(updatedSwitch.getAttribute('aria-checked'),'false');assert.equal(updatedSwitch.form.querySelector('[name=enabled]').value,'1');
+  assert.equal(get('Welcome messages').dataset.featureState,'off');
+  assert.equal(updated.hasAttribute('aria-busy'),false);assert.equal(d.querySelector('#feature-status-search').value,'reports');
+  assert.equal(d.querySelector('[data-feature-category-pick]').getAttribute('aria-pressed'),'true');assert.equal(get('Welcome messages').hidden,true);
+  assert.match(d.querySelector('#feature-save-status').textContent,/Disabled · Saved/);
+  assert.equal(w.location.pathname,'/');
+  updatedSwitch.click();assert.equal(requests.length,2);
+  resolve({ok:true,headers:{get:()=> 'application/json'},json:async()=>({ok:true,message:'Settings not saved: permission denied',started:now,cards:{html:cards(next),generated:now}})});
+  await new Promise(r=>setTimeout(r,0));assert.equal(get('Weekly reports').querySelector('button[role=switch]').getAttribute('aria-checked'),'false');assert.match(d.querySelector('#feature-save-status').textContent,/Requested state not confirmed/);
+  const retry=get('Weekly reports').querySelector('button[role=switch]');retry.click();assert.equal(requests.length,3);
+  resolve({ok:false,headers:{get:()=> 'application/json'},json:async()=>({ok:false,uncertain:true,message:'Connection lost'})});
+  await new Promise(r=>setTimeout(r,0));assert.equal(retry.getAttribute('aria-checked'),'false');assert.equal(retry.getAttribute('aria-disabled'),'true');retry.click();assert.equal(requests.length,3);assert.match(d.querySelector('#feature-save-status').textContent,/Refresh to verify/);
+ }finally{dom.window.close()}
+});
+test('live feature fragment requires a fresh matching guild snapshot and retains owner boundaries',async()=>{
+ const {featureSwitchCards}=await import('./feature.mjs'),now=Date.now(),guild='123456789012345678',id='123456789012345679',d={schema:1,guild,generated:now,weekly:{enabled:1,channel:id},automation:{welcome:{enabled:true,channel:id,message:'Hi'}}};
+ const args={esc:String,guild,management:true,csrf:'token',now,reader:path=>{if(path.endsWith('admin.json'))return JSON.stringify(d);throw Error('no inventory')}};
+ assert.match(featureSwitchCards({...args,owner:true}).html,/Welcome messages/);
+ assert.doesNotMatch(featureSwitchCards(args).html,/Welcome messages/);
+ assert.equal(featureSwitchCards({...args,guild:id}),null);
+ assert.equal(featureSwitchCards({...args,now:now+181000}),null);
+});
