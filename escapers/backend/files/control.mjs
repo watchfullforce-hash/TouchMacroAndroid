@@ -12,6 +12,26 @@ const sensitive=bits=>elevated.some(n=>(bits&(1n<<BigInt(n)))!==0n);
 const clean=(v,min,max)=>typeof v==='string'&&v.length>=min&&v.length<=max&&!/[\x00-\x1f\x7f]/.test(v);
 const ordinaryBits=["6","9","10","11","14","15","16","18","20","21","25","26","31","35","36","37","38","42"];
 export const editorTemplates=[{"id":"osrs","name":"OSRS Clan","description":"A full clan home for recruitment, social chat, PvM and competitions.","categories":[["START HERE",[["welcome",0],["rules",0],["clan-information",0],["how-to-join",0]]],["CLAN",[["general",0],["clan-events",0],["announcements",0],["questions",0],["screenshots",0],["Clan chat",2]]],["PVM",[["loot-drops",0],["bossing",2],["raid-finder",0],["loot-splits",0],["Learner raids",2]]],["EVENTS",[["event-calendar",0],["bingo-board",0],["event-results",0]]]],"roles":[["Clan Member","#d6ae64"],["Recruit","#7ea889"],["Guest","#9299a8"],["Event Participant","#b18ae0"]],"tag":"OSRS","topics":{"welcome":"Welcome! Read the rules and introductions to get started.","rules":"Server rules and community expectations. Add your own rules here.","clan-information":"Clan details, requirements and how to get involved.","how-to-join":"Joining instructions and application information.","general":"General discussion and community chat.","announcements":"Important updates and community news.","questions":"Ask questions and help other community members.","loot-drops":"Share your recorded drops and achievements.","raid-finder":"Find a team, share your experience and agree on a time.","loot-splits":"Discuss agreed loot shares and record split calculations.","event-calendar":"Upcoming community events and dates.","bingo-board":"Bingo board links and competition information.","event-results":"Competition results and highlights."}},{"id":"pvm","name":"PvM & Raids","description":"Organised learner and experienced raid groups, resources and splits.","categories":[["PVM HUB",[["raid-finder",0],["loot-splits",0],["boss-guides",0],["raid-schedule",0],["learner-help",0],["loot-drops",0]]],["VOICE",[["Raids 1",2],["Raids 2",2],["Learner raids",2],["Bossing",2]]],["INFORMATION",[["rules",0],["raid-information",0]]]],"roles":[["Raider","#b18ae0"],["Learner","#79b4d0"],["Experienced Raider","#d6ae64"]],"tag":"OSRS","topics":{"raid-finder":"Find a team, share your experience and agree on a time.","loot-splits":"Discuss agreed loot shares and record split calculations.","loot-drops":"Share your recorded drops and achievements.","rules":"Server rules and community expectations. Add your own rules here."}},{"id":"gaming","name":"Gaming Community","description":"A welcoming home for game discussions, finding teammates and voice chat.","categories":[["WELCOME",[["welcome",0],["announcements",0],["rules",0],["introductions",0]]],["GAMING",[["general",0],["looking-for-group",0],["Gaming",2],["game-chat",0],["clips-and-screenshots",0],["Party 2",2]]],["COMMUNITY",[["suggestions",0],["off-topic",0]]]],"roles":[["Gamer","#79aee4"],["Regular","#8cc69b"],["New Member","#9299a8"]],"tag":"Gaming","topics":{"welcome":"Welcome! Read the rules and introductions to get started.","announcements":"Important updates and community news.","rules":"Server rules and community expectations. Add your own rules here.","general":"General discussion and community chat.","suggestions":"Share constructive suggestions for the community."}},{"id":"friends","name":"Friends & Chill","description":"A relaxed space for friends with a few practical channels.","categories":[["HANGOUT",[["general",0],["memes",0],["Chill",2],["photos-and-memories",0],["plans",0]]],["GAMES",[["gaming",0],["Game voice",2],["game-nights",0]]]],"roles":[["Friend","#e0a5b8"]],"tag":"Social","topics":{"general":"General discussion and community chat."},"aliases":{"GAMES":{"Game voice":["Gaming"]}}},{"id":"community","name":"Creator Community","description":"A creator hub with announcements, fan discussion and content ideas.","categories":[["INFORMATION",[["welcome",0],["announcements",0],["rules",0],["social-links",0],["content-updates",0]]],["COMMUNITY",[["general",0],["suggestions",0],["Hangout",2],["introductions",0],["fan-creations",0],["clips",0]]],["EVENTS",[["stream-schedule",0],["community-events",0],["Event Voice",2]]]],"roles":[["Supporter","#d4af66"],["Member","#82b7d6"],["Subscriber","#b18ae0"]],"tag":"Social","topics":{"welcome":"Welcome! Read the rules and introductions to get started.","announcements":"Important updates and community news.","rules":"Server rules and community expectations. Add your own rules here.","general":"General discussion and community chat.","suggestions":"Share constructive suggestions for the community."}},{"id":"recruitment","name":"Clan Recruitment","description":"A clear public joining area with guidance, FAQs and a place to ask questions.","categories":[["JOIN THE CLAN",[["welcome",0],["how-to-join",0],["clan-information",0],["questions",0],["requirements",0],["rules",0],["application-help",0],["faq",0]]]],"roles":[["Guest","#9299a8"],["Verified","#71b8b0"],["Recruit","#7ea889"],["Clan Member","#d6ae64"]],"tag":"OSRS","topics":{"welcome":"Welcome! Read the rules and introductions to get started.","how-to-join":"Joining instructions and application information.","clan-information":"Clan details, requirements and how to get involved.","questions":"Ask questions and help other community members.","rules":"Server rules and community expectations. Add your own rules here.","faq":"Frequently asked questions and useful answers."}},{"id":"events","name":"Events & Bingo","description":"Competitions, event sign-ups, bingo updates and team coordination.","categories":[["EVENTS",[["event-calendar",0],["event-signups",0],["bingo-board",0],["event-results",0],["Event Chat",2],["event-rules",0],["team-finder",0],["event-announcements",0]]],["TEAMS",[["team-chat",0],["Team 1",2],["Team 2",2]]]],"roles":[["Event Participant","#dcac61"],["Team Captain","#79b4d0"]],"tag":"OSRS","topics":{"event-calendar":"Upcoming community events and dates.","event-signups":"Event participation and sign-up information.","bingo-board":"Bingo board links and competition information.","event-results":"Competition results and highlights."}},{"id":"minimal","name":"Minimal Starter","description":"Only the essentials. Ideal for an uncluttered new server.","categories":[["COMMUNITY",[["general",0],["announcements",0],["General Voice",2]]]],"roles":[],"tag":"Social","topics":{"general":"General discussion and community chat.","announcements":"Important updates and community news."}},{"id":"competitive","name":"Competitive Gaming","description":"A tournament-ready structure for teams, practice and results.","categories":[["COMPETITION",[["announcements",0],["team-finder",0],["match-results",0],["Team voice",2],["rules",0],["registration",0],["match-schedule",0],["standings",0]]],["PRACTICE",[["strategy",0],["Practice voice",2],["Team 2 voice",2]]]],"roles":[["Competitor","#79b4d0"],["Captain","#d6ae64"],["Spectator","#9299a8"]],"tag":"Gaming","topics":{"announcements":"Important updates and community news.","rules":"Server rules and community expectations. Add your own rules here."}},{"id":"support","name":"Support Community","description":"A public self-service help centre with issue tracking and feedback.","categories":[["SUPPORT",[["getting-started",0],["questions",0],["feedback",0],["known-issues",0],["faq",0],["troubleshooting",0],["support-guidelines",0]]],["UPDATES",[["announcements",0],["release-notes",0],["feature-requests",0]]]],"roles":[["Community Member","#7ea889"],["Helper","#79b4d0"]],"tag":"Business","topics":{"questions":"Ask questions and help other community members.","faq":"Frequently asked questions and useful answers.","announcements":"Important updates and community news."}},{"id":"marketplace","name":"Community Marketplace","description":"A structured community for listings and discussion, with safety guidance.","categories":[["MARKETPLACE",[["trade-rules",0],["listings",0],["trade-discussion",0],["wanted",0],["price-checks",0],["trade-safety",0]]],["INFORMATION",[["welcome",0],["announcements",0],["faq",0]]]],"roles":[["Trader","#79aee4"],["Community Member","#7ea889"]],"tag":"Business","topics":{"trade-safety":"Safety reminders. Verify offers independently and never share passwords.","welcome":"Welcome! Read the rules and introductions to get started.","announcements":"Important updates and community news.","faq":"Frequently asked questions and useful answers."}}];
+
+export function resolveEditorTemplate(key){
+ const parts=String(key||'').split('~'),base=editorTemplates.find(t=>t.id===parts[0]);if(!base)return null;
+ if(parts.length===1)return base;
+ if(parts.length!==4)return null;
+ const [,size,palette,style]=parts;
+ const schemes={original:null,gold:['#d6ae64','#b79358','#dfc995','#9299a8'],cool:['#79aee4','#71b8b0','#b18ae0','#9299a8'],pastel:['#e0a5b8','#b4b5e8','#a6cdb1','#e3c3a0']};
+ if(!['small','standard','full'].includes(size)||!Object.hasOwn(schemes,palette)||!['plain','emoji'].includes(style))return null;
+ const limits=size==='small'?[1,1]:size==='standard'?[3,2]:[50,50],topics={},aliases={};
+ const icon=n=>/rules|requirements|guidelines|safety/.test(n)?'📜':/welcome|introductions|join/.test(n)?'👋':/loot|trade|listings/.test(n)?'💰':/event|schedule|bingo|results/.test(n)?'📅':/raid|boss|pvm|match/.test(n)?'⚔️':/help|question|faq|support/.test(n)?'❓':'💬';
+ const categories=base.categories.map(([name,children])=>{let texts=0,voices=0;return [name,children.filter(([,type])=>type===0?texts++<limits[0]:voices++<limits[1]).map(([n,type])=>{
+  const next=style==='emoji'?(type===2?'🔊 '+n:icon(n)+'-'+n):n;
+  if(base.topics?.[n])topics[next]=base.topics[n];
+  aliases[name]??={};aliases[name][next]=[n,...(base.aliases?.[name]?.[n]||[])];
+  return [next,type];
+ })]});
+ const roles=base.roles.slice(0,size==='small'?1:size==='standard'?2:base.roles.length).map(([n,col],i)=>[n,schemes[palette]?.[i%schemes[palette].length]||col]);
+ return {...base,id:key,categories,roles,topics,aliases};
+}
+
 const actions={
  'editor-read':{fields:['template']},
  'editor-view-role':{fields:['role']},
@@ -41,6 +61,7 @@ const actions={
  'editor-publish-layout':{fields:['moves','fingerprint'],permission:4,confirm:true},
  'editor-publish-draft':{fields:['moves','edits','fingerprint'],confirm:true},
  'editor-history':{fields:[]},
+ 'editor-send-message':{fields:['channel','title','body','color'],confirm:true},
  'channel-position':{fields:['channel','position'],permission:4,confirm:true},
  'voice-edit':{fields:['channel','name','limit'],permission:4},
  'timeout':{fields:['member','minutes'],permission:40,confirm:true},
@@ -62,9 +83,10 @@ export function editorPlan({template,channels,roles,guild}){
   if(parent){parents.push([category,parent]);existing.push(category+' (category)')}
   else steps.push({kind:'category',name:category});
   for(const [name,type] of children){
-   const matches=parent?channels.filter(c=>c.parent_id===parent&&same(c.name,name)):[];
+   const normalise=n=>String(n).replace(/^(?:📜|👋|💰|📅|⚔️|❓|💬|🔊)[ -]*/u,'').trim().toLowerCase().replace(/[\s_-]+/g,'-');
+   const matches=parent?channels.filter(c=>c.parent_id===parent&&normalise(c.name)===normalise(name)):[];
    const aliases=template.aliases?.[category]?.[name]||[];
-   if(!matches.length&&parent&&aliases.length&&channels.some(c=>c.parent_id===parent&&c.type===type&&aliases.some(a=>same(a,c.name)))){existing.push(category+' / '+name+' (existing legacy name)');continue}
+   if(!matches.length&&parent&&aliases.length&&channels.some(c=>c.parent_id===parent&&c.type===type&&aliases.some(a=>normalise(a)===normalise(c.name)))){existing.push(category+' / '+name+' (existing legacy name)');continue}
    if(matches.length){if(matches.some(c=>c.type===type))existing.push(category+' / '+name);else blocked.push(category+' / '+name+' — name already used by another channel type.');continue}
    steps.push({kind:'channel',category,name,type,...(type===0&&template.topics?.[name]?{topic:template.topics[name]}:{})});
   }
@@ -268,11 +290,11 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
  case 'editor-apply':{
   const custom=action==='editor-preview-design'||action==='editor-apply-design';
   const viewing=action==='editor-view-role',restoring=action==='editor-preview-restore';
-  requireIt(custom||viewing||restoring||fields.template===''||editorTemplates.some(t=>t.id===fields.template),'Choose a known template.');
+  requireIt(custom||viewing||restoring||fields.template===''||!!resolveEditorTemplate(fields.template),'Choose a known template.');
   const channels=await call(g+'/channels');
   requireIt(Array.isArray(channels)&&channels.length<=500&&channels.every(c=>id(c.id)&&c.guild_id===guild),'Server channels could not be verified.');
   const canChannels=permission(bits(own),4),canRoles=permission(bits(own),28);
-  const template=custom?parsePortableDesign(fields.design):editorTemplates.find(t=>t.id===fields.template);
+  const template=custom?parsePortableDesign(fields.design):resolveEditorTemplate(fields.template);
   const plan=template?editorPlan({template,channels,roles,guild}):null;
   if(action==='editor-read'||action==='editor-preview-design'||viewing||restoring){
    return {message:'Live server layout loaded.',data:{
@@ -348,6 +370,13 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
   requireIt(id(first?.id),'Creation could not be confirmed.');
   let completed=1;for(const child of children.sort(layoutSort)){try{const r=await call(g+'/channels','POST',body(child,child.name,first.id),reason);requireIt(id(r?.id),'Creation could not be confirmed.');completed++}catch{return {message:'Duplicate stopped after '+completed+' confirmed creations. Review Discord before retrying.',data:{partial:true}}}}
   return 'Duplicated '+completed+' layout item(s). No messages or access rules copied.';
+ }
+ case 'editor-send-message':{
+  requireIt(id(fields.channel)&&clean(fields.title.trim(),1,256)&&fields.body.trim().length>0&&fields.body.length<=1500&&/^#[0-9a-f]{6}$/i.test(fields.color),'Choose a channel, title, message and colour.');
+  const channel=await call('/channels/'+fields.channel);requireIt(channel.guild_id===guild&&channel.type===0,'Choose an ordinary text channel in this server.');
+  const msg=await call('/channels/'+fields.channel+'/messages','POST',{embeds:[{title:fields.title.trim(),description:fields.body,color:parseInt(fields.color.slice(1),16)}],allowed_mentions:{parse:[],users:[],roles:[]}},reason);
+  requireIt(id(msg?.id),'Discord did not confirm the message.');
+  return {message:'Message posted to Discord.',data:{messageId:msg.id,channel:fields.channel}};
  }
  case 'editor-history':{
   requireIt(permission(bits(own),7),'Bot needs View Audit Log to display change history.');

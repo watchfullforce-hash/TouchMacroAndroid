@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {execute,editorTemplates,editorPlan,layoutFingerprint,arrangePlan,arrangementConfirmed,roleVisibility,restoreLayoutPlan,draftFingerprint} from '../backend/files/control.mjs';
-import {renderDiscordEditor,editorTemplates as displayed} from '../backend/files/server-controls.mjs';
+import {execute,editorTemplates,editorPlan,layoutFingerprint,arrangePlan,arrangementConfirmed,roleVisibility,restoreLayoutPlan,draftFingerprint,resolveEditorTemplate} from '../backend/files/control.mjs';
+import {renderDiscordEditor,editorTemplates as displayed,resolveEditorTemplate as displayedVariant} from '../backend/files/server-controls.mjs';
 const guild='123456789012345678',owner='123456789012345679',bot='123456789012345680',role='123456789012345681';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function fixture(){
@@ -9,13 +9,14 @@ function fixture(){
  const channels=[],roles=[{id:guild,name:'@everyone',permissions:'0',position:0,color:0},{id:role,name:'Bot role',permissions:'8',position:10,managed:true,color:0}];
  const writes=[],g='/guilds/'+guild;
  const call=async(path,method='GET',body)=>{
-  if(method==='GET'){if(path===g)return {id:guild,owner_id:owner,name:'Clan <test>'};if(path==='/users/@me')return {id:bot};if(path===g+'/roles')return roles;if(path===g+'/channels')return channels;if(path===g+'/members/'+bot)return {roles:[role]};throw Error('Unexpected read '+path);}
+  if(method==='GET'){if(path===g)return {id:guild,owner_id:owner,name:'Clan <test>'};if(path==='/users/@me')return {id:bot};if(path===g+'/roles')return roles;if(path===g+'/channels')return channels;if(path.startsWith('/channels/'))return channels.find(c=>c.id===path.split('/').at(-1));if(path===g+'/members/'+bot)return {roles:[role]};throw Error('Unexpected read '+path);}
   writes.push({path,method,body});if(failAt===writes.length)throw Error('Failure');
   if(method==='POST'&&path===g+'/channels'){const r={...body,id:'123456789012345'+(++n),guild_id:guild,position:n,permission_overwrites:[]};channels.push(r);return r}
   if(method==='POST'&&path===g+'/roles'){const r={...body,id:'123456789012345'+(++n),position:1};roles.push(r);return r}
   if(method==='PATCH'&&path===g+'/channels'){for(const p of body){const c=channels.find(c=>c.id===p.id);if(!c)throw Error('Missing channel');c.position=p.position;if(Object.hasOwn(p,'parent_id'))c.parent_id=p.parent_id}return null}
   if(method==='PATCH'&&path.startsWith('/channels/')){const ch=channels.find(c=>c.id===path.split('/').at(-1));if(!ch)throw Error('Missing channel');Object.assign(ch,body);return ch}
   if(method==='PATCH'&&path.startsWith(g+'/roles/')){const role=roles.find(r=>r.id===path.split('/').at(-1));if(!role)throw Error('Missing role');Object.assign(role,body);return role}
+  if(method==='POST'&&path.endsWith('/messages'))return {id:'123456789012345699'};
   throw Error('Unexpected write');
  };
  return {channels,roles,writes,failAt:v=>{failAt=v},run:(action,fields,actor=owner)=>execute({action,fields,actor,owner,guild,call})};
@@ -181,4 +182,19 @@ test('visual builder validates complete draft before applying appearance or layo
  const d=(await f.run('editor-read',{template:''})).data;
  const page=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data:d},tab:'builder'});
  assert.match(page,/Item settings/);assert.match(page,/Visual builder/);assert.match(page,/editor-publish-draft/);
+});
+
+test('template variants are bounded, consistent and recognise existing plain or decorated names',async()=>{
+ const base=resolveEditorTemplate('osrs'),variant=resolveEditorTemplate('osrs~small~cool~emoji');
+ assert.deepEqual(variant,displayedVariant(variant.id));assert.ok(variant.categories.flatMap(c=>c[1]).length<base.categories.flatMap(c=>c[1]).length);assert.equal(variant.roles[0][1],'#79aee4');
+ const f=fixture(),id='123456789012345690',category=base.categories[0][0],channel=base.categories[0][1][0];
+ f.channels.push({id,guild_id:guild,type:4,name:category,position:0,permission_overwrites:[]},{id:'123456789012345691',guild_id:guild,type:channel[1],name:channel[0],parent_id:id,position:1,permission_overwrites:[]});
+ const r=await f.run('editor-read',{template:variant.id});assert.equal(r.data.plan.template,variant.id);assert.ok(r.data.plan.existing.some(s=>s.includes(channel[0])));
+ await assert.rejects(f.run('editor-read',{template:'osrs~bad~cool~emoji'}),/known template/);
+});
+test('message designer validates channel and disables mentions',async()=>{
+ const f=fixture(),id='123456789012345690';f.channels.push({id,guild_id:guild,type:0,name:'rules',position:0,permission_overwrites:[]});
+ const data={channel:id,title:'Rules',body:'No spam @everyone',color:'#abcdef',confirm:'CONFIRM'};
+ await assert.rejects(f.run('editor-send-message',{...data,confirm:'NO'}),/CONFIRM/);assert.equal(f.writes.length,0);
+ const result=await f.run('editor-send-message',data);assert.match(result.message,/posted/);assert.deepEqual(f.writes[0].body.allowed_mentions,{parse:[],users:[],roles:[]});
 });
