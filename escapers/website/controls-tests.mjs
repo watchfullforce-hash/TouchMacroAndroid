@@ -668,3 +668,31 @@ test('focused editor shows two primary links and keeps settings and draft action
   q('[data-st-review]').click();assert.match(q('[data-st-summary]').textContent,/friends/);
  }finally{dom.window.close()}
 });
+test('appearance previews are reversible and saved per account without recolouring roles',async()=>{
+ let script,html;
+ servePortalAsset({headers:{}},{writeHead(){},end(x){script=x}},new URL('https://example.test/appearance.js'));
+ page({portal:{admin:true,path:'/settings'},preference:'one',writeHead(){},end(x){html=x}},'<span id="role" style="color:#efbd70">Leader</span>');
+ const dom=new JSDOM(html,{url:'https://example.test/settings',runScripts:'outside-only'});
+ const w=dom.window,d=w.document,q=s=>d.querySelector(s),root=d.documentElement;
+ await new Promise(resolve=>w.addEventListener('load',resolve));
+ const dialog=q('#appearance-dialog');
+ dialog.showModal=()=>dialog.open=true;
+ dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new w.Event('close'))};
+ w.eval(String(script));
+ const click=s=>q(s).click();
+ click('[data-appearance]');
+ assert.equal(d.querySelectorAll('[data-palette]').length,10);
+ for(const b of d.querySelectorAll('[data-palette]')){
+  b.click();assert.equal(root.dataset.theme,b.dataset.palette);
+ }
+ click('[data-cancel]');
+ assert.equal(root.dataset.theme,'gold');assert.equal(w.localStorage.length,0);
+ click('[data-appearance]');click('[data-palette=arctic]');
+ assert.equal(root.dataset.light,'true');
+ click('[data-apply]');
+ assert.equal(JSON.parse(w.localStorage.getItem('escapers.appearance.v1.one')).id,'arctic');
+ click('[data-appearance]');click('[data-default]');assert.equal(root.dataset.theme,'gold');
+ click('[data-cancel]');assert.equal(root.dataset.theme,'arctic');
+ assert.equal(q('#role').getAttribute('style'),'color:#efbd70');
+ dom.window.close();
+});

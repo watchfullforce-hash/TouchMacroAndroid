@@ -471,7 +471,7 @@ function portalHeader(ctx){
  const brand='<a class="portal-brand" href="'+(ctx?.admin?'/':ctx?'/bingo':'/')+'"><span class="portal-mark">E</span><span>Escapers</span></a>';
  if(!ctx)return '<header class="portal-top"><div class="portal-top-inner">'+brand+'</div></header>';
  const menu=ctx.admin?'<button class="portal-menu-toggle" type="button" aria-label="Toggle navigation menu" aria-controls="portal-sidebar" aria-expanded="true">'+portalIcon('menu')+'<span>Menu</span></button>':'';
- return '<header class="portal-top"><div class="portal-top-inner">'+menu+brand+(ctx.admin?'<button type="button" class="portal-find-tool" aria-label="Find a tool" title="Find a tool (Ctrl+K)"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Find a tool</span></button>':'')+'<span class="portal-server">'+esc(ctx.server||(ctx.admin?'Clan portal':'Bingo'))+'</span><details class="portal-account"><summary aria-label="Account menu">'+esc(ctx.name||'Account')+'</summary><div><small>'+esc(ctx.owner?'Server owner':ctx.admin?'Administrator':'Clan member')+'</small><a href="/my-profile">My clan profile</a><form method="post" action="/logout"><button type="submit">Sign out</button></form></div></details></div></header>';
+ return '<header class="portal-top"><div class="portal-top-inner">'+menu+brand+(ctx.admin?'<button type="button" class="portal-find-tool" aria-label="Find a tool" title="Find a tool (Ctrl+K)"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Find a tool</span></button>':'')+'<span class="portal-server">'+esc(ctx.server||(ctx.admin?'Clan portal':'Bingo'))+'</span><details class="portal-account"><summary aria-label="Account menu">'+esc(ctx.name||'Account')+'</summary><div><small>'+esc(ctx.owner?'Server owner':ctx.admin?'Administrator':'Clan member')+'</small><a href="/my-profile">My clan profile</a><button type="button" data-appearance>Appearance</button><form method="post" action="/logout"><button type="submit">Sign out</button></form></div></details></div></header>';
 }
 const portalMenuScript=String.raw`(()=>{
  const root=document.body,sidebar=document.getElementById('portal-sidebar'),toggle=document.querySelector('.portal-menu-toggle');
@@ -546,12 +546,132 @@ function portalPageTitle(ctx){if(!ctx)return 'Escapers Clan';const path=ctx.path
 
 const portalDesignCss="<style>\n:root{--canvas:#171a20;--surface:#20242c;--line:#363d4b;--ink:#f5f2eb;--muted:#bdc5d2;--gold:#efbd70;--gold-text:#211708;--portal-rail:#111419;--portal-field:#191d24;--portal-gold-wash:#3c3021;--portal-side-width:225px}\nbody.portal{background:var(--canvas);color:var(--ink)}\nbody.portal .portal-top,body.portal .portal-sidebar,body.portal .portal-bottom-nav{background:var(--portal-rail);border-color:var(--line)}\nbody.portal .portal-brand{font:700 1.35rem/1.1 Georgia,serif;letter-spacing:0}\nbody.portal .portal-mark,.portal-message-avatar{display:grid;place-items:center;background:var(--gold);color:var(--gold-text);font:700 1.25rem Georgia,serif;border:0;border-radius:7px 7px 12px 12px;width:31px;height:34px;flex:none}\nbody.portal .portal-side-link.portal-side-home{gap:9px;margin-bottom:4px}\n.portal-primary-nav{padding-bottom:10px;margin-bottom:9px;border-bottom:1px solid var(--line)}\nbody.portal .portal-side-link[aria-current=page],body.portal .portal-group-active{background:var(--portal-gold-wash);color:var(--gold)}\nbody.portal .portal-side-group>summary,body.portal .portal-side-link{border-radius:8px}\nbody.portal main{min-width:0}\nbody.portal main h1{font-size:clamp(1.75rem,4.2vw,2.55rem);letter-spacing:-.04em;line-height:1.12}\nbody.portal main .card,body.portal main .esc-feature{border-radius:12px;background:var(--surface);border-color:var(--line);color:var(--ink)}\nbody.portal main input:not([type=checkbox]):not([type=radio]),body.portal main select,body.portal main textarea{max-width:100%;background:var(--portal-field);border-color:var(--line);color:var(--ink)}\nbody.portal main input[type=checkbox],body.portal main input[type=radio]{accent-color:var(--gold)}\nbody.portal main :is(button,a,input,textarea,select,summary):focus-visible{outline:2px solid var(--gold);outline-offset:3px}\nbody.portal main .portal-action-primary{background:var(--gold);color:var(--gold-text);border:1px solid var(--gold);border-radius:8px;font-weight:750}\nbody.portal main .portal-action-primary:hover{text-decoration:underline}\nbody.portal main .portal-home-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;place-items:center start;padding:24px;margin:0 0 16px;background:#2b2821;border:1px solid #53462f;border-radius:14px}\n.portal-home-hero h2{font-size:clamp(1.4rem,3vw,1.9rem);margin:2px 0 5px}.portal-home-hero p{margin:0 0 12px}.portal-home-hero .portal-hero-label{display:block;color:var(--gold);font-weight:750;font-size:.7rem;letter-spacing:.13em}\n.portal-hero-board{display:grid;grid-template-columns:repeat(3,33px);gap:5px;transform:rotate(-3deg)}\n.portal-hero-board span{display:grid;place-items:center;height:33px;background:var(--surface);color:var(--gold);border:1px solid #554733;border-radius:6px}\n.portal-hero-board span:nth-child(odd){background:var(--portal-gold-wash)}\nbody.portal main .home-simple{max-width:none}\n.portal-home-upper{display:grid;grid-template-columns:1fr 1fr;gap:13px;align-items:start}\n.portal-home-activity ul{list-style:none;margin:0;padding:0}.portal-home-activity li{display:flex;align-items:flex-start;gap:10px;border-top:1px solid var(--line);padding:10px 0}.portal-home-activity li:before{content:'';width:7px;height:7px;margin-top:7px;background:#8dca9f;border-radius:50%;flex:none}.portal-home-activity li small{display:block;letter-spacing:0;color:var(--muted)}\nbody.portal main .portal-settings-split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:12px;align-items:start}\nbody.portal main .portal-settings-split .card{margin:0}\n.portal-message-box{display:flex;gap:10px;align-items:flex-start;background:var(--portal-field);padding:12px;border-radius:9px;border:1px solid var(--line)}\n.portal-message-box p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}\n.portal-preview-result{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}\n.portal-feature-link{margin-bottom:10px}\nbody.portal main .feature-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}\nbody.portal main .esc-feature .fs-info p{overflow-wrap:anywhere}\nbody.portal main .fs-filter{display:flex;flex-wrap:wrap;gap:9px;align-items:center}\nbody.portal main .fs-filter input[type=search]{flex:1 1 150px}\nbody.portal main .portal-filter-pills{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}\nbody.portal main .portal-filter-pills button{padding:6px 11px;min-height:34px;background:var(--surface);border:1px solid var(--line);border-radius:7px;color:var(--ink)}\nbody.portal main .portal-filter-pills button[aria-pressed=true]{background:var(--portal-gold-wash);color:var(--gold)}\n@media(max-width:660px){.portal-home-upper,body.portal main .portal-settings-split{grid-template-columns:minmax(0,1fr)}body.portal main .portal-home-hero{padding:16px;gap:10px}.portal-hero-board{grid-template-columns:repeat(3,22px)}.portal-hero-board span{height:22px;font-size:.78rem}}\n@media(pointer:coarse){body.portal main .portal-filter-pills button,body.portal main .portal-action-primary{min-height:44px}}\n</style>";
 
-const portalAssetVersions={"/portal.css":"6238b0a163d10bcdb1f9","/portal-controls.js":"661203fac79fc0a84192","/portal-nav.js":"e84bf3e7328218cc9c61"};
+const appearances=[
+ ['gold','Royal Gold','#171a20','#20242c','#efbd70'],
+ ['mint','Neon Mint','#081512','#102622','#48f5ae'],
+ ['glacier','Glacier Blue','#091526','#122740','#60ccff'],
+ ['amethyst','Amethyst','#181023','#2b1d39','#c299ff'],
+ ['crimson','Crimson','#1b0e13','#321921','#ff7986'],
+ ['arctic','Arctic Light','#eef3fa','#ffffff','#245adc'],
+ ['ember','Ember','#1b1311','#30221d','#ffaa65'],
+ ['rose','Rose','#21121c','#352032','#ff9aca'],
+ ['ocean','Ocean Teal','#07191e','#102b32','#46e0df'],
+ ['graphite','Graphite','#101113','#202124','#dfdfdf']
+];
+function appearanceClient(themes){
+ const html=document.documentElement,key='escapers.appearance.v1.'+html.dataset.preference;
+ const valid=x=>themes.some(t=>t[0]===x?.id)&&(!x.custom||/^#[0-9a-f]{6}$/i.test(x.custom))&&typeof x.light==='boolean';
+ const initial={id:'gold',light:false,custom:''};
+ const read=()=>{try{const x=JSON.parse(localStorage.getItem(key));if(valid(x))return x}catch{}return initial};
+ let saved=read(),draft={...saved};
+ const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+ const mix=(a,b,t)=>'#'+rgb(a).map((v,i)=>Math.round(v*(1-t)+rgb(b)[i]*t).toString(16).padStart(2,'0')).join('');
+ const lum=h=>rgb(h).reduce((s,x,i)=>{const c=x/255;return s+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4)},0);
+ const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+ const current=x=>themes.find(t=>t[0]===x.id);
+ function paint(x){
+  const [id,,base,panel,accent]=current(x),light=x.light;
+  const ink=light?'#172033':'#f4f6fa',white='#ffffff',black='#000000';
+  let gold=x.custom||accent;
+  const surface=light?white:id==='arctic'?'#1c2940':panel;
+  const canvas=light?mix('#f1f4f9',gold,.045):id==='arctic'?'#0c1729':base;
+  const field=light?mix(white,gold,.035):mix(canvas,black,.15);
+  const raised=mix(surface,ink,.065);
+  for(let i=0;i<24&&[surface,canvas,raised,mix(surface,gold,.14)].some(bg=>ratio(gold,bg)<4.6);i++)gold=mix(gold,light?black:white,.1);
+  const wash=mix(surface,gold,.14),line=mix(surface,ink,.21);
+  const values={canvas,surface,ink,line,gold,'gold-text':lum(gold)>.179?black:white,muted:mix(ink,surface,.24),'portal-field':field,'portal-rail':light?white:mix(canvas,black,.24),'portal-gold-wash':wash,raised,edge:mix(surface,gold,.52),ok:light?'#12643a':'#98edbc',bad:light?'#922534':'#ffc1ba','ok-bg':light?'#d7f3e4':'#14372a','bad-bg':light?'#ffe2e2':'#44242b'};
+  html.dataset.theme=id;html.dataset.light=String(light);html.style.colorScheme=light?'light':'dark';
+  for(const [name,value] of Object.entries(values))html.style.setProperty('--'+name,value);
+ }
+ paint(saved);
+ function init(){
+  const dialog=document.querySelector('#appearance-dialog');if(!dialog)return;
+  const q=s=>dialog.querySelector(s),color=q('input[type=color]'),light=q('input[type=checkbox]'),note=q('output');
+  function preview(){
+   paint(draft);color.value=draft.custom||current(draft)[4];light.checked=draft.light;
+   for(const b of dialog.querySelectorAll('[data-palette]'))b.setAttribute('aria-pressed',String(b.dataset.palette===draft.id));
+   note.textContent=current(draft)[1]+(draft.custom?' · Custom accent':'')+' · '+(draft.light?'Light':'Dark')+' preview';
+  }
+  for(const b of document.querySelectorAll('[data-appearance]'))b.addEventListener('click',()=>{
+   const parent=b.closest('details');if(parent)parent.open=false;
+   draft={...saved};preview();dialog.showModal();dialog.scrollTop=0;
+  });
+  for(const b of dialog.querySelectorAll('[data-palette]'))b.onclick=()=>{draft={id:b.dataset.palette,light:b.dataset.palette==='arctic',custom:''};preview()};
+  color.oninput=()=>{draft.custom=color.value;preview()};
+  light.onchange=()=>{draft.light=light.checked;preview()};
+  q('[data-default]').onclick=()=>{draft={...initial};preview()};
+  q('[data-cancel]').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>paint(saved));
+  q('[data-apply]').onclick=()=>{
+   try{localStorage.setItem(key,JSON.stringify(draft))}catch{note.textContent='Cannot save. Allow browser storage and try again.';return}
+   saved={...draft};dialog.close();
+  };
+  window.addEventListener('storage',e=>{if(e.key===key||e.key===null){saved=read();if(!dialog.open)paint(saved)}});
+  window.addEventListener('pageshow',()=>{if(!dialog.open){saved=read();paint(saved)}});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+}
+const appearanceScript='('+appearanceClient.toString()+')('+JSON.stringify(appearances)+');';
+function appearanceDialog(){
+ return `<dialog id="appearance-dialog" aria-labelledby="appearance-heading"><h2 id="appearance-heading">Appearance</h2><p>Preview a theme. Save it for your account in this browser.</p>
+ <div class="palette-grid">${appearances.map(([id,label,bg,panel,accent])=>`<button type="button" data-palette="${id}" aria-pressed="false"><span style="background:${bg};--sample:${accent};--panel:${panel}"><i></i><i></i></span>${label}</button>`).join('')}</div>
+ <div class="palette-options"><label><input type="checkbox"> Light mode</label><label><input type="color" value="#efbd70"> Accent colour</label><button type="button" data-default>Reset to gold</button></div>
+ <output aria-live="polite"></output><div class="palette-actions"><button type="button" data-cancel>Cancel</button><button type="button" data-apply>Save appearance</button></div></dialog>`;
+}
+const appearanceCss=`
+#appearance-dialog{width:min(670px,94vw);max-height:90dvh;overflow:auto;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:clamp(15px,3vw,26px);box-shadow:0 20px 90px #0006}
+#appearance-dialog::backdrop{background:#03060b88}
+#appearance-dialog h2{margin:0;font-size:23px}
+#appearance-dialog p,#appearance-dialog output{display:block;color:var(--muted);font-size:14px;margin:8px 0 15px}
+.palette-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+#appearance-dialog button,body.portal button[data-appearance]{margin:0;background:var(--raised);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:600 14px system-ui;cursor:pointer}
+#appearance-dialog [data-palette]{padding:6px 5px 10px;font-size:13px}
+#appearance-dialog button:hover,#appearance-dialog button[aria-pressed=true],body.portal button[data-appearance]:hover{border-color:var(--gold);color:var(--gold)}
+#appearance-dialog button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--gold);background:var(--portal-gold-wash)}
+#appearance-dialog button span{display:grid;gap:6px;padding:10px;border-radius:6px;margin-bottom:8px;height:65px;border:1px solid #80808044}
+#appearance-dialog i{background:var(--panel);border-left:4px solid var(--sample);border-radius:4px}
+#appearance-dialog i+i{width:54%;background:var(--sample)}
+.palette-options,.palette-actions,.palette-options label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.palette-options{margin:18px 0;justify-content:space-between}
+#appearance-dialog .palette-options label{flex-direction:row;display:flex;gap:7px;margin:0;color:var(--ink)}
+#appearance-dialog input{width:20px;height:20px;min-height:0;accent-color:var(--gold);margin:0;padding:0}
+#appearance-dialog input[type=color]{width:36px;height:30px;cursor:pointer}
+.palette-actions{justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px}
+#appearance-dialog [data-apply]{background:var(--gold);color:var(--gold-text)}
+body.portal .portal-account button[data-appearance]{width:100%;text-align:left}
+html[data-theme] body.portal :is(input,select,textarea){accent-color:var(--gold)}
+html[data-theme] body.portal :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+html[data-light=true] body.portal :is(input,textarea)::placeholder{color:#586479}
+@media(max-width:610px){.palette-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#appearance-dialog button span{height:37px;padding:5px;gap:3px}#appearance-dialog [data-palette]{padding:5px}.palette-actions{position:sticky;bottom:0;background:var(--surface);padding:10px 0}}
+`;
+// Adapt old hard-coded UI colours in stylesheets. Inline Discord colours stay literal.
+function themeStyles(css){
+ return css.replace(/([\w-]+)\s*:\s*([^{};]+)/g,(decl,key,value)=>{
+  if(key.startsWith('--')||!/(?:color|background|border|outline|fill|stroke|shadow)/.test(key))return decl;
+  return decl.replace(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi,(hex,digits)=>{
+   if(digits.length===3)digits=digits.replace(/./g,'$&$&');
+   const [r,g,b]=digits.match(/../g).map(x=>parseInt(x,16)),level=(r+g+b)/3;
+   const text=['color','fill','stroke'].includes(key),edge=/border|outline/.test(key);
+   let token;
+   if(/shadow/.test(key))return hex;
+   if(r>b+13&&g>b+6&&g>r*.6){
+    token=text?(level<75?'gold-text':'gold'):edge?'edge':level>130?'gold':'portal-gold-wash';
+   }else if(g>r+16&&g>b+5)token=text||edge?'ok':'ok-bg';
+   else if(r>g+22&&r>b+12)token=text||edge?'bad':'bad-bg';
+   else if(Math.max(r,g,b)-Math.min(r,g,b)<50){
+    token=text?(level<68?'gold-text':level>215?'ink':'muted'):edge?'line':level<22?'portal-field':level<38?'surface':level<100?'raised':null;
+   }
+   return token?'var(--'+token+','+hex+')':hex;
+  });
+ });
+}
+
+const portalAssetVersions={"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"661203fac79fc0a84192","/portal-nav.js":"e84bf3e7328218cc9c61"};
 const portalAssetUrl=path=>path+'?v='+portalAssetVersions[path];
 function servePortalAsset(req,res,url){
  const path=url.pathname;if(!Object.hasOwn(portalAssetVersions,path))return false;
  const version=portalAssetVersions[path],etag='"'+version+'"';
- const body=path==='/portal.css'?[portalCss,portalSidebarCss,portalControlsCss,portalDesignCss].map(s=>s.replace(/^<style>/,'').replace(/<\/style>$/,'')).join('\n'):path==='/portal-nav.js'?portalMenuScript:portalControlsScript;
+ const body=path==='/appearance.js'?appearanceScript:path==='/portal.css'?themeStyles([portalCss,portalSidebarCss,portalControlsCss,portalDesignCss].map(s=>s.replace(/^<style>/,'').replace(/<\/style>$/,'')).join('\n'))+appearanceCss:path==='/portal-nav.js'?portalMenuScript:portalControlsScript;
  const headers={'Content-Type':path==='/portal.css'?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':url.searchParams.get('v')===version?'public, max-age=31536000, immutable':'no-cache',ETag:etag};
  if(req.headers['if-none-match']===etag){res.writeHead(304,headers);res.end();return true}
  res.writeHead(200,headers);res.end(body);return true;
@@ -561,13 +681,16 @@ const portalPageHelp={...{"/pvm-hub": "Open Raid teams for roles or PvM mentors 
 function portalHelp(ctx,status){if(status!==200||!ctx?.path)return '';const path=ctx.path.startsWith('/bingo/')?'/bingo':ctx.path;const message=portalPageHelp[path];return message?'<details class="portal-page-help"><summary>How to use this page</summary><p>'+esc(message)+'</p></details>':'';}
 function page(res, content, status=200) {
   res.writeHead(status, {'Content-Type':'text/html; charset=utf-8'});
-  res.end(`<!doctype html><html lang="en">
+  const themed=!!res.portal;
+  if(themed)content=content.replace(/<style>([\s\S]*?)<\/style>/g,(_,css)=>'<style>'+themeStyles(css)+'</style>');
+  res.end(`<!doctype html><html lang="en" data-preference="${esc(res.preference||'local')}">
   <head><meta charset="utf-8">
+  ${themed?'<script src="'+portalAssetUrl('/appearance.js')+'"></script>':''}
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>${esc(portalPageTitle(res.portal))}</title>
   <style>
   *{box-sizing:border-box}
-  body{margin:0;background:#0d0e12;color:#eee;font:16px system-ui,sans-serif}
+  body{margin:0;background:var(--canvas,#0d0e12);color:var(--ink,#eee);font:16px system-ui,sans-serif}
   header{padding:24px;border-bottom:1px solid #292b33;color:#dfb96f;font-weight:bold;letter-spacing:3px}
   main{max-width:1100px;margin:auto;padding:30px 20px}
   h1{font-size:30px;margin-bottom:8px}
@@ -585,7 +708,7 @@ function page(res, content, status=200) {
   footer{margin-top:35px;color:#818592;font-size:13px}
   </style></head>
   <body class="portal${res.portal?.admin?' has-sidebar':''}"><a class="portal-skip" href="#portal-main">Skip to content</a>${portalHeader(res.portal)}${portalSidebar(res.portal)}${portalMemberNav(res.portal)}
-  <main id="portal-main" tabindex="-1">${res.portal?.path==='/discord-editor'?'':portalModeBar(res.portal,status)+portalHelp(res.portal,status)}${content}<footer>Escapers · Clan management</footer></main>${portalMobileNav(res.portal)}<link rel="stylesheet" href="${portalAssetUrl('/portal.css')}">${res.portal?.admin?'<script src="'+portalAssetUrl('/portal-nav.js')+'" defer></script><script src="'+portalAssetUrl('/portal-controls.js')+'" defer></script>':['/my-profile','/staff-workspace'].includes(res.portal?.path)?'<script src="'+portalAssetUrl('/portal-controls.js')+'" defer></script>':''}
+  <main id="portal-main" tabindex="-1">${res.portal?.path==='/discord-editor'?'':portalModeBar(res.portal,status)+portalHelp(res.portal,status)}${res.portal?.path==='/settings'?'<button type="button" data-appearance>Appearance</button>':''}${content}<footer>Escapers · Clan management</footer></main>${themed?appearanceDialog():''}${portalMobileNav(res.portal)}<link rel="stylesheet" href="${portalAssetUrl('/portal.css')}">${res.portal?.admin?'<script src="'+portalAssetUrl('/portal-nav.js')+'" defer></script><script src="'+portalAssetUrl('/portal-controls.js')+'" defer></script>':['/my-profile','/staff-workspace'].includes(res.portal?.path)?'<script src="'+portalAssetUrl('/portal-controls.js')+'" defer></script>':''}
   </body></html>`);
 }
 
@@ -888,6 +1011,7 @@ const server = http.createServer(async (req,res) => {
         </div>`);
     }
 
+    res.preference=crypto.createHash('sha256').update(String(session.user.id)).digest('hex').slice(0,24);
     if(bingoRoute){
       if(req.method==='POST'){
         if(req.headers.origin!==origin||req.headers['content-type']?.split(';')[0]!=='application/x-www-form-urlencoded')return page(res,'Invalid bingo request.',403);
