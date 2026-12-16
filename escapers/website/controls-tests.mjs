@@ -564,3 +564,28 @@ test('raid selector, text search, score actions and daily quiz',()=>{
   }finally{dom.window.close()}
  }
 });
+test('reward shop shows the saved price, owned badges and disabled purchase state',()=>{
+ for(const active of [true,false]){
+  const dom=memberView('/reward-shop',{shop:{active,coins:70,owned:['Star'],rewards:[['Explorer',50],['Star',55],['Champion',100]]}});
+  try{
+   const d=dom.window.document;
+   assert.equal(d.querySelectorAll('[value=clan-buy]').length,active?1:0);
+   assert.match(d.body.textContent,/Owned/);
+   if(active)assert.match(d.body.textContent,/Balance after purchase · 20/);
+  }finally{dom.window.close()}
+ }
+});
+test('loot payments reject duplicate names and update outstanding GP',()=>{
+ const html=featureRoutes['/loot-split']({page:x=>x,esc:String,viewer:'1',csrf:'token',result:{ok:true,data:{enabled:true}},split:{split:{total:101,net:101,each:50,players:2,cost:0,remainder:1}}});
+ const dom=new JSDOM(html,{url:'https://example.test/loot-split',runScripts:'outside-only'});
+ try{
+  dom.window.eval('('+source.slice(source.lastIndexOf('function memberTools()')).trim()+')()');
+  const d=dom.window.document;
+  d.querySelector('[data-drop]').value='Loot';d.querySelector('[data-players]').value='Alex,alex';
+  d.querySelector('[data-add-split]').click();assert.match(d.querySelector('output').textContent,/different player/);
+  d.querySelector('[data-players]').value='Alex,Sam';d.querySelector('[data-add-split]').click();
+  assert.match(d.querySelector('[data-payments]').textContent,/100 GP outstanding/);
+  d.querySelector('[data-payments] button').click();
+  assert.match(d.querySelector('[data-payments]').textContent,/50 GP outstanding/);
+ }finally{dom.window.close()}
+});

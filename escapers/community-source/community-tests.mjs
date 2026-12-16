@@ -102,3 +102,21 @@ test('new member tools enforce server roles, privacy, deadlines, capacity, scori
   assert.equal((await read(b,'player')).player.skills[0].level,99);assert.equal(calls,1);
  }finally{mod.stop();db.close()}
 });
+
+test('badge shop checks the saved price and prevents double spending',async()=>{
+ const {DatabaseSync}=await import('node:sqlite'),{ensureFeatureTools,setToolEnabled}=await import('./core.mjs'),{createClanExtras}=await import('./website-management-bot.mjs');
+ const db=new DatabaseSync(':memory:'),guild='123456789012345678',id='123456789012345679';
+ db.exec('CREATE TABLE expansion_wallet(guild TEXT,user TEXT,coins INTEGER); CREATE TABLE expansion_config(guild TEXT,value TEXT)');
+ db.prepare('INSERT INTO expansion_wallet VALUES(?,?,?)').run(guild,id,100);
+ db.prepare('INSERT INTO expansion_config VALUES(?,?)').run(guild,JSON.stringify({economy:{enabled:true}}));
+ ensureFeatureTools(db);setToolEnabled(db,guild,'shop',true);
+ const mod=createClanExtras({db,guild,client:{isReady:()=>false},freshMember:async()=>({guild:{id:guild},user:{id}})});
+ const buy=f=>mod.execute('clan-buy',{kind:'shop',badge:'Explorer',...f},{user:{id}});
+ try{
+  await assert.rejects(buy({price:'0'}));await buy({});await assert.rejects(buy({}),/already own/);
+  await assert.rejects(buy({badge:'Clan champion'}),/more clan coins/);
+  assert.equal(db.prepare('SELECT coins FROM expansion_wallet').get().coins,50);
+  const view=await mod.execute('clan-read',{kind:'shop'},{user:{id}});assert.deepEqual(view.data.shop.owned,['Explorer']);assert.equal(view.data.shop.coins,50);
+  assert.equal(db.prepare('SELECT count(*) n FROM clan_badges').get().n,1);
+ }finally{mod.stop();db.close()}
+});
