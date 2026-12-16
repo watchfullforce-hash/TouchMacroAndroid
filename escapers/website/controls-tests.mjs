@@ -649,3 +649,22 @@ test('studio keeps the draft and blocks a retry if Discord only confirmed part o
   assert.ok(w.sessionStorage.getItem('escapers-builder-draft:123456789012345677'));
  }finally{dom.window.close()}
 });
+
+test('focused editor shows two primary links and keeps settings and draft actions contextual',async()=>{
+ const {dom,d,q,x,select}=await studioFixture();
+ try{
+  assert.deepEqual([...d.querySelectorAll('.st-nav > a')].map(a=>a.textContent),['Layout','Templates']);
+  assert.equal(q('.st-nav details').open,false);
+  assert.equal(d.querySelectorAll('.st-nav details a').length,9);
+  assert.equal(q('.de-metrics'),null);
+  assert.equal(q('.st-side').hidden,true);
+  assert.equal(q('[data-ar-status]').textContent,'');
+  select(x);assert.equal(q('.st-side').hidden,false);
+  q('[data-ar-name-input]').value='friends';
+  q('[data-mobile-back]').click();assert.equal(q('.st-side').hidden,false);
+  q('[data-ar-stage-edit]').click();q('[data-mobile-back]').click();
+  assert.equal(q('.st-side').hidden,true);
+  assert.equal(q('[data-st-review]').disabled,false);
+  q('[data-st-review]').click();assert.match(q('[data-st-summary]').textContent,/friends/);
+ }finally{dom.window.close()}
+});
