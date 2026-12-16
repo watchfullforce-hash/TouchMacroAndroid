@@ -52,3 +52,53 @@ test('clan boards persist, reject forged fields, enforce capacity and private re
   assert.throws(()=>calculateLootSplit('100','101','4'));
  }finally{mod.stop();db.close()}
 });
+
+test('new member tools enforce server roles, privacy, deadlines, capacity, scoring and restart persistence',async()=>{
+ const {DatabaseSync}=await import('node:sqlite'),{ensureFeatureTools,setToolEnabled,toolEnabled}=await import('./core.mjs'),{createClanExtras}=await import('./website-management-bot.mjs');
+ const db=new DatabaseSync(':memory:'),guild='123456789012345678',a='123456789012345679',b='123456789012345680',c='123456789012345681';
+ ensureFeatureTools(db);
+ for(const k of ['personal','raids','times','slots','races','kills','contests','kudos','news','player','profiles','nights','lfg','games','calendar','mentors','skills','pvm','tourney','trivia']){
+  assert.equal(toolEnabled(db,guild,k),false);setToolEnabled(db,guild,k,true);assert.equal(toolEnabled(db,'other',k),false);
+ }
+ let time=Date.parse('2026-12-16T01:00Z'),calls=0;
+ const options={db,guild,now:()=>time,client:{isReady:()=>false},audit(){},authorize:async actor=>{if(actor.user.id!==a)throw Error('denied')},freshMember:async actor=>({guild:{id:guild,ownerId:a},user:{...actor.user,username:actor.user.id===a?'Alex':'Sam'}}),womApi:async path=>{calls++;assert.equal(path,'/players/A%20B');return {latestSnapshot:{createdAt:'2026-12-16T00:00Z',data:{skills:{agility:{level:99,experience:14000000}},bosses:{zulrah:{kills:50}}}}}}};
+ let mod=createClanExtras(options);
+ const act=(user,action,kind,fields={})=>mod.execute('clan-'+action,{kind,...fields},{user:{id:user}});
+ const read=async(user,k)=>(await act(user,'read',k)).data;
+ const create=async(user,k)=>{await act(user,'create',k,{title:'Example',body:'Details',due:'2026-12-17T01:00',capacity:'1',target:'100'});return String((await read(user,k)).items[0].id)};
+ try{
+  const goal=await create(b,'personal');
+  assert.deepEqual((await read(a,'personal')).items,[]);
+  await assert.rejects(act(a,'progress','personal',{item:goal,progress:'45'}));
+  await assert.rejects(act(a,'close','personal',{item:goal}));
+  await act(b,'progress','personal',{item:goal,progress:'45'});
+  const raid=await create(a,'raids');
+  await assert.rejects(act(b,'join','raids',{item:raid,role:'Owner'}));
+  await act(b,'join','raids',{item:raid,role:'Tank'});
+  await assert.rejects(act(c,'join','raids',{item:raid,role:'Mentor'}),/filled/);
+  assert.deepEqual((await read(a,'raids')).items[0].roles,['Tank · Sam']);
+  const kudos=await create(b,'kudos');
+  await assert.rejects(act(b,'join','kudos',{item:kudos}));
+  for(let i=0;i<2;i++)await act(c,'join','kudos',{item:kudos});
+  assert.equal((await read(b,'kudos')).items[0].count,1);
+  await assert.rejects(create(b,'news'),/Administrator/);
+  await assert.rejects(create(b,'races'),/Administrator/);
+  const race=await create(a,'races');
+  await act(b,'score','races',{item:race,score:'50'});
+  await act(c,'score','races',{item:race,score:'75'});
+  await assert.rejects(act(c,'score','races',{item:race,score:'150',user:a}));
+  const pb=await create(a,'times');
+  await act(b,'score','times',{item:pb,score:'25'});
+  await assert.rejects(act(b,'score','times',{item:pb,score:'30'}));
+  mod.stop();mod=createClanExtras(options);
+  assert.equal((await read(b,'personal')).items[0].progress,45);
+  assert.deepEqual((await read(b,'races')).items[0].leaders.map(x=>x.score),[75,50]);
+  time+=86400000;await assert.rejects(act(b,'score','races',{item:race,score:'100'}),/closed/);
+  setToolEnabled(db,guild,'times',false);await assert.rejects(act(b,'score','times',{item:pb,score:'15'}),/paused/);
+  db.exec("CREATE TABLE clan_profiles(guild TEXT,user TEXT,rsn TEXT,status TEXT)");
+  db.prepare("INSERT INTO clan_profiles VALUES(?,?,?,?)").run(guild,b,'A B','approved');
+  assert.ok((await read(a,'player')).player.error);
+  assert.equal((await read(b,'player')).player.bosses[0].kills,50);
+  assert.equal((await read(b,'player')).player.skills[0].level,99);assert.equal(calls,1);
+ }finally{mod.stop();db.close()}
+});

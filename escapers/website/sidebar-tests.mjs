@@ -14,7 +14,7 @@ test('all existing tools appear once in the owner navigation; all feature routes
  const urls=links(html);
  assert.equal(new Set(urls).size,urls.length);
  for(const path of [...Object.keys(routes),'/','/bingo','/discord-members','/discord-roles','/discord-channels','/discord-moderation','/discord-controls','/website-updates'])assert.ok(urls.includes(path),path);
- assert.equal(portalGroups.length,7);
+ assert.equal(portalGroups.length,10);
  assert.ok(html.includes('id="portal-sidebar"'));
 });
 test('current tool expands its group and has exactly one active page',()=>{

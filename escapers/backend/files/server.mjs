@@ -74,7 +74,78 @@ const portalGroups=[
         "/clan-analytics",
         "Clan analytics"
       ],
-      ["/hall-of-fame","Clan hall of fame"],["/member-dashboard","Clan member dashboard"],["/clan-achievements","Clan achievements"]
+      [
+        "/hall-of-fame",
+        "Clan hall of fame"
+      ],
+      [
+        "/member-dashboard",
+        "Clan member dashboard"
+      ],
+      [
+        "/clan-achievements",
+        "Clan achievements"
+      ]
+    ]
+  },
+  {
+    "label": "OSRS PvM",
+    "icon": "clan",
+    "items": [
+      [
+        "/pvm-hub",
+        "OSRS PvM overview"
+      ],
+      [
+        "/pvm-planner",
+        "PvM planner"
+      ],
+      [
+        "/raid-teams",
+        "Raid teams"
+      ],
+      [
+        "/pvm-mentors",
+        "PvM mentors"
+      ],
+      [
+        "/boss-records",
+        "Boss records"
+      ],
+      [
+        "/kill-counts",
+        "Kill counts"
+      ],
+      [
+        "/collection-race",
+        "Collection log races"
+      ]
+    ]
+  },
+  {
+    "label": "OSRS Skilling",
+    "icon": "automation",
+    "items": [
+      [
+        "/skilling-hub",
+        "OSRS Skilling overview"
+      ],
+      [
+        "/player-hub",
+        "OSRS Player Hub"
+      ],
+      [
+        "/skill-planner",
+        "Skilling calculator"
+      ],
+      [
+        "/skill-races",
+        "Skill races"
+      ],
+      [
+        "/personal-goals",
+        "Personal goals"
+      ]
     ]
   },
   {
@@ -113,7 +184,72 @@ const portalGroups=[
         "/weekly-reports",
         "Weekly reports"
       ],
-      ["/bossing-groups","Bossing group finder"],["/event-signups","Clan event sign-ups"],["/loot-split","Loot split calculator"],["/clan-goals","Clan goals"],["/clan-challenges","Clan challenges"],["/monthly-recap","Monthly clan recap"]
+      [
+        "/bossing-groups",
+        "Bossing group finder"
+      ],
+      [
+        "/event-signups",
+        "Clan event sign-ups"
+      ],
+      [
+        "/loot-split",
+        "Loot split calculator"
+      ],
+      [
+        "/clan-goals",
+        "Clan goals"
+      ],
+      [
+        "/clan-challenges",
+        "Clan challenges"
+      ],
+      [
+        "/monthly-recap",
+        "Monthly clan recap"
+      ]
+    ]
+  },
+  {
+    "label": "Gaming",
+    "icon": "community",
+    "items": [
+      [
+        "/gaming-hub",
+        "Gaming overview"
+      ],
+      [
+        "/gaming-groups",
+        "Looking for group"
+      ],
+      [
+        "/game-nights",
+        "Game nights"
+      ],
+      [
+        "/game-votes",
+        "Game voting"
+      ],
+      [
+        "/gaming-profiles",
+        "Gaming profiles"
+      ],
+      [
+        "/tournaments",
+        "Tournament builder"
+      ],
+      [
+        "/gaming-challenges",
+        "Gaming challenges"
+      ],
+      [
+        "/game-releases",
+        "Release calendar"
+      ],
+      [
+        "/game-news",
+        "Game news"
+      ]
     ]
   },
   {
@@ -141,7 +277,11 @@ const portalGroups=[
         "Discord editor",
         true
       ],
-      ["/discord-controls","Advanced server controls",true]
+      [
+        "/discord-controls",
+        "Advanced server controls",
+        true
+      ]
     ]
   },
   {
@@ -172,7 +312,22 @@ const portalGroups=[
         "/server-statistics",
         "Server statistics & invites"
       ],
-      ["/suggestions","Suggestions board"],["/personal-reminders","Personal reminders"]
+      [
+        "/suggestions",
+        "Suggestions board"
+      ],
+      [
+        "/personal-reminders",
+        "Personal reminders"
+      ],
+      [
+        "/reputation",
+        "Reputation"
+      ],
+      [
+        "/daily-trivia",
+        "Daily trivia"
+      ]
     ]
   },
   {
@@ -213,7 +368,11 @@ const portalGroups=[
       [
         "/feature-status",
         "Feature library"
-      ], ["/feature-presets","Feature setup presets"],
+      ],
+      [
+        "/feature-presets",
+        "Feature setup presets"
+      ],
       [
         "/setup-assistant",
         "Setup assistant"
@@ -376,7 +535,7 @@ const portalCss="<style>\n:root{color-scheme:dark;--canvas:#101114;--surface:#19
 
 const portalSidebarCss="<style>\n:root{--portal-side-width:258px;--portal-header-height:60px}\nhtml{scroll-padding-top:80px}\nbody.portal{background:#101114}\nbody.portal .portal-top-inner{max-width:none;height:var(--portal-header-height);padding:0 20px;gap:12px}\nbody.portal .portal-top{z-index:50}\nbody.portal .portal-menu-toggle{display:none;align-items:center;gap:7px;border:1px solid #3a3b41;background:#1c1d22;border-radius:9px;padding:8px 10px;min-height:38px;color:var(--ink)}\nbody.portal.portal-menu-ready .portal-menu-toggle{display:inline-flex}\nbody.portal .portal-menu-toggle:hover{background:#30281e;color:var(--gold)}\n.portal-menu-toggle svg{width:20px;height:20px;flex:none}\nbody.portal .portal-sidebar{position:fixed;z-index:40;top:var(--portal-header-height);bottom:0;left:0;width:var(--portal-side-width);background:#141519;border-right:1px solid #303137;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#44454d transparent}\n.portal-side-inner{padding:18px 13px 24px;min-height:100%;display:flex;flex-direction:column}\n.portal-side-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 9px 14px;color:#a8a9b0;font-size:.68rem;font-weight:750;letter-spacing:.12em}\n.portal-side-heading small{color:var(--gold);font-size:.68rem;font-weight:600}\n.portal-menu-search{margin:0 4px 16px}\n.portal-menu-search label{display:block;font-size:.73rem;color:var(--muted);margin:0 0 4px}\nbody.portal .portal-menu-search input{width:100%;min-height:40px;padding:8px 10px;background:#101114;border-color:#35363c}\n.portal-sidebar nav{display:grid;gap:4px}\nbody.portal .portal-side-link{display:flex;align-items:center;gap:9px;min-height:38px;border:1px solid transparent;background:transparent;color:#c0c0c7;padding:8px 10px;border-radius:7px;font-size:.83rem;font-weight:520;line-height:1.35;overflow-wrap:anywhere}\nbody.portal .portal-side-link:hover{background:#222329;color:var(--ink)}\nbody.portal .portal-side-link[aria-current=page]{color:var(--gold);background:#30271d;border-color:#59472e;font-weight:700}\nbody.portal .portal-side-link.portal-side-home{font-size:.92rem;font-weight:650;min-height:44px;margin-bottom:5px}\n.portal-side-home svg,.portal-side-group summary>svg:first-child{color:var(--gold);flex-shrink:0;width:19px;height:19px}\n.portal-side-group{margin:0;border:0;background:transparent}\n.portal-side-group summary{min-height:44px;display:flex;align-items:center;gap:10px;padding:9px 10px;cursor:pointer;list-style:none;border-radius:8px;color:#e5e4e2;font-size:.87rem;font-weight:680;line-height:1.3}\n.portal-side-group summary::-webkit-details-marker{display:none}\n.portal-side-group summary>span{flex:1;min-width:0}\n.portal-side-group summary:hover,.portal-side-group[open]>summary{background:#1f2025}\n.portal-side-group summary.portal-group-active{color:var(--gold)}\n.portal-chevron{flex:none;color:#92939c;transition:transform .15s ease}\n.portal-side-group[open] .portal-chevron{transform:rotate(90deg);color:var(--gold)}\n.portal-side-items{display:grid;gap:2px;margin:3px 0 5px 19px;padding:0 0 0 8px;border-left:1px solid #35363c}\n.portal-side-footer{margin-top:auto;padding:24px 9px 0;font-size:.72rem;color:#90919a}\n.portal-menu-empty{padding:0 10px}\n.portal-sidebar [hidden]{display:none!important}\nbody.portal .portal-backdrop{display:none}\nbody.portal.has-sidebar:not(.portal-menu-collapsed) main{margin-left:var(--portal-side-width);max-width:1270px;width:auto;margin-right:auto;padding:26px clamp(20px,3vw,42px) 36px}\nbody.portal.portal-menu-collapsed .portal-sidebar{display:none}\nbody.portal main{min-width:0}\nbody.portal .portal-welcome{align-items:center;margin:0 0 22px}\nbody.portal .portal-welcome h1{font-size:clamp(1.7rem,3vw,2.2rem);letter-spacing:-.04em}\nbody.portal .portal-crumb{margin:0 0 10px;font-size:.8rem}\nbody.portal .esc-summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin:12px 0}\nbody.portal .esc-stat{padding:17px;border-radius:10px}\nbody.portal .esc-stat strong{font-size:clamp(1.15rem,2vw,1.45rem)}\nbody.portal .esc-stat a{border:0;background:none;color:var(--gold);padding:0;font:inherit}\nbody.portal .esc-stat a:hover{text-decoration:underline}\nbody.portal .esc-data-note{margin-top:10px;font-size:.79rem}\nbody.portal .portal-dashboard-note{max-width:66ch;font-size:.9rem;margin-top:18px}\nbody.portal :where(.card,.b-panel,.si-entry){margin-bottom:10px}\nbody.portal .portal-shortcuts{display:none}\nbody.portal :where(summary){touch-action:manipulation}\nbody.portal .portal-skip{position:fixed;left:8px;top:8px;z-index:80;transform:translateY(-150%);background:var(--gold);color:var(--gold-text)}\nbody.portal .portal-skip:focus{transform:none}\n@media(max-width:860px){\n body.portal .portal-top-inner{padding:0 12px;gap:9px}\n body.portal .portal-menu-toggle{padding:8px;min-width:40px;justify-content:center}\n .portal-menu-toggle span{display:none}\n body.portal .portal-sidebar{position:static;width:auto;border-right:0;border-bottom:1px solid var(--line);max-height:65vh}\n body.portal .portal-sidebar .portal-side-inner{min-height:0}\n body.portal.portal-menu-ready .portal-sidebar{display:none;position:fixed;top:var(--portal-header-height);bottom:0;left:0;width:min(310px,calc(100vw - 34px));max-height:none;box-shadow:12px 0 40px #0006;border-right:1px solid var(--line)}\n body.portal.portal-menu-ready.portal-menu-open .portal-sidebar{display:block}\n body.portal.portal-menu-ready.portal-menu-open .portal-backdrop{display:block;position:fixed;z-index:35;inset:var(--portal-header-height) 0 0;background:#0009;border:0;border-radius:0;padding:0;width:100%;height:auto;min-height:0}\n body.portal.portal-menu-ready.portal-menu-open{overflow:hidden}\n body.portal.has-sidebar:not(.portal-menu-collapsed) main,body.portal main{margin:0 auto;width:auto;max-width:1120px;padding:18px 14px 30px}\n body.portal .portal-side-link{min-height:42px}\n body.portal .esc-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}\n body.portal .esc-stat{padding:13px}\n}\n@media(max-width:380px){body.portal .portal-brand{font-size:1rem;gap:6px}body.portal .portal-mark{width:27px;height:27px}body.portal .portal-account{max-width:42%}body.portal .portal-server{display:none}}\n@media(prefers-reduced-motion:reduce){.portal-chevron{transition:none}}\n\nbody.portal .portal-find-tool{display:none;align-items:center;gap:7px;background:#24262c;color:var(--ink);padding:8px 11px;border:1px solid var(--line);min-height:40px;font-size:.8rem}\nbody.portal.portal-menu-ready .portal-find-tool{display:inline-flex}\n.portal-find-tool svg{flex:none}\n.portal-menu-count{font-size:.75rem;margin:5px 0 0;color:var(--muted)}\nbody.portal .portal-member-nav{display:flex;gap:6px;max-width:1120px;margin:0 auto;padding:10px 14px 0}\nbody.portal .portal-member-nav a{flex:1;text-align:center;min-height:44px;display:grid;place-items:center;background:var(--surface);border-color:var(--line);font-size:.86rem}\nbody.portal .portal-member-nav a[aria-current=page]{background:#30281e;color:var(--gold);border-color:#705a34}\n@media(max-width:860px){body.portal .portal-find-tool{padding:8px;min-width:40px;justify-content:center}body.portal .portal-find-tool span{display:none}}\n@media(max-width:380px){body.portal .portal-top-inner{gap:6px}body.portal .portal-account{max-width:32%}}\n</style>";
 
-const clanExtraRoutes={"/bossing-groups":"groups","/event-signups":"signups","/loot-split":"splits","/clan-goals":"goals","/clan-challenges":"challenges","/suggestions":"suggestions","/hall-of-fame":"hall","/personal-reminders":"reminders","/member-dashboard":"memberhome","/clan-achievements":"achievements","/monthly-recap":"monthly"};
+const clanExtraRoutes={"/bossing-groups": "groups", "/event-signups": "signups", "/loot-split": "splits", "/clan-goals": "goals", "/clan-challenges": "challenges", "/suggestions": "suggestions", "/hall-of-fame": "hall", "/personal-reminders": "reminders", "/member-dashboard": "memberhome", "/clan-achievements": "achievements", "/monthly-recap": "monthly", "/player-hub": "player", "/pvm-planner": "pvm", "/raid-teams": "raids", "/pvm-mentors": "mentors", "/boss-records": "times", "/kill-counts": "kills", "/collection-race": "slots", "/skill-planner": "skills", "/skill-races": "races", "/personal-goals": "personal", "/gaming-groups": "lfg", "/game-nights": "nights", "/game-votes": "games", "/gaming-profiles": "profiles", "/tournaments": "tourney", "/gaming-challenges": "contests", "/game-releases": "calendar", "/game-news": "news", "/reputation": "kudos", "/daily-trivia": "trivia"};
 function portalMemberNav(ctx){if(!ctx||ctx.admin||!['/bingo','/my-profile','/staff-workspace'].includes(ctx.path)&&!Object.hasOwn(clanExtraRoutes,ctx.path)&&!ctx.path?.startsWith('/bingo/'))return '';const items=[['/bingo','Bingo boards'],['/my-profile','My profile'],['/member-dashboard','Member dashboard']];if(ctx.path==='/staff-workspace')items.push(['/staff-workspace','Staff workspace']);return '<nav class="portal-member-nav" aria-label="Member navigation">'+items.map(([href,label])=>'<a href="'+href+'"'+((ctx.path===href||href==='/bingo'&&ctx.path.startsWith('/bingo/'))?' aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav>';}
 function portalPageTitle(ctx){if(!ctx)return 'Escapers Clan';const path=ctx.path;const label=path==='/'?'Dashboard':path==='/my-profile'?'My clan profile':path==='/staff-workspace'?'Staff workspace':portalGroups.flatMap(g=>g.items).find(i=>i[0]===path)?.[1]||(path?.startsWith('/bingo/')?'Bingo':null);return label?label+' · Escapers':'Escapers Clan';}
 
@@ -393,7 +552,7 @@ function servePortalAsset(req,res,url){
  res.writeHead(200,headers);res.end(body);return true;
 }
 
-const portalPageHelp={"/discord-editor":"Choose channels, roles, templates or server name. Click an item to edit it. Preview templates before applying; existing messages and permissions remain unchanged.",...{"/bossing-groups":"Create a group with a date and available places. Members reserve or leave their own place; organisers and administrators close groups.","/event-signups":"Administrators create dated events. Members reserve or release places. Dates are entered in UTC and shown in UK time.","/loot-split":"Enter total loot, shared costs and the number of players. The calculator shows each whole-GP share and the remainder.","/clan-goals":"Administrators set a target and enter verified progress manually. No in-game XP is estimated.","/clan-challenges":"Administrators create dated challenges; members join or leave. A signup does not prove completion.","/suggestions":"Create an idea, vote once or remove your vote. The author or administrator may close an entry.","/hall-of-fame":"Administrators curate exceptional achievements and drops. Recorded entries are retained when closed.","/personal-reminders":"Create a private reminder in UTC. The bot attempts a Discord DM at or after the selected time. Cancel queued reminders here.","/member-dashboard":"Review your own linked name, recorded Discord XP, approved-source loot and sign-ups. Link a name under My profile.","/clan-achievements":"View badges derived from recorded loot, Discord XP and sign-ups. They are not live OSRS achievement records.","/monthly-recap":"View current UTC month recorded drops and known GP totals. This is not an automatic Discord report.","/feature-presets":"Preview recommended features and review their individual switches in the Feature library. Existing settings are not overwritten."},"/clan-hub":"Start with member profiles or Check player. Recruitment manages joining; analytics shows recorded clan and Discord activity.","/member-profiles":"Search a username or choose a filter, then open the member to review their link. The owner can enable profiles and set promotion requirements. Approval is not proof of account ownership.","/osrs-activity":"Choose a clan player from the WOM list, then select Check player. Change the gains period to see recorded progression. Unknown means data is missing or stale, not that someone is inactive.","/recruitment":"Set the Guest, Verified, Clanmember and Recruit roles first. Choose channels, save, then publish the panels. Open a pending application to review it. Role changes require confirmation.","/clan-analytics":"Review recorded loot, recruitment and Discord activity. These statistics do not measure hours played in OSRS.","/events-hub":"Open Bingo for boards, the calendar for upcoming recorded events, or SOTW / BOTW for competition posting.","/bingo":"Create a draft, choose teams, generate or edit tiles, then review and send. A draft is not live. Members can submit claims on live boards they are permitted to use.","/event-calendar":"Browse recorded upcoming competitions, giveaways and scheduled messages. Open the original tool to edit an event.","/clan-events":"Set the update interval and save. Use Discord /admin to link a Wise Old Man group or change competition channels.","/giveaways":"Check recorded giveaways here. Create, cancel or redraw using Discord /admin or the giveaway controls in Discord.","/loot-tracker":"Only drops recorded by approved sources count here. Open Bot settings to choose the tracking mode. Source approvals are in Discord /admin.","/member-insights":"This is a loot leaderboard, not the clan roster. Use OSRS player activity to check any member of the linked WOM clan.","/weekly-reports":"Enable the schedule, choose a weekday and UK time, then save. The Discord admin menu provides previews and manual publishing.","/discord-hub":"Choose Members, Roles or Channels to find what you want. Owner-only server controls provide additional live management actions.","/discord-members":"Search a name and open the member to see available actions. Protected members cannot be edited through the website.","/discord-roles":"Find a role and open its settings. Protected or managed roles cannot be edited. Higher-risk permission changes require explicit confirmation.","/discord-channels":"Search a channel and open its available settings. Changes affect Discord; channel deletion and access overrides remain in Discord.","/discord-controls":"Choose the action, select the relevant member, role or channel, review the fields, then submit. Changes affect Discord immediately when accepted.","/community-hub":"Choose messages, tickets, community rewards, voice tools or server statistics. Enable only the features you want to use.","/announcements":"Open the message, poll or scheduled message form. Choose the destination, review the preview where available, and explicitly submit.","/support-tickets":"Set the panel channel and ticket category, save, then publish the panel. Closing a ticket makes it read-only rather than deleting it.","/community-tools":"Enable the optional levels, birthdays or coin features individually, then save. Disabled features keep their existing records.","/voice-tools":"Choose a voice lobby and enable temporary rooms. Voice time tracking is a separate option. No audio is recorded.","/server-statistics":"View recorded server activity and invite statistics. Invite attribution can be uncertain.","/automation-hub":"Choose welcome messages, automatic roles, rules or moderation. Test settings in an appropriate channel before relying on them.","/automation":"Open one feature at a time. Enable it, choose the channel or role, edit any template, then save. Existing settings are retained when turned off.","/automation-rules":"Choose a trigger, destination and message, review the rule and save. Start with a test channel.","/moderation-tools":"Review the current safety settings, warning thresholds and raid alerts. Stronger moderation changes require confirmation.","/discord-moderation":"Search members and review their status. Only authorised actions are available; timeouts, kicks and bans require typed confirmation.","/administration-hub":"Use Feature library to find switches and settings, and Setup assistant to review missing configuration. Staff access is managed separately.","/feature-status":"Search by feature name, category or saved status. Use available switches for quick changes, or open Settings to configure a feature.","/setup-assistant":"Resolve Action needed items first. Optional disabled features do not have to be enabled. Test the features you choose.","/settings":"Observe records approved loot without replacing original posts. Replace may remove approved original posts after successful replacement; choose carefully.","/staff-permissions":"Expand a permission group, choose its role, and save with confirmation. Existing administrator restrictions still apply except for the explicitly delegated staff workspace.","/maintenance-hub":"Open notifications for current checks, diagnostics for problems, and the owner-only backup or update tools when needed.","/notifications":"Review errors, warnings and unverified checks. Select Open to go to the related tool. Unknown does not mean a service is definitely broken.","/system-health":"Check Discord gateway status and process metrics. Host automatic restart is not verified here.","/diagnostics":"Review recorded problems and copy the sanitized diagnostics if you need troubleshooting help.","/feature-tests":"Preview examples before publishing a labelled test message to a selected channel. Tests do not perform actual recruitment or verification.","/backups":"Create or download a backup, and validate a selected file before offline recovery. This page does not overwrite the live database.","/audit-log":"Read recorded administration actions. This page does not change or delete records.","/website-updates":"Review component versions and choose the available update action. Use Update Everything for the coordinated update; avoid repeated clicks.","/my-profile":"Link your own RuneScape username, then wait for staff approval. You can change or remove your link.","/staff-workspace":"Review the delegated event and report schedules. Your assigned role controls what you can change."};
+const portalPageHelp={...{"/pvm-hub": "Open Raid teams for roles or PvM mentors for lessons. Boss records are entered by players.", "/skilling-hub": "Open the Player Hub to check progress, then use the calculator to plan a level.", "/gaming-hub": "Choose Looking for group for a short session, or Game nights to plan ahead.", "/player-hub": "See skills, XP to 99 and boss kills for your approved RuneScape name. Use the Feature library to pause or enable this tool.", "/pvm-planner": "Roll a boss, check dry odds or plan a daily or weekly challenge. Use the Feature library to pause or enable this tool.", "/raid-teams": "Choose a raid and reserve a role. The organiser runs the team. Use the member dashboard to return to your other enabled tools.", "/pvm-mentors": "Offer a lesson or sign up as a learner. Use the member dashboard to return to your other enabled tools.", "/boss-records": "Compare personal best times by boss in seconds. Only staff can create entries. Members enter their own scores.", "/kill-counts": "Compare recorded boss kills by encounter. Only staff can create entries. Members enter their own scores.", "/collection-race": "Compete for the most new slots before the deadline. Only staff can create entries. Members enter their own scores.", "/skill-planner": "Plan levels, supplies, cost, profit and time or roll a skill. Use the Feature library to pause or enable this tool.", "/skill-races": "Race for the most XP gained in a skill. Only staff can create entries. Members enter their own scores.", "/personal-goals": "Track private goals and update progress at your own pace. Use the member dashboard to return to your other enabled tools.", "/gaming-groups": "Find players by game, platform and start time. Use the member dashboard to return to your other enabled tools.", "/game-nights": "Plan a game night and reserve a place. Use the member dashboard to return to your other enabled tools.", "/game-votes": "Suggest games and upvote your favourites. Use the member dashboard to return to your other enabled tools.", "/gaming-profiles": "Share a gaming handle, games and availability with members. Use the member dashboard to return to your other enabled tools.", "/tournaments": "Draw teams and run a single-elimination bracket. Use the Feature library to pause or enable this tool.", "/gaming-challenges": "Compete for the highest score in any game. Only staff can create entries. Members enter their own scores.", "/game-releases": "Share upcoming releases with the server. Dates are entered by staff. Use the member dashboard to return to your other enabled tools.", "/game-news": "Read updates curated by server staff. Use the member dashboard to return to your other enabled tools.", "/reputation": "Thank members for their help by endorsing their profile. Use the member dashboard to return to your other enabled tools.", "/daily-trivia": "Try the daily quiz or practise with another question. Use the Feature library to pause or enable this tool."},"/discord-editor":"Choose channels, roles, templates or server name. Click an item to edit it. Preview templates before applying; existing messages and permissions remain unchanged.",...{"/bossing-groups":"Create a group with a date and available places. Members reserve or leave their own place; organisers and administrators close groups.","/event-signups":"Administrators create dated events. Members reserve or release places. Dates are entered in UTC and shown in UK time.","/loot-split":"Enter total loot, shared costs and the number of players. The calculator shows each whole-GP share and the remainder.","/clan-goals":"Administrators set a target and enter verified progress manually. No in-game XP is estimated.","/clan-challenges":"Administrators create dated challenges; members join or leave. A signup does not prove completion.","/suggestions":"Create an idea, vote once or remove your vote. The author or administrator may close an entry.","/hall-of-fame":"Administrators curate exceptional achievements and drops. Recorded entries are retained when closed.","/personal-reminders":"Create a private reminder in UTC. The bot attempts a Discord DM at or after the selected time. Cancel queued reminders here.","/member-dashboard":"Review your own linked name, recorded Discord XP, approved-source loot and sign-ups. Link a name under My profile.","/clan-achievements":"View badges derived from recorded loot, Discord XP and sign-ups. They are not live OSRS achievement records.","/monthly-recap":"View current UTC month recorded drops and known GP totals. This is not an automatic Discord report.","/feature-presets":"Preview recommended features and review their individual switches in the Feature library. Existing settings are not overwritten."},"/clan-hub":"Start with member profiles or Check player. Recruitment manages joining; analytics shows recorded clan and Discord activity.","/member-profiles":"Search a username or choose a filter, then open the member to review their link. The owner can enable profiles and set promotion requirements. Approval is not proof of account ownership.","/osrs-activity":"Choose a clan player from the WOM list, then select Check player. Change the gains period to see recorded progression. Unknown means data is missing or stale, not that someone is inactive.","/recruitment":"Set the Guest, Verified, Clanmember and Recruit roles first. Choose channels, save, then publish the panels. Open a pending application to review it. Role changes require confirmation.","/clan-analytics":"Review recorded loot, recruitment and Discord activity. These statistics do not measure hours played in OSRS.","/events-hub":"Open Bingo for boards, the calendar for upcoming recorded events, or SOTW / BOTW for competition posting.","/bingo":"Create a draft, choose teams, generate or edit tiles, then review and send. A draft is not live. Members can submit claims on live boards they are permitted to use.","/event-calendar":"Browse recorded upcoming competitions, giveaways and scheduled messages. Open the original tool to edit an event.","/clan-events":"Set the update interval and save. Use Discord /admin to link a Wise Old Man group or change competition channels.","/giveaways":"Check recorded giveaways here. Create, cancel or redraw using Discord /admin or the giveaway controls in Discord.","/loot-tracker":"Only drops recorded by approved sources count here. Open Bot settings to choose the tracking mode. Source approvals are in Discord /admin.","/member-insights":"This is a loot leaderboard, not the clan roster. Use OSRS player activity to check any member of the linked WOM clan.","/weekly-reports":"Enable the schedule, choose a weekday and UK time, then save. The Discord admin menu provides previews and manual publishing.","/discord-hub":"Choose Members, Roles or Channels to find what you want. Owner-only server controls provide additional live management actions.","/discord-members":"Search a name and open the member to see available actions. Protected members cannot be edited through the website.","/discord-roles":"Find a role and open its settings. Protected or managed roles cannot be edited. Higher-risk permission changes require explicit confirmation.","/discord-channels":"Search a channel and open its available settings. Changes affect Discord; channel deletion and access overrides remain in Discord.","/discord-controls":"Choose the action, select the relevant member, role or channel, review the fields, then submit. Changes affect Discord immediately when accepted.","/community-hub":"Choose messages, tickets, community rewards, voice tools or server statistics. Enable only the features you want to use.","/announcements":"Open the message, poll or scheduled message form. Choose the destination, review the preview where available, and explicitly submit.","/support-tickets":"Set the panel channel and ticket category, save, then publish the panel. Closing a ticket makes it read-only rather than deleting it.","/community-tools":"Enable the optional levels, birthdays or coin features individually, then save. Disabled features keep their existing records.","/voice-tools":"Choose a voice lobby and enable temporary rooms. Voice time tracking is a separate option. No audio is recorded.","/server-statistics":"View recorded server activity and invite statistics. Invite attribution can be uncertain.","/automation-hub":"Choose welcome messages, automatic roles, rules or moderation. Test settings in an appropriate channel before relying on them.","/automation":"Open one feature at a time. Enable it, choose the channel or role, edit any template, then save. Existing settings are retained when turned off.","/automation-rules":"Choose a trigger, destination and message, review the rule and save. Start with a test channel.","/moderation-tools":"Review the current safety settings, warning thresholds and raid alerts. Stronger moderation changes require confirmation.","/discord-moderation":"Search members and review their status. Only authorised actions are available; timeouts, kicks and bans require typed confirmation.","/administration-hub":"Use Feature library to find switches and settings, and Setup assistant to review missing configuration. Staff access is managed separately.","/feature-status":"Search by feature name, category or saved status. Use available switches for quick changes, or open Settings to configure a feature.","/setup-assistant":"Resolve Action needed items first. Optional disabled features do not have to be enabled. Test the features you choose.","/settings":"Observe records approved loot without replacing original posts. Replace may remove approved original posts after successful replacement; choose carefully.","/staff-permissions":"Expand a permission group, choose its role, and save with confirmation. Existing administrator restrictions still apply except for the explicitly delegated staff workspace.","/maintenance-hub":"Open notifications for current checks, diagnostics for problems, and the owner-only backup or update tools when needed.","/notifications":"Review errors, warnings and unverified checks. Select Open to go to the related tool. Unknown does not mean a service is definitely broken.","/system-health":"Check Discord gateway status and process metrics. Host automatic restart is not verified here.","/diagnostics":"Review recorded problems and copy the sanitized diagnostics if you need troubleshooting help.","/feature-tests":"Preview examples before publishing a labelled test message to a selected channel. Tests do not perform actual recruitment or verification.","/backups":"Create or download a backup, and validate a selected file before offline recovery. This page does not overwrite the live database.","/audit-log":"Read recorded administration actions. This page does not change or delete records.","/website-updates":"Review component versions and choose the available update action. Use Update Everything for the coordinated update; avoid repeated clicks.","/my-profile":"Link your own RuneScape username, then wait for staff approval. You can change or remove your link.","/staff-workspace":"Review the delegated event and report schedules. Your assigned role controls what you can change."};
 function portalHelp(ctx,status){if(status!==200||!ctx?.path)return '';const path=ctx.path.startsWith('/bingo/')?'/bingo':ctx.path;const message=portalPageHelp[path];return message?'<details class="portal-page-help"><summary>How to use this page</summary><p>'+esc(message)+'</p></details>':'';}
 function page(res, content, status=200) {
   res.writeHead(status, {'Content-Type':'text/html; charset=utf-8'});
@@ -587,6 +746,10 @@ const server = http.createServer(async (req,res) => {
 
   try {
     const url = new URL(req.url, origin);
+    if(req.method==='GET'&&url.pathname==='/member-tools.js'){
+      res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache'});
+      return res.end('('+memberTools.toString()+')()');
+    }
     const sid = getCookie(req,'__Host-session');
 
     if (req.method === 'GET' && url.pathname === '/health') {
@@ -767,7 +930,7 @@ const server = http.createServer(async (req,res) => {
         const form=await readManagementForm(req);if(!form)return page(res,'Invalid form.',400);
         const {csrf,action,...fields}=form;
         if(typeof csrf!=='string'||!/^[a-f0-9]{64}$/.test(csrf)||!crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))return page(res,'Refresh and try again.',403);
-        if(!['clan-create','clan-join','clan-leave','clan-close','clan-progress','clan-split'].includes(action))return page(res,'Unknown clan action.',400);
+        if(!['clan-create','clan-join','clan-leave','clan-close','clan-progress','clan-score','clan-split'].includes(action))return page(res,'Unknown clan action.',400);
         let result;try{result=await sendManagement(session.token,action,{...fields,kind})}catch{result={ok:false,message:'Could not confirm change. Refresh before retrying.'}}
         session.clanNotice={route:url.pathname,message:result.message};
         if(action==='clan-split')session.clanSplit=result.ok?result.data:null;
@@ -776,7 +939,7 @@ const server = http.createServer(async (req,res) => {
       if(req.method!=='GET')return page(res,'Method not allowed.',405);
       let result;try{result=await sendManagement(session.token,'clan-read',{kind})}catch{result={ok:false,message:'Clan tools unavailable.'}}
       const notice=session.clanNotice?.route===url.pathname?session.clanNotice:null;if(notice)delete session.clanNotice;
-      return feature.clanExtraPage({page:(html,status)=>page(res,html,status),esc,csrf:session.csrf,notice,result,kind,admin,split:kind==='splits'?session.clanSplit:null});
+      return feature.clanExtraPage({page:(html,status)=>page(res,html,status),esc,csrf:session.csrf,notice,result,kind,admin,viewer:session.user.id,split:kind==='splits'?session.clanSplit:null});
     }
     if (updateRoute) {
       if (!owner) return json(res,403,{error:'The configured Discord server owner is required.'});
@@ -1003,3 +1166,126 @@ const server = http.createServer(async (req,res) => {
 server.listen(3000,'127.0.0.1',()=>{
   console.log('Escapers website running on localhost:3000');
 });
+
+function memberTools(){
+ const root=document.querySelector('[data-member-tool]');
+ if(!root)return;
+ const q=s=>root.querySelector(s),show=t=>q('output').textContent=t;
+ const fmt=x=>x.toLocaleString('en-GB',{maximumFractionDigits:2});
+ const pick=a=>a[Math.floor(Math.random()*a.length)];
+ const day=Math.floor(Date.now()/86400000);
+ const kind=root.dataset.memberTool;
+ const el=(tag,label)=>{const n=document.createElement(tag);n.textContent=label;return n};
+ const button=(label,fn)=>{const n=el('button',label);n.type='button';n.onclick=fn;return n};
+ const search=q('[data-filter]');
+ if(search)search.oninput=()=>{
+  let count=0;
+  for(const a of root.querySelectorAll('article')){
+   a.hidden=!a.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+   if(!a.hidden)count++;
+  }
+  show(count+' matching entries');
+ };
+ for(const form of root.querySelectorAll('form')){
+  if(form.elements.action?.value==='clan-close')form.onsubmit=e=>{
+   if(!confirm('Close this entry? It will stay in the history and cannot be reopened.'))e.preventDefault();
+  };
+  const date=form.elements.due;
+  if(date?.type==='datetime-local')date.min=new Date(Date.now()+120000).toISOString().slice(0,16);
+ }
+ const roll=q('[data-roll]');
+ if(roll){
+  const pool=roll.dataset.roll.split('|');
+  const unit=kind==='skills'?' XP':' kills';
+  const target=kind==='skills'?25000:5;
+  const challenge=()=>q('[data-challenge]').textContent='Today · '+pool[day%pool.length]+' · '+fmt(target)+unit+'\nThis week · '+pool[Math.floor((day+3)/7)%pool.length]+' · '+fmt(target*5)+unit;
+  challenge();
+  roll.onclick=()=>q('[data-choice]').textContent=pick(pool)+' · '+fmt(target*pick([1,2,3]))+unit;
+ }
+ const calc=q('[data-calc]');
+ if(calc){
+  calc.onsubmit=e=>{
+   e.preventDefault();
+   const n=key=>Number(calc.elements[key].value);
+   if(kind==='pvm'){
+    const p=Math.exp(n('kc')*Math.log1p(-1/n('rate')));
+    show('Chance of no drop after '+fmt(n('kc'))+' kills · '+(p>0&&p<0.0001?'<0.01':fmt(100*p))+'%\nNext kill · 1 in '+fmt(n('rate'))+' assuming independent rolls.');
+   }else{
+    let points=0;
+    for(let l=1;l<n('level');l++)points+=Math.floor(l+300*2**(l/7));
+    const left=Math.max(0,Math.floor(points/4)-n('xp')),actions=Math.ceil(left*10/Math.round(n('gain')*10));
+    const units=actions*n('units'),cost=units*n('cost'),net=actions*n('sale')-cost;
+    if(![cost,net,units].every(Number.isSafeInteger))return show('These totals are too large. Check your prices and supplies.');
+    show(left===0?'Target reached. Choose a higher level.':fmt(left)+' XP left · '+fmt(actions)+' actions\n'+fmt(units)+' supplies · '+fmt(cost)+' GP cost\n'+fmt(net)+' GP net before fees · '+fmt(actions/n('speed'))+' hours\n'+fmt((n('sale')-n('cost')*n('units'))*n('speed'))+' GP per hour before fees');
+   }
+  };
+ }
+ if(kind==='trivia'){
+  const bank=[
+   ['Which skill lets you make runes?','Runecraft','Crafting','Magic'],
+   ['What is the next level after 98?','99','100','97'],
+   ['Which raid takes place in the desert?','Tombs of Amascut','Theatre of Blood','Chambers of Xeric'],
+   ['What do you use to cut a gem?','Chisel','Pestle and mortar','Needle'],
+   ['Which skill uses a tinderbox?','Firemaking','Fletching','Hunter'],
+   ['Which skill trains with bones at an altar?','Prayer','Slayer','Construction'],
+   ['What does NPC stand for?','Non-player character','New player clan','Next player challenge'],
+   ['Which skill turns logs into arrow shafts?','Fletching','Woodcutting','Smithing'],
+   ['Which skill uses a harpoon?','Fishing','Mining','Farming'],
+   ['Which style uses a shortbow?','Ranged','Magic','Melee']
+  ];
+  let index=day%bank.length;
+  function ask(){
+   const [question,answer,...others]=bank[index],box=q('[data-answers]');
+   q('h2').textContent=question;box.replaceChildren();show('Choose an answer.');
+   others.splice(Math.floor(Math.random()*3),0,answer);
+   for(const a of others)box.append(button(a,()=>{
+    show(a===answer?'Correct!':'The answer is '+answer+'.');
+    for(const b of box.children)b.disabled=true;
+    box.append(button('Practise another',()=>{index=(index+1)%bank.length;ask()}));
+   }));
+  }
+  ask();
+ }
+ if(kind==='tourney'){
+  const form=q('form'),box=q('[data-rounds]'),key='escapers-bracket-v1-'+root.dataset.owner;
+  let history=[];
+  function draw(){
+   box.replaceChildren();
+   if(!history.length)return;
+   const round=history.at(-1);
+   box.append(el('h2',round.length===1?'Winner · '+round[0]:'Round '+history.length+' · select each winner'));
+   if(round.length>1){
+    const winners=[];
+    const advance=button('Next round',()=>{history.push(winners);draw()});
+    advance.disabled=true;
+    for(let i=0;i<round.length;i+=2){
+     const pair=round.slice(i,i+2),line=el('div','');
+     if(pair.length===1){line.textContent=pair[0]+' advances automatically';winners[i/2]=pair[0]}
+     else for(const p of pair)line.append(button(p,()=>{
+      winners[i/2]=p;
+      for(const b of line.children)b.setAttribute('aria-pressed',String(b.textContent===p));
+      advance.disabled=winners.filter(Boolean).length!==Math.ceil(round.length/2);
+     }));
+     box.append(line);
+    }
+    box.append(advance);
+   }
+   if(history.length>1)box.append(button('Previous round',()=>{history.pop();draw()}));
+   box.append(button('Clear bracket',()=>{if(confirm('Clear this saved bracket?')){history=[];try{localStorage.removeItem(key)}catch{}draw();show('Bracket cleared.')}}));
+   try{localStorage.setItem(key,JSON.stringify(history));show('Completed rounds saved on this device.')}catch{show('Storage unavailable. Keep this tab open.')}
+  }
+  try{let saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved)&&saved.length&&saved.length<=7&&saved.every(a=>Array.isArray(a)&&a.length<=64&&a.every(v=>typeof v==='string')))history=saved}catch{}
+  draw();
+  form.onsubmit=e=>{
+   e.preventDefault();
+   const names=form.elements.names.value.split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
+   const size=Number(form.elements.size.value);
+   if(names.length<2||names.length>64||new Set(names.map(x=>x.toLowerCase())).size!==names.length||names.length<=size)return show('Enter 2–64 distinct players and choose a team size smaller than the player count.');
+   if(history.length&&!confirm('Replace the saved bracket?'))return;
+   for(let i=names.length-1;i;i--){const j=Math.floor(Math.random()*(i+1));[names[i],names[j]]=[names[j],names[i]]}
+   const teams=Array.from({length:Math.ceil(names.length/size)},()=>[]);
+   names.forEach((n,i)=>teams[i%teams.length].push(n));
+   history=[teams.map(t=>t.join(' + '))];draw();
+  };
+ }
+}

@@ -174,7 +174,7 @@ test('compact profile filters are page-local and preserve review forms',()=>{
  const dom=make('<div id="profile-filter-toolbar" hidden><select id="profile-list-filter"><option value="all">All</option><option value="claimed">Awaiting</option><option value="ready">Promotion</option></select></div><details data-profile-row data-profile-state="claimed" data-profile-ready="no"><summary>One</summary></details><details data-profile-row data-profile-state="approved" data-profile-ready="yes"><summary>Two</summary></details><p id="profile-filter-empty" hidden>Empty</p>');const d=dom.window.document,f=d.querySelector('select');assert.equal(d.getElementById('profile-filter-toolbar').hidden,false);f.value='ready';f.dispatchEvent(new dom.window.Event('change'));assert.equal(d.querySelectorAll('[data-profile-row]')[0].hidden,true);assert.equal(d.querySelectorAll('[data-profile-row]')[1].hidden,false);dom.window.close();
 });
 test('simple homepage keeps counts, four actions and important problems without diagnostic clutter',async()=>{
- const {dashboard}=await import('./feature.mjs');const html=dashboard({pending:2,production:[{name:'Good',state:'healthy',detail:'OK',path:'/system-health'},{name:'Recovery',state:'unknown',detail:'Not verified',path:'/system-health'},{name:'Broken',state:'error',detail:'Needs action',path:'/diagnostics'}]});const dom=make(html,false),d=dom.window.document;try{assert.equal(d.querySelectorAll('.home-actions a').length,4);assert.match(d.querySelector('.home-attention').textContent,/Broken/);assert.match(d.querySelector('.home-attention').textContent,/1 check not verified/);assert.match(d.querySelector('.home-attention').textContent,/2 pending applications/);assert.doesNotMatch(d.querySelector('.home-attention').textContent,/Good|Needs action/);assert.equal(d.querySelector('.home-more').open,false);assert.equal(d.querySelectorAll('.home-more a').length,7);assert.ok(!html.includes('All system checks'));}finally{dom.window.close();}
+ const {dashboard}=await import('./feature.mjs');const html=dashboard({pending:2,production:[{name:'Good',state:'healthy',detail:'OK',path:'/system-health'},{name:'Recovery',state:'unknown',detail:'Not verified',path:'/system-health'},{name:'Broken',state:'error',detail:'Needs action',path:'/diagnostics'}]});const dom=make(html,false),d=dom.window.document;try{assert.equal(d.querySelectorAll('.home-actions a').length,4);assert.match(d.querySelector('.home-attention').textContent,/Broken/);assert.match(d.querySelector('.home-attention').textContent,/1 check not verified/);assert.match(d.querySelector('.home-attention').textContent,/2 pending applications/);assert.doesNotMatch(d.querySelector('.home-attention').textContent,/Good|Needs action/);assert.equal(d.querySelector('.home-more').open,false);assert.equal(d.querySelectorAll('.home-more a').length,10);assert.ok(!html.includes('All system checks'));}finally{dom.window.close();}
  const unknown=dashboard({production:[{name:'Recovery',state:'unknown',detail:'Not verified',path:'/system-health'}]});assert.match(unknown,/No errors or warnings in the current checks/);assert.match(unknown,/1 check not verified/);assert.doesNotMatch(dashboard(),/No errors or warnings in the current checks/);
 });
 
@@ -523,4 +523,44 @@ test('visual builder stages appearance and restores an unpublished local draft',
  q('[data-ar-redo]').click();assert.equal(q('[data-ar-display]').textContent,'# chat');
  q('[data-ar-reset]').click();assert.equal(q('.ar-save button').disabled,true);
  }finally{dom.window.close()}
+});
+
+function memberView(path,data={}){
+ const html=featureRoutes[path]({page:x=>x,esc:v=>String(v).replaceAll('<','&lt;'),csrf:'token',viewer:'123',result:{ok:true,data:{enabled:true,...data}}});
+ const dom=new JSDOM(html,{url:'https://example.test'+path,runScripts:'outside-only'});
+ dom.window.eval('('+source.slice(source.lastIndexOf('function memberTools()')).trim()+')()');
+ return dom;
+}
+test('skilling supplies, costs, dry odds and roulette work as a member',()=>{
+ const dom=memberView('/skill-planner'),d=dom.window.document;
+ try{
+  d.querySelector('[name=cost]').value='2';d.querySelector('button').click();
+  assert.match(d.querySelector('output').textContent,/13,034,431 XP left · 130,345 actions/);
+  assert.match(d.querySelector('output').textContent,/260,690 GP cost/);
+  d.querySelector('[data-roll]').click();assert.match(d.querySelector('[data-choice]').textContent,/XP/);
+ }finally{dom.window.close()}
+ const pvm=memberView('/pvm-planner'),p=pvm.window.document;
+ try{p.querySelector('[name=kc]').value='1';p.querySelector('[name=rate]').value='2';p.querySelector('button').click();assert.match(p.querySelector('output').textContent,/50%/)}finally{pvm.window.close()}
+});
+test('tournament handles byes, winner selection and private local storage',()=>{
+ const dom=memberView('/tournaments'),d=dom.window.document;
+ try{
+  d.querySelector('textarea').value='Alex, Bob, Sam';d.querySelector('button').click();
+  const box=d.querySelector('[data-rounds]');
+  for(let i=0;i<2;i++){box.querySelector('div button').click();box.querySelector(':scope > button').click()}
+  assert.match(box.textContent,/Winner/);assert.equal(JSON.parse(dom.window.localStorage.getItem('escapers-bracket-v1-123')).length,3);
+ }finally{dom.window.close()}
+});
+test('raid selector, text search, score actions and daily quiz',()=>{
+ const row={name:'Test',id:1,title:'Raid',body:'<script>bad()',status:'open',count:1,roles:['Tank · Jess'],capacity:3};
+ for(const path of ['/raid-teams','/skill-races','/daily-trivia']){
+  const dom=memberView(path,{items:[row]}),d=dom.window.document;
+  try{
+   if(path==='/daily-trivia'){d.querySelector('[data-answers] button').click();assert.match(d.querySelector('output').textContent,/Correct|answer is/);continue}
+   assert.equal(d.querySelector('article script'),null);
+   if(path==='/raid-teams'){assert.ok(d.querySelector('[name=role]'));assert.match(d.body.textContent,/Tank · Jess/)}
+   else assert.ok(d.querySelector('[name=score]'));
+   const f=d.querySelector('[data-filter]');f.value='none';f.dispatchEvent(new dom.window.Event('input'));assert.equal(d.querySelector('article').hidden,true);
+  }finally{dom.window.close()}
+ }
 });
