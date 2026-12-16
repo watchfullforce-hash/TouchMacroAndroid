@@ -589,3 +589,63 @@ test('loot payments reject duplicate names and update outstanding GP',()=>{
   assert.match(d.querySelector('[data-payments]').textContent,/50 GP outstanding/);
  }finally{dom.window.close()}
 });
+
+async function studioFixture(){
+ const {renderDiscordEditor}=await import('../backend/files/server-controls.mjs');
+ const base='1234567890123456',ids=['01','02','03','04','05','06'].map(x=>base+x);
+ const [a,b,x,y,r,locked]=ids;
+ const data={name:'Test server',guild:base+'77',canChannels:true,canRoles:true,layoutFingerprint:'a'.repeat(64),draftFingerprint:'b'.repeat(64),roles:[{id:r,name:'Recruit',editable:true,color:'#eeccaa'}],
+ channels:[[a,'Lobby',4,''],[b,'Events',4,''],[locked,'Staff',4,''],[x,'general',0,a],[y,'trade',0,a]].map(([id,name,type,parent],position)=>({id,name,type,parent,position,topic:'',overwrites:id===locked?1:0}))};
+ const dom=make(renderDiscordEditor({csrf:'token',esc:String,result:{ok:true,data},tab:'builder'}),false),w=dom.window,d=w.document,q=s=>d.querySelector(s);
+ const change=(s,v,event='change')=>{const input=q(s);input.value=v;input.dispatchEvent(new w.Event(event,{bubbles:true}))};
+ const select=id=>q('[data-ar-item="'+id+'"] [data-ar-display]').click();
+ return {dom,w,d,q,a,b,x,y,r,locked,change,select};
+}
+test('studio supports filtered selection, safe move targets, undo, redo and review before publish',async()=>{
+ const {dom,q,b,x,y,locked,select,change}=await studioFixture();
+ try{
+  change('[data-st-search]','trade','input');assert.equal(q('[data-ar-item="'+x+'"]').hidden,true);
+  change('[data-st-search]','','input');select(x);
+  assert.equal(q('[data-category] option[value="'+locked+'"]'),null);
+  q('[data-down]').click();assert.equal(q('.ar-row').dataset.arItem,y);
+  change('[data-category]',b);q('[data-move]').click();
+  assert.equal(JSON.parse(q('.ar-save [name=moves]').value)[1][1],b);
+  q('[data-ar-undo]').click();q('[data-ar-redo]').click();
+  q('[data-st-review]').click();assert.equal(q('[data-review-dialog]').open,true);
+  assert.match(q('[data-st-summary]').textContent,/general into Events/);
+  q('[data-review-dialog] [data-st-close]').click();q('[data-ar-reset]').click();
+  assert.equal(q('[data-st-review]').disabled,true);
+  q('[data-ar-redo]').click();assert.equal(q('.ar-row').dataset.arItem,y);
+ }finally{dom.window.close()}
+});
+test('studio protects unfinished names, previews emoji and role colours and preserves create form scope',async()=>{
+ const {dom,q,a,x,y,r,select,change}=await studioFixture();
+ try{
+  select(x);q('[data-st-add]').click();assert.equal(q('.st-channel select[name=parent]').value,a);
+  change('[data-create-kind]','4');assert.equal(q('.st-channel select[name=parent]').value,'');
+  change('[data-create-kind]','role');assert.equal(q('.st-role').hidden,false);assert.equal(q('.st-channel').hidden,true);
+  q('[data-st-create] [data-st-close]').click();
+  q('[data-st-emoji] button').click();select(y);
+  assert.equal(q('[data-ar-inspect]').value,x);assert.match(q('[data-st-preview]').textContent,/💬-general/);
+  q('[data-ar-stage-edit]').click();
+  change('[data-st-type]','role');q('[data-role-list] button').click();
+  assert.equal(q('[data-ar-inspect]').value,r);
+  q('[data-ar-colors] button').click();q('[data-ar-stage-edit]').click();
+  const edits=JSON.parse(q('.ar-save [name=edits]').value);
+  assert.deepEqual(edits[1],['role',r,'Recruit','#d6ae64']);
+  q('[data-st-add]').click();assert.equal(q('[data-st-create]').open,false);
+ }finally{dom.window.close()}
+});
+test('studio keeps the draft and blocks a retry if Discord only confirmed part of the publish',async()=>{
+ const {dom,q,w,x,select}=await studioFixture();
+ try{
+  let calls=0;
+  w.fetch=async()=>{calls++;return {ok:true,headers:{get:()=> 'application/json'},json:async()=>({ok:true,message:'Stopped after one edit.',data:{partial:true}})}};
+  select(x);q('[data-ar-name-input]').value='chat';q('[data-ar-stage-edit]').click();
+  q('[data-st-review]').click();q('.ar-save button').click();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(calls,1);assert.ok(q('[data-locked]'));assert.equal(q('[data-st-review]').disabled,true);
+  assert.match(q('[data-ar-status]').textContent,/Stopped after one edit/);
+  assert.ok(w.sessionStorage.getItem('escapers-builder-draft:123456789012345677'));
+ }finally{dom.window.close()}
+});

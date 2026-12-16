@@ -199,10 +199,39 @@ function renderArrange({d,esc,csrf,form,hidden,builder=false}){
  if(!d.canChannels||!d.layoutFingerprint)return '<section class="card"><h2>Arrange layout unavailable</h2><p>The bot needs Manage Channels and a current layout snapshot.</p></section>';
  const model=JSON.stringify({guild:d.guild,channels:d.channels,roles:d.roles,canChannels:d.canChannels,canRoles:d.canRoles,fingerprint:d.draftFingerprint});
  const modelField=builder?'<textarea data-ar-model hidden aria-hidden="true">'+esc(model)+'</textarea>':'';
- const shortcuts=builder?'<div class="de-builder-shortcuts"><a href="/discord-editor?tab=layout">+ Add channel or category</a><a href="/discord-editor?tab=roles">+ Add role</a><a href="/discord-editor?tab=templates">Choose a template</a><a href="/discord-editor?tab=designs">My designs &amp; backups</a><button type="button" data-ar-mode>Advanced tools</button><div data-ar-advanced hidden><a href="/discord-editor?tab=access">Permissions &amp; role preview</a> <a href="/discord-editor?tab=setup">Setup &amp; health</a> <a href="/discord-controls">Advanced Discord controls</a></div></div>':'';
- const inspector=builder?'<section class="card de-inspector" data-ar-inspector><h2>Item settings</h2><p>Click a channel or category name in the preview, or choose a role.</p><label>Choose item<select data-ar-inspect><option value="">Select a channel or role</option></select></label><div data-ar-fields hidden class="de-form"><label>Name<input data-ar-name-input maxlength="100" required></label><label data-ar-topic-label>Channel topic<textarea data-ar-topic maxlength="1024"></textarea></label><label data-ar-color-label>Role colour<input type="color" data-ar-color value="#d6ac65"></label><div data-ar-colors class="de-preset-buttons"></div><button type="button" data-ar-stage-edit>Add appearance to draft</button><p class="de-note" data-ar-inspector-note></p></div><p data-ar-inspector-status role="status" class="de-note"></p></section>':'';
+ const inspector=builder?'<section class="card de-inspector" data-ar-inspector aria-label="Item settings"><h2 data-st-heading>Edit an item</h2><p data-st-hint>Select a name to edit it. Drag the grip to move it, or use the move buttons. Changes stay in this tab until you publish.</p><label>Choose item<select data-ar-inspect><option value="">Select a channel or role</option></select></label><div data-ar-fields hidden class="de-form"><div data-st-preview></div><label>Name<input data-ar-name-input maxlength="100" required></label><div class="st-actions" data-st-emoji></div><label data-ar-topic-label>Channel topic<textarea data-ar-topic maxlength="1024"></textarea></label><label data-ar-color-label>Role colour<input type="color" data-ar-color value="#d6ac65"></label><div data-ar-colors class="de-preset-buttons"></div><button type="button" data-ar-stage-edit>Save to draft</button><p class="de-note" data-ar-inspector-note></p></div><p data-ar-inspector-status role="status" class="de-note"></p><div class="st-motion" hidden><p data-motion-result role="status"></p><button type="button" data-up>↑ Move up</button><button type="button" data-down>↓ Move down</button><label style="width:100%">Move to category<select data-category></select></label><button type="button" data-move disabled>Move to category</button><small data-move-note></small></div><button type="button" data-mobile-back>Back to layout</button><button type="button" data-mobile-review class="st-gold" hidden>Review changes</button></section>':'';
  const publish=builder?form('editor-publish-draft',hidden('moves','[]')+hidden('edits','[]')+hidden('fingerprint',d.draftFingerprint||'')+hidden('confirm','CONFIRM'),'Publish changes','ar-save'):form('editor-publish-layout',hidden('moves','[]')+hidden('fingerprint',d.layoutFingerprint)+hidden('confirm','CONFIRM'),'Publish changes','ar-save');
- return '<div class="ar-workspace'+(builder?' de-builder-workspace':'')+'">'+modelField+'<section class="card ar-panel"><h2>'+ (builder?'Server builder':'Arrange your server')+'</h2>'+shortcuts+'<p>Drag the grip ⠿ to a highlighted drop location, or tap a grip and then tap a destination. You can also use the dropdowns. Preview multiple moves, then publish them together to Discord. Nothing changes until you save.</p><noscript><p>Enable JavaScript for drag and drop, or use the normal channel editor.</p></noscript><div data-ar-controls hidden><div class="ar-selects"><label>Item to move<select data-ar-source-select><option value="">Choose a channel or category</option></select></label><label>Move to<select data-ar-target-select disabled><option value="">Choose a destination</option></select></label></div><div class="ar-buttons"><button type="button" data-ar-preview disabled>Preview move</button><button type="button" data-ar-undo disabled>Undo</button><button type="button" data-ar-redo disabled>Redo</button><button type="button" data-ar-reset disabled>Discard draft</button></div><p class="ar-status" data-ar-status role="status">Drag a grip or choose an item.</p>' +publish+(builder?'<div class="de-draft-review" data-ar-review aria-live="polite"></div><button type="button" data-ar-backup>Download starting layout</button><button type="button" data-ar-previous-backup hidden>Download last pre-publish backup</button>':'')+'</div><p class="de-note">Arrange up to 30 moves before publishing. Text and voice channels stay in their own sections. Custom-access channels or categories cannot be moved between categories here; their order can still be changed. Roles are not reordered.</p><a href="/discord-editor?tab=layout">Back to channel settings</a></section><div class="ar-board" data-ar-board>'+group(null,ordered.filter(c=>c.type!==4&&!c.parent))+categories.map(cat=>group(cat,ordered.filter(c=>c.parent===cat.id))).join('')+'<div class="ar-zone"'+attrs('','','category','End of categories')+'>Drop category here</div></div>'+inspector+'</div>';
+ if(builder){
+  const board=group(null,ordered.filter(c=>c.type!==4&&!c.parent))+categories.map(cat=>group(cat,ordered.filter(c=>c.parent===cat.id))).join('')+'<div class="ar-zone"'+attrs('','','category','End of categories')+'>Drop category here</div>';
+  const parents='<option value="">No category</option>'+categories.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+(c.overwrites?' · Custom access':'')+'</option>').join('');
+  return `<div class="ar-workspace de-builder-workspace studio">${modelField}
+    <div class="st-bar" data-ar-controls hidden>
+      <div class="st-live"><strong>${esc(d.name)}</strong><span class="ar-status" role="status" data-ar-status></span></div>
+      <div class="st-actions"><button type="button" data-ar-undo disabled>↶ Undo</button><button type="button" data-ar-redo disabled>↷ Redo</button><button type="button" data-ar-reset disabled>Discard draft</button><button class="st-gold" type="button" data-st-review disabled>Review changes</button></div>
+      <dialog data-review-dialog aria-label="Review Discord changes"><h2>Review changes to ${esc(d.name)}</h2><div data-ar-review></div><div data-st-summary></div><p>Publishing updates Discord immediately. Permissions and messages stay unchanged.</p><button type="button" data-ar-backup>Download starting layout</button>${publish}<button type="button" data-st-close>Keep editing</button></dialog>
+    </div>
+    <section class="st-tree"><div class="st-head"><h2>Server layout</h2><button type="button" data-st-add class="st-gold">＋ Create</button></div>
+      <div class="st-filters"><input type="search" aria-label="Search channels, categories and roles" placeholder="Find a channel, category or role" maxlength="100" data-st-search><select data-st-type aria-label="Filter layout"><option value="all">All items</option><option value="text">Text</option><option value="voice">Voice</option><option value="role">Roles</option><option value="edited">Changed</option></select></div>
+      <div class="st-head"><small data-st-count></small><button type="button" data-st-fold>Collapse all</button></div>
+      <p data-st-none hidden>No matches. <button type="button" data-st-clear>Clear filters</button></p>
+      <noscript>Open <a href="/discord-editor?tab=layout">channel settings</a> to edit without JavaScript.</noscript>
+      <div class="ar-board" data-ar-board>${board}</div>
+      <details data-st-roles><summary>Roles (${d.roles.length})</summary><div data-role-list></div></details>
+    </section>
+    <aside class="st-side">
+      ${inspector}
+      <details class="st-options"><summary>Move by destination</summary><div class="ar-selects"><label>Item to move<select data-ar-source-select><option value="">Choose a channel or category</option></select></label><label>Move to<select data-ar-target-select disabled><option value="">Choose a destination</option></select></label></div><button type="button" data-ar-preview disabled>Preview move</button></details>
+      <details class="st-options"><summary>Backups and settings</summary><a href="/discord-editor?tab=designs">Designs and backups</a><a href="/discord-editor?tab=access">Check permissions</a><a href="/discord-editor?tab=setup">Check server setup</a><a href="/discord-editor?tab=builder">Refresh live layout</a><button type="button" data-ar-previous-backup hidden>Download last pre-publish backup</button></details>
+    </aside>
+    <dialog data-st-create aria-label="Create in Discord"><h2>Create in Discord</h2>
+      <label>What would you like to add?<select data-create-kind><option value="0">Text channel</option><option value="2">Voice channel</option><option value="4">Category</option>${d.canRoles?'<option value="role">Role</option>':''}</select></label>
+      ${form('channel-create',hidden('type','0')+'<label>Name<input name="name" required maxlength="100" placeholder="e.g. raid-planning"></label><label>Category<select name="parent">'+parents+'</select></label>','Create in Discord','de-form st-channel')}
+      ${d.canRoles?form('role-create','<label>Role name<input name="name" required maxlength="100"></label><label>Colour<input type="color" name="color" value="#d6ac65"></label>','Create role in Discord','de-form st-role'):''}
+      <p data-create-note></p><button type="button" data-st-close>Cancel</button>
+    </dialog>
+  </div>`;
+ }
+ return '<div class="ar-workspace'+(builder?' de-builder-workspace':'')+'">'+modelField+'<section class="card ar-panel"><h2>'+ (builder?'Server builder':'Arrange your server')+'</h2><p>Drag the grip ⠿ to a highlighted drop location, or tap a grip and then tap a destination. You can also use the dropdowns. Preview multiple moves, then publish them together to Discord. Nothing changes until you save.</p><noscript><p>Enable JavaScript for drag and drop, or use the normal channel editor.</p></noscript><div data-ar-controls hidden><div class="ar-selects"><label>Item to move<select data-ar-source-select><option value="">Choose a channel or category</option></select></label><label>Move to<select data-ar-target-select disabled><option value="">Choose a destination</option></select></label></div><div class="ar-buttons"><button type="button" data-ar-preview disabled>Preview move</button><button type="button" data-ar-undo disabled>Undo</button><button type="button" data-ar-redo disabled>Redo</button><button type="button" data-ar-reset disabled>Discard draft</button></div><p class="ar-status" data-ar-status role="status">Drag a grip or choose an item.</p>' +publish+(builder?'<div class="de-draft-review" data-ar-review aria-live="polite"></div><button type="button" data-ar-backup>Download starting layout</button><button type="button" data-ar-previous-backup hidden>Download last pre-publish backup</button>':'')+'</div><p class="de-note">Arrange up to 30 moves before publishing. Text and voice channels stay in their own sections. Custom-access channels or categories cannot be moved between categories here; their order can still be changed. Roles are not reordered.</p><a href="/discord-editor?tab=layout">Back to channel settings</a></section><div class="ar-board" data-ar-board>'+group(null,ordered.filter(c=>c.type!==4&&!c.parent))+categories.map(cat=>group(cat,ordered.filter(c=>c.parent===cat.id))).join('')+'<div class="ar-zone"'+attrs('','','category','End of categories')+'>Drop category here</div></div>'+inspector+'</div>';
 }
 
 export function renderDiscordEditor({csrf,esc,result,notice,tab='layout',template=''}){
@@ -216,7 +245,59 @@ export function renderDiscordEditor({csrf,esc,result,notice,tab='layout',templat
  const confirm=(label)=>'<label class="de-check"><input type="checkbox" name="confirm" value="CONFIRM" required> '+esc(label)+'</label>';
  const bool=(name,label,value)=>select(name,label,[['0','Off'],['1','On']],value?'1':'0');
  const color=(value)=>/^#[0-9a-f]{6}$/i.test(value||'')?value:'#d6ac65';
- const top=editorCss+'<div class="portal-crumb"><a href="/discord-hub">‹ Discord Server</a></div><div class="de-hero"><div><h1>Discord editor</h1><p>Build a new layout or tidy your current server. No Discord IDs needed.</p></div><a href="/discord-editor?tab=templates">✨ Start with a template</a></div><nav class="de-tabs" aria-label="Discord editor">'+tabs.map(([k,label])=>'<a href="/discord-editor?tab='+k+'"'+(k===tab?' aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav>'+(notice?'<p class="de-status" role="status">'+esc(notice)+'</p>':'');
+ const primary=['builder','layout','roles','templates','messages'];
+ const link=([k,label])=>'<a href="/discord-editor?tab='+k+'"'+(k===tab?' aria-current="page"':'')+'>'+({builder:'Visual builder',layout:'Channels',roles:'Roles',templates:'Templates',messages:'Messages'}[k]||label)+'</a>';
+ const top=editorCss+`<style>
+.st-nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:12px 0 16px}
+.st-nav a,.st-nav summary{display:block;text-decoration:none;padding:9px 13px!important;border-radius:9px;font-size:14px;cursor:pointer;background:#1c1d22;color:#c9c8ce;border:1px solid #383940}
+.st-nav [aria-current=page],.st-nav a:hover,.st-nav summary:hover{color:#f4cc85!important;background:#342b1f!important;border-color:#8d7148!important}
+.st-nav details{position:relative}.st-nav details div{position:absolute;right:0;top:100%;display:grid;gap:4px;padding:8px;background:#111216;border:1px solid #424249;border-radius:12px;z-index:30;width:215px}
+.studio.ar-workspace.de-builder-workspace{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(275px,1fr);gap:16px;align-items:start}
+.studio [hidden]{display:none!important}
+.studio .st-bar,.st-tree,.st-side,.studio dialog{background:#191b20;border:1px solid #35373f;border-radius:14px;padding:16px;min-width:0;color:#f4f3ef}
+.studio .st-bar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 16px;position:sticky;top:64px;z-index:8;box-shadow:0 8px 20px #0003}
+.st-live{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.studio .ar-status{color:#c3c4ce;font-size:13px;margin:0}
+.st-actions,.st-head,.st-motion,.st-filters{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.st-head{justify-content:space-between}.studio h2{margin:0;font-size:18px;overflow-wrap:anywhere}
+body.portal .studio button{margin:0;padding:8px 11px;min-height:36px;border:1px solid #40424b;border-radius:8px;color:#eeeef1;background:#25272e;font-size:13px;cursor:pointer}
+body.portal .studio button:hover:not(:disabled){border-color:#d3b174;background:#37342e}
+body.portal .studio button:disabled{opacity:.42;cursor:default}
+body.portal .studio :is(button.st-gold,button[data-ar-stage-edit],button[type=submit]){background:#ecc480;color:#201707;border-color:#ecc480;font-weight:750}
+body.portal .studio :is(button.st-gold,button[data-ar-stage-edit],button[type=submit]):hover:not(:disabled){background:#ffdb98;color:#17110b}
+.studio :is(input,textarea,select){box-sizing:border-box;min-width:0;max-width:100%;width:100%;border:1px solid #454852;background:#101216;color:#f3f3f6;padding:10px;border-radius:9px;font-size:14px;min-height:42px}
+.studio textarea{min-height:76px;resize:vertical}.st-filters{flex-wrap:nowrap;margin:14px 0 8px}.studio .st-filters select{width:112px;flex:none}
+.studio .ar-board{display:grid;gap:8px;margin-top:8px}
+.studio .ar-group{background:#13151a;padding:6px;border:1px solid #30323a;border-radius:10px}
+.studio .ar-group h3{margin:0;gap:5px;font-size:14px;color:#dfc797}
+.studio .ar-row{background:transparent;border-color:transparent;border-radius:7px;gap:6px;padding:1px 4px;min-height:38px}
+.studio .ar-lane{margin:0;padding:0;gap:0}
+.studio [data-ar-display]{flex:1;cursor:pointer;padding:8px 2px;min-width:0;overflow-wrap:anywhere;outline-offset:1px}
+.studio .ar-row:hover,.studio .ar-group h3:hover,.studio [data-current]>.ar-row,.studio .ar-row[data-current],.studio .ar-group[data-current]>h3{background:#2c303b}
+.studio .ar-row[data-current],.studio .ar-group[data-current]>h3{box-shadow:inset 3px 0 #ecc480}
+.studio .ar-lane-title,.studio .ar-board:not([data-dragging]) .ar-zone,.studio .ar-group[data-folded] .ar-lane{display:none}
+.studio .ar-board[data-dragging] .ar-group .ar-lane{display:grid}
+body.portal .studio .ar-handle,body.portal .studio [data-fold]{padding:2px;width:32px;background:transparent;border-color:transparent;color:#aeafba;font-size:19px}
+.st-side{position:sticky;top:151px;max-height:calc(100dvh - 170px);overflow:auto}
+.studio .de-inspector{position:static;box-shadow:none;padding:0;margin:0;background:transparent;border:none;max-height:none;overflow:visible}
+.studio .de-form,.studio label,.studio .ar-selects{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;font-size:14px}
+.studio .de-form{gap:12px;margin:12px 0}.studio summary{padding:13px 0;font-weight:650;cursor:pointer}.st-options{border-top:1px solid #363840;margin-top:12px}
+.st-options a,.studio [data-role-list] button{display:block;margin:5px 0!important;text-align:left;width:100%;box-sizing:border-box}
+.studio dialog{width:min(460px,90vw);max-height:80dvh;overflow:auto;box-sizing:border-box;padding:22px;overflow-wrap:anywhere}
+.studio dialog::backdrop{background:#08090ccc}.studio dialog h2{margin-bottom:16px}.studio dialog p{font-size:14px;color:#c8c9d1}.studio dialog form{margin:12px 0}
+.studio [data-st-summary] p{border-left:2px solid #d3ae70;padding-left:10px;white-space:pre-wrap}
+.studio [data-st-preview]{padding:12px;background:#111317;border-radius:8px;overflow-wrap:anywhere;white-space:pre-wrap}
+.studio .ar-row[data-ar-edited] [data-ar-display]:after,.studio .ar-group[data-ar-edited]>h3 [data-ar-display]:after{content:" •";color:#e9bc72}
+@media(max-width:1050px){.studio.ar-workspace.de-builder-workspace{grid-template-columns:minmax(0,1fr)}.studio .st-side{position:static;max-height:none;scroll-margin-top:224px}.studio .st-bar{position:static}.st-nav details{position:static}.st-nav details div{position:static;width:auto}.st-nav details[open]{width:100%}.studio .st-tree{padding:11px}.studio .st-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}.studio .ar-row{min-height:44px}.studio [data-ar-display]{padding:12px 2px}.studio .st-tree{scroll-margin-top:80px}.studio .st-side [data-mobile-back]{display:block}}
+@media(min-width:1051px){.studio [data-mobile-back]{display:none}}
+@media(min-width:1051px){.studio [data-mobile-review]{display:none}}
+.studio [data-motion-result]{font-size:13px;color:#c8cbd7;width:100%;margin:4px 0}
+.studio [data-st-emoji] button{padding:4px 8px!important}
+.studio .de-inspector [data-ar-inspector-status]:empty,.st-motion small:empty{display:none}
+.studio .st-side [data-mobile-back]{margin:8px 4px 0 0}
+.studio .st-actions [data-ar-reset]:enabled{color:#f5b5aa}
+.studio .st-actions [data-ar-reset]:focus-visible{outline:2px solid #f5b5aa}
+.studio .st-tree [data-ar-display]:focus-visible{outline:2px solid #ecc480}
+</style>`+'<h1>Discord editor</h1><nav class="st-nav" aria-label="Discord editor">'+tabs.filter(([k])=>primary.includes(k)).map(link).join('')+'<details><summary>'+(primary.includes(tab)?'More tools':tabs.find(([k])=>k===tab)[1])+' ▾</summary><div>'+tabs.filter(([k])=>!primary.includes(k)).map(link).join('')+'</div></details></nav>'+(notice?'<p class="de-status" role="status">'+esc(notice)+'</p>':'');
  const d=result?.ok?result.data:null;
  if(tab==='history')return top+'<section class="card"><h2>Recent Escapers changes</h2><p>Recent matching Discord audit entries, not a complete historical archive. One publish can produce multiple entries.</p>'+(d?((d.entries||[]).map(e=>'<p><strong>'+esc(e.action)+'</strong> · '+esc(new Date(e.at).toLocaleString('en-GB',{timeZone:'Europe/London'}))+' UK<br><small>Requested by configured owner · Target '+esc(e.target||'server')+'</small></p>').join('')||'<p>No matching entries in the recent audit log.</p>'):'<p>'+esc(result?.message||'Audit log unavailable.')+'</p>')+'</section>';
  if(!d)return top+'<section class="card"><h2>Could not load the live server</h2><p>'+esc(result?.message||'Discord control service unavailable. Try again.')+'</p><a href="/discord-editor?tab='+tab+'">Retry</a></section>';
@@ -224,7 +305,7 @@ export function renderDiscordEditor({csrf,esc,result,notice,tab='layout',templat
  const toolbar=(label,expand=false)=>'<div class="de-toolbar" data-de-toolbar hidden><input type="search" placeholder="'+esc(label)+'" aria-label="'+esc(label)+'" maxlength="100">'+(expand?'<button type="button" data-de-expand="1">Expand categories</button><button type="button" data-de-expand="0">Collapse categories</button>':'')+'<p role="status" data-de-count></p></div>';
  const bar=stats+'<p class="de-note">Editing <strong>'+esc(d.name)+'</strong> · Live Discord data · Owner only. <a href="/discord-editor?tab='+tab+(template?'&amp;template='+esc(template):'')+'">Refresh layout</a></p>';
 
- if(tab==='builder')return top+bar+renderArrange({d,esc,csrf,form,hidden,builder:true});
+ if(tab==='builder')return top+renderArrange({d,esc,csrf,form,hidden,builder:true});
  if(tab==='arrange')return top+bar+renderArrange({d,esc,csrf,form,hidden});
  if(tab==='messages'){
   const choices=d.channels.filter(c=>c.type===0).map(c=>[c.id,(d.channels.find(p=>p.id===c.parent)?.name||'Uncategorised')+' / #'+c.name]);
