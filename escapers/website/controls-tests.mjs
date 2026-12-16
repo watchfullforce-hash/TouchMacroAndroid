@@ -696,3 +696,66 @@ test('appearance previews are reversible and saved per account without recolouri
  assert.equal(q('#role').getAttribute('style'),'color:#efbd70');
  dom.window.close();
 });
+test('every member route has its matching feature switch and stays inert when paused',()=>{
+ const tools=JSON.parse(source.match(/const clanExtraRoutes=(.*);/)[1]);
+ const snapshot={generated:Date.now(),schema:1,featureSwitches:1,toolSwitches:Object.fromEntries(Object.values(tools).map(k=>[k,true]))};
+ const rows=featureStatusRows(snapshot,true).filter(r=>tools[r.path]);
+ assert.equal(rows.length,Object.keys(tools).length);
+ const cards=new JSDOM(renderFeatureCards({rows,snapshot,management:true,csrf:'token',esc:String})).window.document;
+ for(const [path,key] of Object.entries(tools)){
+  const form=cards.querySelector('[value="tool-'+key+'"]').form;
+  assert.equal(form.elements.enabled.value,'0');
+  assert.equal(form.closest('article').querySelector('a').pathname||form.closest('article').querySelector('a').getAttribute('href'),path);
+  const dom=memberView(path,{enabled:false});
+  assert.ok(dom.window.document.querySelector('[data-paused]'));
+  assert.equal(dom.window.document.querySelector('[data-member-tool] form'),null);
+  dom.window.close();
+ }
+});
+test('setup filter includes enabled but incomplete features and favourites can be cleared',()=>{
+ const snapshot={generated:Date.now(),schema:1,weekly:{enabled:1}};
+ const dom=make('<select id="feature-status-filter"><option value="all">All</option><option value="setup">Setup</option><option value="favourites">Saved</option></select><button data-clear-features></button>'+renderFeatureCards({rows:featureStatusRows(snapshot),snapshot,esc:String}));
+ const d=dom.window.document,s=d.querySelector('select'),card=d.querySelector('[data-feature-key="Clan:Weekly reports"]');
+ for(const v of ['setup','favourites']){
+  if(v==='favourites')card.querySelector('[data-star]').click();
+  s.value=v;s.dispatchEvent(new dom.window.Event('change'));assert.equal(card.hidden,false);
+ }
+ assert.equal(d.querySelectorAll('article:not([hidden])').length,1);
+ d.querySelector('[data-clear-features]').click();assert.equal(s.value,'all');
+ assert.equal(card.querySelector('[data-star]').getAttribute('aria-pressed'),'true');
+ dom.window.close();
+});
+test('event capacity, leave, personal filters and calendar escaping',()=>{
+ const item={title:'Raid, tonight',name:'Team',body:'Details',due:Date.now()+86400000,status:'open',capacity:2,count:2};
+ const dom=memberView('/raid-teams',{items:[{...item,id:1},{...item,id:2,mine:1},{...item,id:3,count:0}]});
+ const d=dom.window.document,rows=d.querySelectorAll('article');
+ assert.equal(rows[0].querySelector('[value=clan-join]'),null);
+ assert.ok(rows[1].querySelector('[value=clan-leave]'));
+ assert.ok(rows[2].querySelector('[value=clan-join]'));
+ assert.ok(decodeURIComponent(rows[0].querySelector('[download]').href).includes('SUMMARY:Raid\\, tonight'));
+ const filter=d.querySelector('[data-board-filter]');
+ for(const [v,index] of [['mine',1],['available',2]]){
+  filter.value=v;filter.dispatchEvent(new dom.window.Event('change'));
+  assert.deepEqual([...rows].filter(r=>!r.hidden),[rows[index]]);
+ }
+ dom.window.close();
+});
+test('local planner examples and round-robin byes',()=>{
+ for(const [path,answers] of [
+  ['/pvm-planner',[/294 kills/,/13 trips/,/2,600,000 GP/]],
+  ['/skill-planner',[/142,858 XP/,/7 training days/,/2,000,000 GP/]],
+  ['/kill-counts',[/200 kills left/]],['/boss-records',[/10 seconds faster/]],
+  ['/game-nights',[/Round 3/]],['/tournaments',[/Round 3/]],['/game-votes',[/Mario/]],['/suggestions',[/Mario/]]
+ ]){
+  const dom=memberView(path,{items:[{title:'Mario',status:'open',id:1,body:'Idea'}]});
+  const tools=[...dom.window.document.querySelectorAll('[data-member-tool]>details')].filter(t=>t.querySelector('output'));
+  assert.equal(tools.length,answers.length,path);
+  tools.forEach((panel,i)=>{
+   const names=panel.querySelector('textarea');if(names)names.value='A,B,C';
+   panel.querySelector('button').click();const result=panel.querySelector('output').textContent;
+   assert.match(result,answers[i]);
+   if(names){assert.equal(result.match(/rests/g).length,3);assert.equal(result.match(/ vs /g).length,3)}
+  });
+  dom.window.close();
+ }
+});
