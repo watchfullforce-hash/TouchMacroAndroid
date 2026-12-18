@@ -702,10 +702,28 @@ function bingoClient(){
   q('[data-clear]').onclick=()=>{search.value='';if(filter)filter.value='all';render();search.focus()};
   render();
  }
- for(const [selector,target] of [['[data-rank]','#rankings'],['[data-switch]','#other-teams details'],['[data-rules]','#rules details']]){
-  const link=q(selector);if(link)link.onclick=()=>{q(target).open=true};
+ let observer;
+ if(board){
+  const tabs=q('.b-view-tabs'),sides=all('.b-side'),buttons=all('.b-view-tabs button');
+  const display=(panel,open)=>{
+   panel.open=open;
+   buttons.find(btn=>btn.getAttribute('aria-controls')===panel.id).setAttribute('aria-expanded',String(open));
+  };
+  for(const btn of buttons)btn.onclick=()=>{
+   const active=btn.getAttribute('aria-controls');
+   for(const side of sides)display(side,side.id===active&&!side.open);
+  };
+  let compact;
+  const resize=()=>{
+   const narrow=root.clientWidth<=960;
+   if(narrow===compact)return;
+   compact=narrow;tabs.hidden=!narrow;board.toggleAttribute('data-compact',narrow);
+   for(const side of sides)display(side,!narrow);
+  };
+  resize();
+  if(window.ResizeObserver){observer=new ResizeObserver(()=>requestAnimationFrame(resize));observer.observe(root)}
  }
- for(const img of all('.b-tile img')){
+ for(const img of all('.b-tile img,.b-activity img')){
   img.onerror=()=>{img.style.visibility='hidden'};
   if(img.complete&&!img.naturalWidth)img.onerror();
  }
@@ -812,7 +830,7 @@ function bingoClient(){
   const tell=text=>{const note=q('[data-bingo-message]');note.textContent=text;note.className='b-feedback';board.prepend(note)};
   const load=async(form=null)=>{
    if(busy){if(form)tell('Please wait for the board to finish updating, then try again.');return}
-   if(!form&&(document.hidden||q('input[type=file]')||q('details[open]')||root.contains(document.activeElement)&&document.activeElement!==auto))return;
+   if(!form&&(document.hidden||q('input[type=file]')||q('[data-show]')===document.activeElement))return;
    busy=true;
    const data=form?new URLSearchParams(new FormData(form)):null;
    const tile=form?.closest('[data-state]'),offset=tile?.getBoundingClientRect().top;
@@ -822,15 +840,25 @@ function bingoClient(){
     const next=new DOMParser().parseFromString(await r.text(),'text/html'),updated=next.querySelector('[data-live-board]');
     if(!updated||!r.ok||updated.dataset.event!==board.dataset.event)throw Error();
     if(!form&&updated.dataset.version===board.dataset.version){auto.textContent='Checked at '+new Date().toLocaleTimeString();return}
-    if(!form&&(q('details[open]')||q('input[type=file]')||root.contains(document.activeElement)&&document.activeElement!==auto))return;
+    if(!form&&(q('input[type=file]')||q('[data-show]')===document.activeElement))return;
     const nextRoot=updated.closest('.b-wrap');
     const find=q('[data-find]').value,filter=q('[data-show]').value;
+    const cursor=!form&&q('[data-find]')===document.activeElement?[q('[data-find]').selectionStart,q('[data-find]').selectionEnd]:null;
+    const panels=all('.b-side,#rules').map(el=>[el.id,el.open,el.scrollTop]);
+    const newsY=q('.b-news').scrollTop;
+    observer?.disconnect();
     clearInterval(timer);for(const clock of clocks)clearInterval(clock);
     root.replaceWith(nextRoot);
     if(form)history.replaceState(null,'',r.url);
     bingoClient();
+    for(const [id,open,y] of panels){
+     const panel=nextRoot.querySelector('#'+id);panel.open=open;panel.scrollTop=y;
+     nextRoot.querySelector('[aria-controls="'+id+'"]')?.setAttribute('aria-expanded',String(open));
+    }
+    nextRoot.querySelector('.b-news').scrollTop=newsY;
     const search=nextRoot.querySelector('[data-find]'),select=nextRoot.querySelector('[data-show]');
     search.value=find;select.value=filter;search.dispatchEvent(new Event('input'));
+    if(cursor){search.focus({preventScroll:true});search.setSelectionRange(...cursor)}
     const feedback=nextRoot.querySelector('.b-feedback');
     if(tile){
      const updatedTile=nextRoot.querySelector('[data-pos="'+tile.dataset.pos+'"]');
@@ -850,13 +878,13 @@ function bingoClient(){
    if(!['bingo-claim','bingo-undo','bingo-join'].includes(ev.target.elements.namedItem('action')?.value))return;
    ev.preventDefault();ev.stopImmediatePropagation();if(ev.target.hasAttribute('data-winning')&&!confirm('This drop wins the event and closes the board. Confirm your drop?'))return;load(ev.target);
   },true);
-  auto.onclick=()=>{if(q('input[type=file]')||q('details[open]')){auto.textContent='Close open sections or finish your upload first';return}load()};
-  const timer=setInterval(()=>load(),60000);
+  auto.onclick=()=>{if(q('input[type=file]')){auto.textContent='Finish your upload first';return}load()};
+  const timer=setInterval(()=>load(),30000);
  }
 
 }
 
-const portalAssetVersions={'/bingo-tools.js':'bingo3',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"fac337d2ee86de1f42e9","/portal-nav.js":"e84bf3e7328218cc9c61"};
+const portalAssetVersions={'/bingo-tools.js':'bingo4',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"fac337d2ee86de1f42e9","/portal-nav.js":"e84bf3e7328218cc9c61"};
 const portalAssetUrl=path=>path+'?v='+portalAssetVersions[path];
 function servePortalAsset(req,res,url){
  const path=url.pathname;if(!Object.hasOwn(portalAssetVersions,path))return false;

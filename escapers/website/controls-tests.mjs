@@ -796,3 +796,18 @@ test('Bingo member tools filter by boss, keep team boundaries and flag a winning
   assert.match(spectator.body.textContent,/Back to my team/);
  }finally{w.close()}
 });
+test('Bingo standings use team indices after sorting and show players, scores and recent items',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const teams=['A','B','C'].map((name,index)=>({index,name,color:'#efbd70',members:index===1?[{id:'player',name:'Discord name',rsn:'Clan RSN',drops:1,points:5}]:[],points:index===1?5:0,completed:index===1?1:0}));
+ const e={id:'a'.repeat(24),created:1,title:'Weekend',size:3,status:'live',tiles:Array.from({length:9},(_,i)=>({name:'Item '+i,source:'Boss',points:5})),teams,claims:teams.map(()=>Array(9).fill(null))};
+ e.claims[1][0]={member:'player',at:1};
+ const view=(owner,step='')=>new JSDOM(renderBingo({payload:{data:{owner,event:e,standings:[teams[1],teams[0],teams[2]],actor:'player',myTeam:1}},csrf:'test',esc:String,url:new URL('https://example.test/bingo?step='+step)})).window.document;
+ const d=view(false);
+ assert.equal(d.querySelectorAll('#rankings .b-rank').length,3);
+ assert.ok(d.querySelector('#rankings a').getAttribute('href').endsWith('&team=1'));
+ assert.equal(d.querySelector('#rankings td').textContent,'Clan RSN');
+ assert.match(d.querySelector('#activity').textContent,/Item 0Clan RSN/);
+ assert.ok(d.querySelector('#activity img'));assert.ok(d.querySelector('.b-stage .b-grid'));
+ assert.equal(d.querySelector('[value=bingo-teams]'),null);
+ assert.ok(view(true,'teams').querySelector('[value=bingo-teams]'));
+});
