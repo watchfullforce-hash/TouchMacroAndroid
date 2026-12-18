@@ -669,12 +669,83 @@ function themeStyles(css){
 function bingoClient(){
  const root=document.querySelector('.b-wrap');if(!root)return;
  const q=s=>root.querySelector(s);
+ const all=sel=>[...root.querySelectorAll(sel)];
+ const board=q('[data-live-board]'),tools=q('[data-tools]');
+ if(q('[data-copy]')){
+  const btn=q('[data-copy]'),link=q('input[name=share]');btn.hidden=false;
+  btn.onclick=async()=>{try{await navigator.clipboard.writeText(link.value);btn.textContent='Link copied ✓'}catch{link.select();btn.textContent='Select Copy on your device'}};
+ }
+ if(tools){
+  tools.hidden=false;
+  const grid=q('.b-grid'),search=q('[data-find]'),filter=q('[data-show]'),layout=q('[data-layout]'),tiles=all('.b-grid .b-tile');
+  const pref='escapers.bingo.view.'+document.documentElement.dataset.preference;
+  let view=window.matchMedia?.('(max-width:650px)').matches?'list':'grid';
+  try{view=localStorage.getItem(pref)||view}catch{}
+  const render=()=>{
+   const term=search.value.toLowerCase().trim();
+   const list=view==='list'||term!==''||filter?.value&&filter.value!=='all';
+   grid.classList.toggle('list',!!list);
+   layout.textContent=list?'Grid view':'List view';
+   let count=0;
+   for(const tile of tiles){
+    const state=filter?.value||'all';
+    tile.hidden=!(state==='all'||tile.dataset.state===state||state==='mine'&&tile.hasAttribute('data-mine'))||!tile.dataset.search.toLowerCase().includes(term);
+    if(!tile.hidden)count++;
+   }
+   q('[data-none]').hidden=!!count;
+  };
+  search.oninput=render;if(filter)filter.onchange=render;
+  layout.onclick=()=>{
+   view=grid.classList.contains('list')?'grid':'list';search.value='';if(filter)filter.value='all';
+   try{localStorage.setItem(pref,view)}catch{}render();
+  };
+  q('[data-clear]').onclick=()=>{search.value='';if(filter)filter.value='all';render();search.focus()};
+  render();
+ }
+ for(const [selector,target] of [['[data-rank]','#rankings'],['[data-switch]','#other-teams details'],['[data-rules]','#rules details']]){
+  const link=q(selector);if(link)link.onclick=()=>{q(target).open=true};
+ }
+ for(const img of all('.b-tile img')){
+  img.onerror=()=>{img.style.visibility='hidden'};
+  if(img.complete&&!img.naturalWidth)img.onerror();
+ }
+ const dirty=new Set();
+ for(const form of all('form[method=post]')){
+  const action=form.elements.namedItem('action')?.value;
+  if(['bingo-access','bingo-rules','bingo-team','bingo-tile','bingo-assign','bingo-configure','bingo-teams','bingo-title'].includes(action)){
+   form.addEventListener('input',()=>dirty.add(form));
+   form.addEventListener('change',()=>dirty.add(form));
+  }
+ }
+ root.addEventListener('submit',e=>{
+  const f=e.target;
+  if([...dirty].some(x=>x!==f)){e.preventDefault();e.stopImmediatePropagation();const first=[...dirty].find(x=>x!==f);for(let parent=first;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;
+   if(confirm('There are unsaved changes in another section. Continue and discard those changes?')){dirty.clear();f.requestSubmit()}else first.scrollIntoView({block:'center'});return}
+  const act=f.elements.namedItem('action')?.value;
+  if(act==='bingo-configure'&&!confirm('Replace every tile in this draft with a new random board?')){e.preventDefault();e.stopImmediatePropagation();return}
+  dirty.clear();
+ },true);
+ root.addEventListener('click',e=>{if(e.target.closest('a[href]')&&dirty.size&&!confirm('Leave without saving your changes?'))e.preventDefault()});
+ if(q('[data-board-link]'))q('[data-board-link]').onclick=()=>{q('[data-board-link]').closest('details').open=true};
+ const roster=q('select[name=member]'),memberSearch=q('input[name=q]');
+ if(roster&&memberSearch&&q('[data-local-roster]')){
+  const options=[...roster.options],info=q('[data-local-roster]');
+  memberSearch.form.querySelector('button').hidden=true;
+  memberSearch.form.onsubmit=event=>{event.preventDefault();roster.focus()};
+  memberSearch.addEventListener('input',()=>{
+   const term=memberSearch.value.trim().toLowerCase();
+   const matches=options.slice(1).filter(o=>o.text.toLowerCase().includes(term)||o.value===term);
+   roster.replaceChildren(options[0],...matches);roster.value=matches.length===1?matches[0].value:'';
+   info.textContent=matches.length===1?'1 match selected':matches.length+' matches';
+  });
+ }
+ const clocks=[];
  for(const el of root.querySelectorAll('[data-bingo-time]')){
   const ms=Number(el.dataset.bingoTime),label=el.textContent.split(' · ')[0];
   const tick=()=>{
    const n=Math.ceil((ms-Date.now())/1000);
    el.textContent=label+' · '+new Date(ms).toLocaleString()+' · '+(n>0?Math.floor(n/86400)+'d '+Math.floor(n/3600)%24+'h '+Math.floor(n/60)%60+'m '+n%60+'s':'Refresh board');
-  };tick();setInterval(tick,1000);
+  };tick();clocks.push(setInterval(tick,1000));
  }
  const swap=q('[data-swap] form');
  if(swap){
@@ -738,22 +809,54 @@ function bingoClient(){
  const auto=q('[data-bingo-refresh]');
  if(auto){
   let busy=false;
-  const refresh=async()=>{
-   if(busy||document.hidden||root.querySelector('details[open],input[type=file]:valid')||root.contains(document.activeElement)&&document.activeElement!==auto)return;
+  const tell=text=>{const note=q('[data-bingo-message]');note.textContent=text;note.className='b-feedback';board.prepend(note)};
+  const load=async(form=null)=>{
+   if(busy){if(form)tell('Please wait for the board to finish updating, then try again.');return}
+   if(!form&&(document.hidden||q('input[type=file]')||q('details[open]')||root.contains(document.activeElement)&&document.activeElement!==auto))return;
    busy=true;
+   const data=form?new URLSearchParams(new FormData(form)):null;
+   const tile=form?.closest('[data-state]'),offset=tile?.getBoundingClientRect().top;
+   if(form){form.setAttribute('aria-busy','true');form.querySelector('button').disabled=true}
    try{
-    const r=await fetch(location.href,{cache:'no-store'}),next=new DOMParser().parseFromString(await r.text(),'text/html');
-    const board=next.querySelector('[data-live-board]');
-    if(!board||!r.ok)throw Error();
-    if(q('[data-live-board]').dataset.version!==board.dataset.version){location.reload();return}
-    auto.textContent='Up to date · '+new Date().toLocaleTimeString();
-   }catch{auto.textContent='Refresh unavailable · retry'}finally{busy=false}
+    const r=await fetch(form?'/bingo':location.href,form?{method:'POST',body:data}:{cache:'no-store'});
+    const next=new DOMParser().parseFromString(await r.text(),'text/html'),updated=next.querySelector('[data-live-board]');
+    if(!updated||!r.ok||updated.dataset.event!==board.dataset.event)throw Error();
+    if(!form&&updated.dataset.version===board.dataset.version){auto.textContent='Checked at '+new Date().toLocaleTimeString();return}
+    if(!form&&(q('details[open]')||q('input[type=file]')||root.contains(document.activeElement)&&document.activeElement!==auto))return;
+    const nextRoot=updated.closest('.b-wrap');
+    const find=q('[data-find]').value,filter=q('[data-show]').value;
+    clearInterval(timer);for(const clock of clocks)clearInterval(clock);
+    root.replaceWith(nextRoot);
+    if(form)history.replaceState(null,'',r.url);
+    bingoClient();
+    const search=nextRoot.querySelector('[data-find]'),select=nextRoot.querySelector('[data-show]');
+    search.value=find;select.value=filter;search.dispatchEvent(new Event('input'));
+    const feedback=nextRoot.querySelector('.b-feedback');
+    if(tile){
+     const updatedTile=nextRoot.querySelector('[data-pos="'+tile.dataset.pos+'"]');
+     if(updatedTile&&!updatedTile.hidden){
+      if(feedback)updatedTile.after(feedback);
+      if(feedback){feedback.classList.add('b-toast');setTimeout(()=>feedback.remove(),4500)}
+      window.scrollBy(0,updatedTile.getBoundingClientRect().top-offset);
+      updatedTile.querySelector('button')?.focus({preventScroll:true});
+     }else nextRoot.scrollIntoView({block:'start'});
+    }else if(form)nextRoot.scrollIntoView({block:'start'});
+   }catch{
+    if(form){tell('Could not confirm the change. Refresh the board before trying again.');root.scrollIntoView({block:'start'})}
+    else auto.textContent='Refresh unavailable · try again';
+   }finally{busy=false}
   };
-  auto.onclick=refresh;setInterval(refresh,60000);
+  root.addEventListener('submit',ev=>{
+   if(!['bingo-claim','bingo-undo','bingo-join'].includes(ev.target.elements.namedItem('action')?.value))return;
+   ev.preventDefault();ev.stopImmediatePropagation();if(ev.target.hasAttribute('data-winning')&&!confirm('This drop wins the event and closes the board. Confirm your drop?'))return;load(ev.target);
+  },true);
+  auto.onclick=()=>{if(q('input[type=file]')||q('details[open]')){auto.textContent='Close open sections or finish your upload first';return}load()};
+  const timer=setInterval(()=>load(),60000);
  }
+
 }
 
-const portalAssetVersions={'/bingo-tools.js':'bingo2',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"fac337d2ee86de1f42e9","/portal-nav.js":"e84bf3e7328218cc9c61"};
+const portalAssetVersions={'/bingo-tools.js':'bingo3',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"fac337d2ee86de1f42e9","/portal-nav.js":"e84bf3e7328218cc9c61"};
 const portalAssetUrl=path=>path+'?v='+portalAssetVersions[path];
 function servePortalAsset(req,res,url){
  const path=url.pathname;if(!Object.hasOwn(portalAssetVersions,path))return false;
@@ -795,7 +898,7 @@ function page(res, content, status=200) {
   footer{margin-top:35px;color:#818592;font-size:13px}
   </style></head>
   <body class="portal${res.portal?.admin?' has-sidebar':''}"><a class="portal-skip" href="#portal-main">Skip to content</a>${portalHeader(res.portal)}${portalSidebar(res.portal)}${portalMemberNav(res.portal)}
-  <main id="portal-main" tabindex="-1">${res.portal?.path==='/discord-editor'?'':portalModeBar(res.portal,status)+portalHelp(res.portal,status)}${res.portal?.path==='/settings'?'<button type="button" data-appearance>Appearance</button>':''}${content}<footer>Escapers · Clan management</footer></main>${themed?appearanceDialog():''}${portalMobileNav(res.portal)}<link rel="stylesheet" href="${portalAssetUrl('/portal.css')}">${res.portal?.admin?'<script src="'+portalAssetUrl('/portal-nav.js')+'" defer></script><script src="'+portalAssetUrl('/portal-controls.js')+'" defer></script>':['/my-profile','/staff-workspace'].includes(res.portal?.path)?'<script src="'+portalAssetUrl('/portal-controls.js')+'" defer></script>':''}
+  <main id="portal-main" tabindex="-1">${['/discord-editor','/bingo'].includes(res.portal?.path)?'':portalModeBar(res.portal,status)+portalHelp(res.portal,status)}${res.portal?.path==='/settings'?'<button type="button" data-appearance>Appearance</button>':''}${content}<footer>Escapers · Clan management</footer></main>${themed?appearanceDialog():''}${portalMobileNav(res.portal)}<link rel="stylesheet" href="${portalAssetUrl('/portal.css')}">${res.portal?.admin?'<script src="'+portalAssetUrl('/portal-nav.js')+'" defer></script><script src="'+portalAssetUrl('/portal-controls.js')+'" defer></script>':['/my-profile','/staff-workspace'].includes(res.portal?.path)?'<script src="'+portalAssetUrl('/portal-controls.js')+'" defer></script>':''}
   </body></html>`);
 }
 

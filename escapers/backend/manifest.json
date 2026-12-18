@@ -1,13 +1,13 @@
 {
-  "version": "0.1.58",
+  "version": "0.1.59",
   "files": {
     "server.mjs": {
-      "size": 233701,
-      "sha256": "b1a8479ef51c339f045564e08483fccf895d400238d0ec23971247a3bc47840e"
+      "size": 240246,
+      "sha256": "9cda623eb47b5352ac7e73430318d83d0888205538ec0afc03874e8285b610af"
     },
     "server-controls.mjs": {
-      "size": 110841,
-      "sha256": "e390dd44371613f81bf0bbc7f28fc4bddcc3759c7737e3fc8c90ed09ba74379d"
+      "size": 120991,
+      "sha256": "bdc95c9a02ef48683cf295a3e1de296c22f65c447219a9647eec02e1f0d17cb7"
     },
     "server-inventory.mjs": {
       "sha256": "b72ebdea9e0a3eae1ed11c2168a78d3dfe6ae6b1d7055530a734a1cedbb73da2",

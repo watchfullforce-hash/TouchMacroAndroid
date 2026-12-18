@@ -774,3 +774,25 @@ test('Bingo competition controls stay separate from player proof and join action
  assert.ok(view(true,'step=manage').querySelector('[value=bingo-review]'));
  assert.equal(view(false,'step=manage',0).querySelector('[value=bingo-review]'),null);
 });
+test('Bingo member tools filter by boss, keep team boundaries and flag a winning claim',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const e={id:'a'.repeat(24),created:1,title:'Friday',size:3,status:'live',tiles:Array.from({length:9},(_,i)=>({name:'Item '+i,source:'Boss '+i,points:1})),teams:['A','B'].map(name=>({name,color:'#efbd70',members:[]})),claims:[Array(9).fill(null),Array(9).fill(null)],rules:{win:'line'}};
+ e.claims[0][0]={member:'1',at:1};e.claims[0][1]={member:'2',at:2};
+ const view=team=>renderBingo({payload:{data:{owner:false,event:e,standings:[],actor:'1',myTeam:0}},csrf:'test',esc:String,url:new URL('https://example.test/bingo?team='+team)});
+ const dom=new JSDOM(view(0),{runScripts:'outside-only',url:'https://example.test/bingo'});
+ const w=dom.window,d=w.document,q=s=>d.querySelector(s);
+ let js;servePortalAsset({headers:{}},{writeHead(){},end(v){js=v}},new URL('https://example.test/bingo-tools.js'));
+ try{
+  w.eval(js);
+  assert.equal(q('[data-winning] [name=tile]').value,'2');
+  q('[data-find]').value='boss 3';q('[data-find]').dispatchEvent(new w.Event('input'));
+  assert.equal(d.querySelectorAll('[data-pos]:not([hidden])').length,1);
+  assert.equal(q('[data-pos="3"]').hidden,false);
+  q('[data-clear]').click();q('[data-show]').value='mine';q('[data-show]').dispatchEvent(new w.Event('change'));
+  assert.equal(d.querySelectorAll('[data-pos]:not([hidden])').length,1);
+  assert.equal(q('[data-pos="0"]').hidden,false);
+  const spectator=new JSDOM(view(1)).window.document;
+  assert.equal(spectator.querySelector('[value=bingo-claim]'),null);
+  assert.match(spectator.body.textContent,/Back to my team/);
+ }finally{w.close()}
+});
