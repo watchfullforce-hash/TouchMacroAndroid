@@ -845,7 +845,7 @@ test('studio inline rename, group edits and category shortcuts stay local until 
   q('[aria-label="Add channel to Lobby"]').click();
   assert.equal(q('.st-channel [name=parent]').value,a);
   q('[data-st-create] [data-st-close]').click();
-  const multi=[...d.querySelectorAll('button')].find(el=>el.textContent==='Select');
+  const multi=[...d.querySelectorAll('button')].find(el=>el.textContent==='Select multiple');
   multi.click();for(const id of [x,y])row(id).querySelector('[data-multi-row]').click();
   q('.st-batch select').value=b;q('.st-batch button').click();
   for(const id of [x,y])assert.equal(row(id).closest('[data-ar-category]').dataset.arCategory,b);
@@ -856,5 +856,45 @@ test('studio inline rename, group edits and category shortcuts stay local until 
   row(x).querySelector('[data-st-more]').click();
   assert.equal(q('.st-connect [name=channel]').value,x);
   assert.ok(q('[data-menu]').hasAttribute('open'));
+ }finally{dom.window.close()}
+});
+
+test('guided creation requires review and preserves the category and name when going back',async()=>{
+ const {dom,w,q,a}=await studioFixture();
+ try{
+  q('[aria-label="Add channel to Lobby"]').click();
+  assert.equal(q('[data-choices]').hidden,false);
+  q('[data-choices] [data-kind="2"]').click();
+  const f=q('.st-channel'),input=f.elements.namedItem('name');
+  input.value='Raid lounge';
+  assert.equal(f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true})),false);
+  assert.equal(q('[data-create-check]').hidden,false);
+  assert.match(q('[data-create-summary]').textContent,/Voice channelRaid lounge.*Lobby/);
+  q('[data-create-back]').click();
+  assert.equal(f.elements.parent.value,a);
+  assert.equal(input.value,'Raid lounge');
+  assert.equal(f.elements.namedItem('type').value,'2');
+  assert.equal(q('[data-create-check]').hidden,true);
+  q('[data-st-create] [data-st-close]').click();
+  q('[data-st-add]').click();
+  assert.equal(input.value,'');
+  assert.equal(q('[data-create-check]').hidden,true);
+ }finally{dom.window.close()}
+});
+test('quick guide opens move controls and protects an unfinished rename',async()=>{
+ const {dom,q,x,select,change}=await studioFixture();
+ try{
+  q('[data-guide-toggle]').click();q('[data-task=move]').click();
+  assert.equal(q('[data-guide-toggle]').getAttribute('aria-expanded'),'false');
+  select(x);
+  assert.ok(q('.st-motion').closest('details').open);
+  change('[data-ar-name-input]','lobby-chat','input');
+  q('[data-down]').click();
+  assert.equal(q('[data-ar-name-input]').value,'lobby-chat');
+  assert.equal(q('.ar-save [name=moves]').value,'[]');
+  q('[data-ar-stage-edit]').click();q('[data-down]').click();
+  assert.equal(JSON.parse(q('.ar-save [name=moves]').value).length,1);
+  q('[data-st-review]').click();
+  assert.match(q('[data-st-summary]').textContent,/lobby-chat/);
  }finally{dom.window.close()}
 });
