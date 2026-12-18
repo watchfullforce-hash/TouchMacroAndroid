@@ -826,18 +826,25 @@ function bingoClient(){
  }
  const auto=q('[data-bingo-refresh]');
  if(auto){
-  let busy=false;
+  let busy=false,reading=false,epoch=0;
   const tell=text=>{const note=q('[data-bingo-message]');note.textContent=text;note.className='b-feedback';board.prepend(note)};
   const load=async(form=null)=>{
    if(busy){if(form)tell('Please wait for the board to finish updating, then try again.');return}
-   if(!form&&(document.hidden||q('input[type=file]')||q('[data-show]')===document.activeElement))return;
-   busy=true;
+   if(!form&&(reading||document.hidden||q('input[type=file]')||q('[data-show]')===document.activeElement))return;
+   if(form){busy=true;epoch++}else reading=true;
+   const ticket=epoch;
    const data=form?new URLSearchParams(new FormData(form)):null;
    const tile=form?.closest('[data-state]'),offset=tile?.getBoundingClientRect().top;
-   if(form){form.setAttribute('aria-busy','true');form.querySelector('button').disabled=true}
+   const button=form?.querySelector('button'),label=button?.querySelector('small:last-child')||button,original=label?.textContent;
+   if(form){
+    form.setAttribute('aria-busy','true');button.disabled=true;
+    label.textContent=data.get('action')==='bingo-undo'?'Removing…':'Saving…';
+   }
    try{
-    const r=await fetch(form?'/bingo':location.href,form?{method:'POST',body:data}:{cache:'no-store'});
-    const next=new DOMParser().parseFromString(await r.text(),'text/html'),updated=next.querySelector('[data-live-board]');
+    const r=await fetch(form?'/bingo':location.href,form?{method:'POST',headers:{'X-Bingo-Inline':'1'},body:data}:{cache:'no-store'});
+    const html=await r.text();
+    if(ticket!==epoch||!root.isConnected)return;
+    const next=new DOMParser().parseFromString(html,'text/html'),updated=next.querySelector('[data-live-board]');
     if(!updated||!r.ok||updated.dataset.event!==board.dataset.event)throw Error();
     if(!form&&updated.dataset.version===board.dataset.version){auto.textContent='Checked at '+new Date().toLocaleTimeString();return}
     if(!form&&(q('input[type=file]')||q('[data-show]')===document.activeElement))return;
@@ -849,7 +856,7 @@ function bingoClient(){
     observer?.disconnect();
     clearInterval(timer);for(const clock of clocks)clearInterval(clock);
     root.replaceWith(nextRoot);
-    if(form)history.replaceState(null,'',r.url);
+    if(form)history.replaceState(null,'','/bingo?event='+board.dataset.event);
     bingoClient();
     for(const [id,open,y] of panels){
      const panel=nextRoot.querySelector('#'+id);panel.open=open;panel.scrollTop=y;
@@ -871,8 +878,12 @@ function bingoClient(){
     }else if(form)nextRoot.scrollIntoView({block:'start'});
    }catch{
     if(form){tell('Could not confirm the change. Refresh the board before trying again.');root.scrollIntoView({block:'start'})}
-    else auto.textContent='Refresh unavailable · try again';
-   }finally{busy=false}
+    else if(ticket===epoch)auto.textContent='Refresh unavailable · try again';
+   }finally{
+    if(form){
+     busy=false;form.removeAttribute('aria-busy');button.disabled=false;label.textContent=original;
+    }else reading=false;
+   }
   };
   root.addEventListener('submit',ev=>{
    if(!['bingo-claim','bingo-undo','bingo-join'].includes(ev.target.elements.namedItem('action')?.value))return;
@@ -884,7 +895,7 @@ function bingoClient(){
 
 }
 
-const portalAssetVersions={'/bingo-tools.js':'bingo4',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"fac337d2ee86de1f42e9","/portal-nav.js":"e84bf3e7328218cc9c61"};
+const portalAssetVersions={'/bingo-tools.js':'bingo5',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"fac337d2ee86de1f42e9","/portal-nav.js":"e84bf3e7328218cc9c61"};
 const portalAssetUrl=path=>path+'?v='+portalAssetVersions[path];
 function servePortalAsset(req,res,url){
  const path=url.pathname;if(!Object.hasOwn(portalAssetVersions,path))return false;
@@ -1264,7 +1275,15 @@ const server = http.createServer(async (req,res) => {
           }
         }
         let result;
+        const inline=req.headers['x-bingo-inline']==='1'&&bingoPlayerWrites.has(action);
+        if(inline)fields.quick='1';
         try{result=await sendBingo(session.token,action,fields)}catch{result={ok:false,message:'Could not confirm change. Refresh before retrying.'}}
+        if(inline&&result.ok&&result.data?.view){
+          const boardUrl=new URL('/bingo?event='+result.data.view.event.id,origin);
+          const html=renderBingo({payload:{data:result.data.view,message:result.message},esc,csrf:session.csrf,notice:result.message,url:boardUrl,guild:guildId});
+          res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+          return res.end(html);
+        }
         session.bingoNotice=result.message;
         const event=result.ok&&action==='bingo-delete'?'':result.data?.event||fields.event;
         let step=['teams','board','send','manage','delete'].includes(returnStep)?returnStep:'';
