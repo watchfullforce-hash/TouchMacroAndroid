@@ -66,8 +66,8 @@ test('custom template selection creates only selected items and requires a new p
  assert.equal(f.channels.length,2);assert.equal(f.channels[1].parent_id,f.channels[0].id);
  assert.equal(f.roles.length,3);
 });
-test('editor offers eight presets and a progressive selection interface',async()=>{
- assert.equal(editorTemplates.length,11);assert.deepEqual(editorTemplates,displayed);
+test('editor offers eighteen presets and a progressive selection interface',async()=>{
+ assert.equal(editorTemplates.length,18);assert.deepEqual(editorTemplates,displayed);
  const f=fixture(),r=await f.run('editor-read',{template:'events'}),page=renderDiscordEditor({csrf:'token',esc,result:{ok:true,data:r.data},tab:'templates',template:'events'});
  assert.match(page,/CUSTOMISE YOUR TEMPLATE/);assert.match(page,/data-de-choice="0"/);assert.match(page,/Clear selection/);
  assert.match(page,/Clan Recruitment/);assert.match(page,/Minimal Starter/);assert.match(page,/Find a template/);
@@ -197,4 +197,37 @@ test('message designer validates channel and disables mentions',async()=>{
  const data={channel:id,title:'Rules',body:'No spam @everyone',color:'#abcdef',confirm:'CONFIRM'};
  await assert.rejects(f.run('editor-send-message',{...data,confirm:'NO'}),/CONFIRM/);assert.equal(f.writes.length,0);
  const result=await f.run('editor-send-message',data);assert.match(result.message,/posted/);assert.deepEqual(f.writes[0].body.allowed_mentions,{parse:[],users:[],roles:[]});
+});
+
+test('guided server plans keep restricted groups private and refuse downgraded permissions',async()=>{
+ const f=fixture(),template='mixabcdefghijk~full~gold~emoji';
+ const plan=(await f.run('editor-read',{template})).data.plan;
+ assert.equal(plan.steps.filter(s=>s.restricted).length,4);
+ assert.deepEqual(resolveEditorTemplate(template),displayedVariant(template));
+ assert.equal(resolveEditorTemplate('mixaa'),null);
+ const args={template,fingerprint:plan.fingerprint,confirm:'CONFIRM'};
+ f.roles[1].permissions=String(16+2**28);
+ await assert.rejects(f.run('editor-apply',args),/Administrator/);
+ assert.equal(f.writes.length,0);
+ f.roles[1].permissions='8';
+ await f.run('editor-apply',args);
+ const privateWrites=f.writes.filter(w=>w.body.permission_overwrites);
+ assert.equal(privateWrites.length,4);
+ for(const {body} of privateWrites)assert.equal(body.permission_overwrites[0].deny,'1024');
+ assert.equal((await f.run('editor-read',{template})).data.plan.steps.length,0);
+});
+test('access presets validate selected role and isolate voice and announcement privileges',async()=>{
+ const f=fixture(),member='123456789012345699';
+ f.roles.push({id:member,name:'Member',permissions:'0',position:1,color:0});
+ const create=(mode,role=member)=>f.run('editor-access-create',{mode,role,name:mode,confirm:'CONFIRM'});
+ await assert.rejects(create('staff',guild));
+ await assert.rejects(create('unknown'));
+ await create('voice');await create('announce');await create('public','');
+ assert.equal(f.writes.length,3);
+ const rows=f.writes.map(({body},i)=>({...body,id:String(i)}));
+ const [privateVoice,news]=roleVisibility(rows,f.roles,guild,guild);
+ assert.equal(privateVoice.visible,false);assert.equal(news.visible,true);assert.equal(news.send,false);
+ const [voice,post]=roleVisibility(rows,f.roles,guild,member);
+ assert.equal(voice.speak,true);assert.equal(post.send,true);
+ assert.equal(rows[2].permission_overwrites,undefined);
 });

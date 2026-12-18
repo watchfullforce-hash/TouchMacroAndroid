@@ -650,12 +650,12 @@ test('studio keeps the draft and blocks a retry if Discord only confirmed part o
  }finally{dom.window.close()}
 });
 
-test('focused editor shows two primary links and keeps settings and draft actions contextual',async()=>{
+test('focused editor shows three primary links and keeps settings and draft actions contextual',async()=>{
  const {dom,d,q,x,select}=await studioFixture();
  try{
-  assert.deepEqual([...d.querySelectorAll('.st-nav > a')].map(a=>a.textContent),['Layout','Templates']);
+  assert.deepEqual([...d.querySelectorAll('.st-nav > a')].map(a=>a.textContent),['Builder','Templates','Permissions']);
   assert.equal(q('.st-nav details').open,false);
-  assert.equal(d.querySelectorAll('.st-nav details a').length,9);
+  assert.equal(d.querySelectorAll('.st-nav details a').length,8);
   assert.equal(q('.de-metrics'),null);
   assert.equal(q('.st-side').hidden,true);
   assert.equal(q('[data-ar-status]').textContent,'');
@@ -831,4 +831,30 @@ test('Bingo event navigation and completion keep membership distinct from the di
  assert.equal(d.querySelector('.b-stage .b-meter strong').textContent,'0%');
  assert.equal(d.querySelector('.is-mine [aria-current]'),null);
  assert.equal(d.querySelectorAll('.b-owner-tag').length,1);
+});
+
+test('studio inline rename, group edits and category shortcuts stay local until review',async()=>{
+ const {dom,w,d,q,a,b,x,y}=await studioFixture();
+ try{
+  const row=id=>q('[data-ar-item="'+id+'"]');
+  row(x).querySelector('[data-ar-display]').dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true}));
+  const edit=q('[aria-label="Rename in draft"]');edit.value='new-chat';
+  edit.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  assert.equal(row(x).dataset.arName,'new-chat');
+  q('[data-ar-undo]').click();
+  q('[aria-label="Add channel to Lobby"]').click();
+  assert.equal(q('.st-channel [name=parent]').value,a);
+  q('[data-st-create] [data-st-close]').click();
+  const multi=[...d.querySelectorAll('button')].find(el=>el.textContent==='Select');
+  multi.click();for(const id of [x,y])row(id).querySelector('[data-multi-row]').click();
+  q('.st-batch select').value=b;q('.st-batch button').click();
+  for(const id of [x,y])assert.equal(row(id).closest('[data-ar-category]').dataset.arCategory,b);
+  multi.click();for(const id of [x,y])row(id).querySelector('[data-multi-row]').click();
+  q('.st-batch input').value='raid-';q('.st-batch button:last-child').click();
+  assert.equal(row(x).dataset.arName,'raid-general');
+  assert.equal(row(y).dataset.arName,'raid-trade');
+  row(x).querySelector('[data-st-more]').click();
+  assert.equal(q('.st-connect [name=channel]').value,x);
+  assert.ok(q('[data-menu]').hasAttribute('open'));
+ }finally{dom.window.close()}
 });
