@@ -811,3 +811,24 @@ test('Bingo standings use team indices after sorting and show players, scores an
  assert.equal(d.querySelector('[value=bingo-teams]'),null);
  assert.ok(view(true,'teams').querySelector('[value=bingo-teams]'));
 });
+test('Bingo event navigation and completion keep membership distinct from the displayed board',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const teams=['Gold','Blue'].map((name,index)=>({index,name,color:'#498dbc',points:index,completed:index,members:index?[{id:'me',name:'Player',drops:1,points:1}]:[]}));
+ const event={id:'f'.repeat(24),status:'live',created:1,title:'Test',size:3,teams,tiles:Array.from({length:9},(_,i)=>({name:'Drop '+i,source:'Test',points:1})),claims:teams.map(()=>Array(9).fill(null))};
+ event.claims[1][0]={member:'me',at:1};
+ const content=renderBingo({payload:{data:{event,standings:[teams[1],teams[0]],myTeam:1,actor:'me',owner:false}},csrf:'test',esc:String,url:new URL('https://example.test/bingo?team=0')});
+ const render=bingoEvent=>{
+  let html='';page({portal:{admin:false,path:'/bingo',bingoEvent},writeHead(){},end(x){html=x}},bingoEvent?content:'Events');
+  return new JSDOM(html).window.document;
+ };
+ const d=render(true);
+ assert.ok(render(false).querySelector('.portal-member-nav'));
+ assert.equal(d.querySelector('.portal-member-nav'),null);
+ assert.equal(d.querySelector('.b-back').textContent,'Back');
+ assert.equal(d.querySelector('.b-back').getAttribute('href'),'/bingo');
+ assert.equal(d.querySelector('.is-mine .b-self td').textContent,'Player');
+ assert.equal(d.querySelector('.is-mine .b-meter strong').textContent,'11%');
+ assert.equal(d.querySelector('.b-stage .b-meter strong').textContent,'0%');
+ assert.equal(d.querySelector('.is-mine [aria-current]'),null);
+ assert.equal(d.querySelectorAll('.b-owner-tag').length,1);
+});
