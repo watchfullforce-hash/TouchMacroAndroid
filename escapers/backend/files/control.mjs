@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 const socket='/run/escapers-server-actions/control.sock';
 const api='https://discord.com/api/v10';
 const id=x=>typeof x==='string'&&/^\d{17,20}$/.test(x);
-class Refused extends Error {}
+export class Refused extends Error {}
 const requireIt=(v,msg)=>{if(!v)throw new Refused(msg)};
 const permission=(bits,n)=>(bits&8n)!==0n||(bits&(1n<<BigInt(n)))!==0n;
 const elevated=[1,2,3,4,5,7,13,17,19,22,23,24,27,28,29,30,33,34,40,41,43,44,48,51,52];
@@ -268,8 +268,8 @@ export function buildEditorDraft({channels,roles,guild,fields,canChannels,canRol
  }
  return {layout,writes};
 }
-export async function execute({action,fields,actor,owner,guild,call,now=Date.now()}){
- requireIt(id(actor)&&id(owner)&&id(guild)&&actor===owner,'Configured server owner required.');
+export async function execute({action,fields,actor,owner,guild,call,authorized,now=Date.now()}){
+ requireIt(id(actor)&&id(owner)&&id(guild)&&(actor===owner||typeof authorized==='function'&&authorized()===true),'Configured server owner required.');
  requireIt(Object.hasOwn(actions,action),'Unknown action.');
  requireIt(fields&&typeof fields==='object'&&!Array.isArray(fields),'Invalid fields.');
  const spec=actions[action], expected=[...spec.fields,...(spec.confirm?['confirm']:[])];
@@ -286,7 +286,7 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
  function top(member){return Math.max(0,...roleList(member).map(r=>Number(r.position)))}
  const botTop=top(own);
  if(spec.permission!==undefined)requireIt(permission(bits(own),spec.permission),'The bot is missing the required Discord permission.');
- const reason='Escapers website owner '+actor+' | '+action;
+ const reason='Escapers website '+(actor===owner?'owner ':'manager ')+actor+' | '+action;
  const editRole=roleId=>{
   requireIt(id(roleId)&&roleId!==guild,'Select a valid non-default role.');
   const role=byId.get(roleId);
@@ -424,7 +424,14 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
   requireIt(permission(bits(own),7),'Bot needs View Audit Log to display change history.');
   const log=await call(g+'/audit-logs?limit=100');
   requireIt(Array.isArray(log?.audit_log_entries),'Discord audit log unavailable.');
-  const entries=log.audit_log_entries.filter(e=>id(e.id)&&typeof e.reason==='string'&&e.reason.startsWith('Escapers website owner '+owner+' | ')).slice(0,50).map(e=>({id:e.id,actor:owner,action:e.reason.slice(('Escapers website owner '+owner+' | ').length,180),target:id(e.target_id)?e.target_id:'',at:Number((BigInt(e.id)>>22n)+1420070400000n)}));
+  const entries=[];
+  for(const e of log.audit_log_entries){
+   if(!id(e.id)||typeof e.reason!=='string'||(e.user_id&&e.user_id!==me.id))continue;
+   const match=/^Escapers website (owner|manager) (\d{17,20}) \| (.+)$/.exec(e.reason);
+   if(!match||match[1]==='owner'&&match[2]!==owner)continue;
+   entries.push({id:e.id,actor:match[2],action:match[3].slice(0,150),target:id(e.target_id)?e.target_id:'',at:Number((BigInt(e.id)>>22n)+1420070400000n)});
+   if(entries.length===50)break;
+  }
   return {message:'Recent Escapers actions loaded.',data:{entries}};
  }
  case 'editor-publish-draft':{
@@ -558,7 +565,7 @@ export async function execute({action,fields,actor,owner,guild,call,now=Date.now
  }
  return 'Discord confirmed '+action+'. Inventory refreshes every five minutes.';
 }
-function requestFactory(token){
+export function requestFactory(token){
  return async(path,method='GET',body,reason)=>{
   const headers={Authorization:'Bot '+token};
   if(body!==undefined)headers['Content-Type']='application/json';

@@ -31,7 +31,7 @@ import {EventEmitter} from 'node:events';
 import crypto from 'node:crypto';
 
 // Exercise the actual request handler without binding a port or contacting Discord.
-async function signedInSite(lifetime=86400){
+async function signedInSite(lifetime=86400,sendBingo=()=>{},admin=false){
  const source=readFileSync(new URL('../backend/files/server.mjs',import.meta.url),'utf8');
  const start=source.indexOf('const origin ='),end=source.indexOf('server.listen(');
  assert.ok(start>0&&end>start);
@@ -39,20 +39,20 @@ async function signedInSite(lifetime=86400){
  const replies=[];
  const fetch=async url=>{
   if(url.endsWith('/oauth2/token'))return Response.json({access_token:'example',expires_in:lifetime});
-  if(url.endsWith('/users/@me'))return Response.json({id:'owner',username:'Player'});
+  if(url.endsWith('/users/@me'))return Response.json({id:admin?'admin':'owner',username:'Player'});
   assert.ok(url.endsWith('/users/@me/guilds?limit=200'));
   calls++;
-  return replies.shift()||Response.json([{id:'guild',owner:true,name:'Guild'}]);
+  return replies.shift()||Response.json([{id:'guild',owner:!admin,permissions:'8',name:'Guild'}]);
  };
- const site=new Function('crypto','http','Date','fetch','setInterval','setTimeout',
+ const site=new Function('sendBingo','crypto','http','Date','fetch','setInterval','setTimeout',
   "const renderInventory=()=>null,stateDir='',oauth={},guildId='guild',ownerId='owner',websiteFeature=async()=>({});"+
-  source.slice(start,end)+';return {server,sessions,origin}')(crypto,{createServer:f=>f},{now:()=>now},fetch,()=>({unref(){}}),f=>f());
+  source.slice(start,end)+';return {server,sessions,origin}')(sendBingo,crypto,{createServer:f=>f},{now:()=>now},fetch,()=>({unref(){}}),f=>f());
  let cookie='';
- async function request(url,mode='navigate',method='GET'){
+ async function request(url,mode='navigate',method='GET',body=''){
   const res=new EventEmitter();
   Object.assign(res,{setHeader(){},appendHeader(k,v){if(k==='Set-Cookie'&&!v.includes('Max-Age=0'))cookie=v.split(';')[0]},
    writeHead(status,headers){this.statusCode=status;this.headers=headers},end(body){this.body=body;this.emit('finish')}});
-  await site.server({url,method,headers:{cookie,origin:site.origin,'sec-fetch-mode':mode}},res);
+  await site.server({url,method,async *[Symbol.asyncIterator](){yield body},headers:{'content-type':'application/x-www-form-urlencoded',cookie,origin:site.origin,'sec-fetch-mode':mode}},res);
   return res;
  }
  const auth=await request('/login'),state=new URL(auth.headers.Location).searchParams.get('state');
@@ -94,4 +94,35 @@ test('temporary failures retry without dropping login or serving stale permissio
  site.replies.push(new Response('',{status:401}));
  assert.equal((await site.request('/website-updates')).statusCode,401);
  assert.equal(site.sessions.size,0);
+});
+
+test('owner can grant and revoke access with CSRF protection and fixed server identity',async()=>{
+ const calls=[],user='123456789012345678';
+ const site=await signedInSite(86400,async(token,action,fields)=>{
+  calls.push({action,fields});return {ok:true,message:'Saved',data:{managers:[{user,name:'<admin>'}]}};
+ });
+ const page=await site.request('/bot-managers');
+ assert.equal(page.statusCode,200);assert.match(page.body,/&lt;admin&gt;/);
+ const csrf=[...site.sessions.values()][0].csrf;
+ const post=(action,c)=>site.request('/bot-managers','navigate','POST',new URLSearchParams({action,csrf:c,user,owner:'bad',guild:'bad',confirm:'CONFIRM'}).toString());
+ assert.equal((await post('manager-grant','bad')).statusCode,403);
+ assert.equal((await post('manager-control',csrf)).statusCode,400);
+ for(const action of ['manager-grant','manager-revoke']){
+  assert.equal((await post(action,csrf)).statusCode,303);
+  assert.deepEqual(calls.at(-1),{action,fields:{guild:'guild',owner:'owner',user,confirm:'CONFIRM'}});
+ }
+ assert.equal(calls.length,3);
+});
+test('manager can open updates but cannot delegate, losing authorization blocks the same session',async()=>{
+ let allowed=true;
+ const site=await signedInSite(86400,async(token,action)=>{
+  if(allowed===null)throw Error('offline');
+  return {ok:action==='manager-access',data:{allowed}};
+ },true);
+ const r=await site.request('/website-updates');
+ assert.equal(r.statusCode,200);assert.match(r.body,/Bot Manager/);assert.doesNotMatch(r.body,/href="\/bot-managers"/);
+ for(const path of ['/bot-managers','/staff-permissions'])assert.equal((await site.request(path)).statusCode,403);
+ assert.equal((await site.request('/bot-managers','navigate','POST')).statusCode,403);
+ allowed=false;assert.equal((await site.request('/website-updates')).statusCode,403);
+ allowed=null;assert.equal((await site.request('/website-updates')).statusCode,403);
 });
