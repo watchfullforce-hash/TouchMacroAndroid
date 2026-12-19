@@ -26,3 +26,72 @@ test('backend release files match the deployed manifest',()=>{
   assert.equal(createHash('sha256').update(file).digest('hex'),entry.sha256,name);
  }
 });
+
+import {EventEmitter} from 'node:events';
+import crypto from 'node:crypto';
+
+// Exercise the actual request handler without binding a port or contacting Discord.
+async function signedInSite(lifetime=86400){
+ const source=readFileSync(new URL('../backend/files/server.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('const origin ='),end=source.indexOf('server.listen(');
+ assert.ok(start>0&&end>start);
+ let now=0,calls=0;
+ const replies=[];
+ const fetch=async url=>{
+  if(url.endsWith('/oauth2/token'))return Response.json({access_token:'example',expires_in:lifetime});
+  if(url.endsWith('/users/@me'))return Response.json({id:'owner',username:'Player'});
+  assert.ok(url.endsWith('/users/@me/guilds?limit=200'));
+  calls++;
+  return replies.shift()||Response.json([{id:'guild',owner:true,name:'Guild'}]);
+ };
+ const site=new Function('crypto','http','Date','fetch','setInterval','setTimeout',
+  "const renderInventory=()=>null,stateDir='',oauth={},guildId='guild',ownerId='owner',websiteFeature=async()=>({});"+
+  source.slice(start,end)+';return {server,sessions,origin}')(crypto,{createServer:f=>f},{now:()=>now},fetch,()=>({unref(){}}),f=>f());
+ let cookie='';
+ async function request(url,mode='navigate',method='GET'){
+  const res=new EventEmitter();
+  Object.assign(res,{setHeader(){},appendHeader(k,v){if(k==='Set-Cookie'&&!v.includes('Max-Age=0'))cookie=v.split(';')[0]},
+   writeHead(status,headers){this.statusCode=status;this.headers=headers},end(body){this.body=body;this.emit('finish')}});
+  await site.server({url,method,headers:{cookie,origin:site.origin,'sec-fetch-mode':mode}},res);
+  return res;
+ }
+ const auth=await request('/login'),state=new URL(auth.headers.Location).searchParams.get('state');
+ const callback=await request('/auth/discord/callback?state='+state+'&code=example');
+ assert.equal(callback.statusCode,303);
+ return {request,replies,sessions:site.sessions,advance:minutes=>{now+=minutes*60000},calls:()=>calls};
+}
+test('navigation renews active sessions up to eight hours and never beyond token expiry',async()=>{
+ const site=await signedInSite();
+ for(let i=0;i<9;i++){
+  site.advance(50);
+  const r=await site.request('/website-updates');
+  assert.equal(r.statusCode,200);assert.match(r.body,/Software updates/);
+ }
+ site.advance(30);assert.equal((await site.request('/api/dashboard-status')).statusCode,401);
+ const short=await signedInSite(900);
+ short.advance(10);await short.request('/website-updates');short.advance(6);
+ assert.equal((await short.request('/api/dashboard-status')).statusCode,401);
+});
+test('background refresh cannot extend idle sessions and manual logout is immediate',async()=>{
+ const site=await signedInSite();site.advance(55);
+ await site.request('/website-updates','cors');await site.request('/api/dashboard-status');
+ site.advance(6);assert.equal((await site.request('/api/dashboard-status')).statusCode,401);
+ const other=await signedInSite();await other.request('/logout','navigate','POST');
+ assert.equal(other.sessions.size,0);
+});
+test('temporary failures retry without dropping login or serving stale permissions',async()=>{
+ const site=await signedInSite();
+ site.replies.push(new Response('',{status:429,headers:{'Retry-After':'0.1'}}));
+ const pair=await Promise.all([site.request('/website-updates'),site.request('/website-updates')]);
+ assert.equal(site.calls(),2);
+ for(const response of pair)assert.match(response.body,/Software updates/);
+ site.replies.push(new Response('',{status:502}),new Response('',{status:503}));
+ const failed=await site.request('/website-updates');
+ assert.equal(failed.statusCode,503);assert.match(failed.body,/Retry this page/);assert.doesNotMatch(failed.body,/Sign in again|Software updates/);
+ assert.equal(site.sessions.size,1);
+ site.replies.push(Response.json([]));assert.equal((await site.request('/website-updates')).statusCode,403);
+ assert.match((await site.request('/website-updates')).body,/Software updates/);
+ site.replies.push(new Response('',{status:401}));
+ assert.equal((await site.request('/website-updates')).statusCode,401);
+ assert.equal(site.sessions.size,0);
+});

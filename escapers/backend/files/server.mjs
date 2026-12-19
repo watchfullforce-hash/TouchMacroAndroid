@@ -23,6 +23,21 @@ const api = 'https://discord.com/api/v10';
 
 const pending = new Map();
 const sessions = new Map();
+const idleMs=60*60*1000;
+const maxSessionSeconds=8*60*60;
+function trackPageVisit(req,res,url,sid,session){
+  // Only successful, interactive visits count. Polling must not keep an unattended admin session alive.
+  if(url.pathname.startsWith('/api/')||req.headers['sec-fetch-site']==='cross-site')return;
+  const navigation=req.method==='GET'&&(req.headers['sec-fetch-mode']==='navigate'||
+    (!req.headers['sec-fetch-mode']&&req.headers.accept?.includes('text/html')));
+  const action=req.method==='POST'&&req.headers.origin===origin;
+  if(!navigation&&!action)return;
+  res.once('finish',()=>{
+    const now=Date.now();
+    if(res.statusCode>=400||sessions.get(sid)!==session||session.expires<=now)return;
+    session.expires=Math.min(now+idleMs,session.deadline);
+  });
+}
 const random = () => crypto.randomBytes(32).toString('hex');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -981,6 +996,46 @@ async function discord(path, token) {
   return response.json();
 }
 
+class LoginRequired extends Error {}
+class MembershipUnavailable extends Error {}
+async function fetchMemberships(token){
+  for(let attempt=0;attempt<2;attempt++){
+    let wait=300;
+    try{
+      const response=await fetch(api+'/users/@me/guilds?limit=200',{
+        headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(6000),redirect:'error'
+      });
+      if(response.status===401)throw new LoginRequired();
+      if(response.ok){
+        const rows=await response.json();
+        if(Array.isArray(rows)&&rows.every(row=>typeof row?.id==='string'))return rows;
+      }else if(response.status===429){
+        const seconds=Number(response.headers.get('retry-after')??(await response.json().catch(()=>null))?.retry_after);
+        wait=Number.isFinite(seconds)&&seconds>=0?Math.ceil(seconds*1000)+50:1000;
+        if(wait>3000)throw new MembershipUnavailable();
+      }else if(response.status<500)throw new MembershipUnavailable();
+    }catch(error){
+      if(error instanceof LoginRequired||error instanceof MembershipUnavailable)throw error;
+    }
+    if(!attempt)await new Promise(resolve=>setTimeout(resolve,wait));
+  }
+  throw new MembershipUnavailable();
+}
+async function membershipsFor(session,sid,method){
+  // Share concurrent reads within one session only. Never cache permissions or replay writes.
+  const read=method==='GET';
+  const request=(read&&session.checking)||fetchMemberships(session.token);
+  if(read)session.checking=request;
+  try{
+    const rows=await request;
+    if(sessions.get(sid)!==session||session.expires<=Date.now())throw new LoginRequired();
+    return rows;
+  }catch(error){
+    if(error instanceof LoginRequired&&sessions.get(sid)===session)sessions.delete(sid);
+    throw error;
+  }finally{if(session.checking===request)delete session.checking}
+}
+
 const managementSocket = '/var/lib/escapers-clan-events/manage.sock';
 const managementRoutes = new Map([
   ...Object.entries(clanExtraRoutes).map(([path,kind])=>['tool-'+kind,path]),
@@ -1145,6 +1200,7 @@ const server = http.createServer(async (req,res) => {
       pending.delete(state);
       cookie(res,'__Host-state','',0);
 
+      const tokenStarted=Date.now();
       const response = await fetch(api+'/oauth2/token',{
         method:'POST',
         headers:{'Content-Type':'application/x-www-form-urlencoded'},
@@ -1166,17 +1222,19 @@ const server = http.createServer(async (req,res) => {
       if (sessions.size >= 1000)
         return page(res,'Try again shortly.',429);
 
-      sessions.delete(sid);
       const id = random();
-      const ttl = Math.min(3600,Number(token.expires_in));
+      const ttl = Math.min(maxSessionSeconds,Math.floor(Number(token.expires_in)));
       if (!Number.isFinite(ttl) || ttl <= 0) throw Error('Invalid token expiry');
 
+      const now=Date.now(),deadline=tokenStarted+ttl*1000;
+      if(deadline<=now)throw Error('Token expired');
+      sessions.delete(sid);
       sessions.set(id,{
         user, token:token.access_token, csrf:random(),
-        expires:Date.now()+ttl*1000
+        deadline,expires:Math.min(deadline,now+idleMs)
       });
 
-      cookie(res,'__Host-session',id,ttl);
+      cookie(res,'__Host-session',id,Math.ceil((deadline-now)/1000));
       return redirect(res,attempt.destination||'/');
     }
 
@@ -1241,6 +1299,7 @@ const server = http.createServer(async (req,res) => {
         </div>`);
     }
 
+    trackPageVisit(req,res,url,sid,session);
     res.preference=crypto.createHash('sha256').update(String(session.user.id)).digest('hex').slice(0,24);
     if(bingoRoute){
       if(req.method==='GET'&&url.searchParams.has('lookup')){
@@ -1268,7 +1327,7 @@ const server = http.createServer(async (req,res) => {
         if(typeof csrf!=='string'||!/^[a-f0-9]{64}$/.test(csrf)||!crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))return page(res,'Refresh and try again.',403);
         if(!['bingo-access','bingo-captain','bingo-swap','bingo-copy','bingo-shuffle','bingo-review','bingo-join','bingo-rules','bingo-create','bingo-random','bingo-tile','bingo-team','bingo-assign','bingo-remove','bingo-publish','bingo-claim','bingo-undo','bingo-correct','bingo-close','bingo-delete','bingo-discord','bingo-sync','bingo-publish-discord','bingo-title','bingo-teams','bingo-configure'].includes(action))return page(res,'Invalid bingo action.',400);
         if(!bingoPlayerWrites.has(action)){
-          const memberships=await discord('/users/@me/guilds?limit=200',session.token);
+          const memberships=await membershipsFor(session,sid,req.method);
           if(!hasPortalAdmin(memberships.find(g=>g.id===guildId))){
             res.portal={admin:false,path:'/bingo',name:session.user.global_name||session.user.username};
             return page(res,'<h1>Administrator access required</h1><p>Clan members can claim or undo their own drops, but cannot manage events.</p><a href="/bingo">Return to Bingo</a>',403);
@@ -1301,7 +1360,7 @@ const server = http.createServer(async (req,res) => {
       res.portal={bingoEvent:!!result.data?.data?.event,admin:result.ok&&result.data?.data?.owner===true,owner:result.ok&&result.data?.data?.owner===true&&session.user.id===ownerId,path:'/bingo',name:session.user.global_name||session.user.username};
       return page(res,renderBingo({payload:{data:result.ok?result.data?.data:null,message:result.message},esc,csrf:session.csrf,notice,url,guild:guildId}),result.ok?200:403);
     }
-    const guilds = await discord('/users/@me/guilds?limit=200',session.token);
+    const guilds = await membershipsFor(session,sid,req.method);
     const guild = guilds.find(g => g.id === guildId);
     const owner = session.user.id === ownerId && guild?.owner === true;
     if(clanExtraRoute){
@@ -1558,12 +1617,25 @@ const server = http.createServer(async (req,res) => {
     const production=typeof feature.readProductionData==='function'?feature.readProductionData(guildId,owner,health,maintenance,owner?productionUpdateStatus():undefined):undefined;
     return page(res,'<div class="portal-welcome"><div><h1>Dashboard</h1><p>'+esc(guild.name)+' · '+esc(session.user.global_name||session.user.username)+' · '+(guild.owner?'Server owner':'Administrator')+'</p></div>'+(version?'<span class="portal-version">Bot v'+esc(version)+'</span>':'')+'</div>'+feature.dashboard({esc,owner,health,production,guild:guildId}));
 
-  } catch {
+  } catch (error) {
+    const path=req.url?.split('?')[0]||'/';
+    const wantsJSON=path.startsWith('/api/')||req.headers.accept?.includes('application/json');
+    if(error instanceof LoginRequired){
+      if(wantsJSON)return json(res,401,{error:'Sign in again.',message:'Sign in again.'});
+      return page(res,'<h1>Session expired</h1><p>Sign in with Discord to continue.</p><a href="/login">Sign in again</a>',401);
+    }
+    if(error instanceof MembershipUnavailable){
+      const message='Discord could not verify your server access. Please try again shortly.';
+      if(wantsJSON)return json(res,503,{error:message,message,ok:false});
+      return page(res,'<h1>Temporary connection problem</h1><p>'+message+'</p><p>Your session has not been cleared.</p>'+
+        (req.method==='GET'?'<a href="">Retry this page</a>':'<p>This action was not applied.</p><a href="/">Return home</a>'),503);
+    }
     console.error('Website request failed');
     if(req.url?.split('?')[0]==='/api/dashboard-status')return json(res,503,{error:'Bot status unavailable.'});
     if (['/api/bot-update','/api/website-update','/api/combined-update'].includes(req.url?.split('?')[0]))
       return json(res,503,{error:'Update status is temporarily unavailable.'});
-    page(res,'<h1>Unable to complete request</h1><p>Please try again.</p><a href="/login">Sign in again</a>',503);
+    if(path==='/auth/discord/callback')return page(res,'<h1>Discord sign-in failed</h1><a href="/login">Try signing in again</a>',503);
+    page(res,'<h1>Unable to complete request</h1><p>Please try again shortly.</p><a href="/">Return home</a>',503);
   }
 });
 
