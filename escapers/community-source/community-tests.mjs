@@ -18,14 +18,14 @@ test('quick community switches persist independently and reject forged settings'
   next=readCommunity(db,guild).config;assert.equal(next.xp.enabled,true);assert.equal(next.xp.role,id);assert.equal(next.xp.rewardsPaused,true);
   assert.match(await mod.actions['community-xp']({quick:'1',enabled:'0',scope:'xp',role:'forged'},{}),/Not confirmed/);
   allowed=false;assert.match(await mod.actions['community-xp']({quick:'1',enabled:'0',scope:'xp'},{}),/Not confirmed/);assert.equal(readCommunity(db,guild).config.xp.enabled,true);
-  assert.equal(toolEnabled(db,guild,'loot'),true);setToolEnabled(db,guild,'loot',false);assert.equal(toolEnabled(db,guild,'loot'),false);assert.equal(toolEnabled(db,'other','loot'),true);assert.equal(toolEnabled(db,guild,'messages'),true);
+  assert.equal(toolEnabled(db,guild,'loot'),false);setToolEnabled(db,guild,'loot',true);assert.equal(toolEnabled(db,guild,'loot'),true);setToolEnabled(db,guild,'loot',false);assert.equal(toolEnabled(db,guild,'loot'),false);assert.equal(toolEnabled(db,'other','loot'),false);assert.equal(toolEnabled(db,guild,'messages'),false);
  }finally{mod.stop();db.close()}
 });
 
 test('clan boards persist, reject forged fields, enforce capacity and private reminders',async()=>{
  const {DatabaseSync}=await import('node:sqlite'),{ensureFeatureTools,setToolEnabled}=await import('./core.mjs'),{createClanExtras,calculateLootSplit}=await import('./website-management-bot.mjs');
  const db=new DatabaseSync(':memory:'),guild='123456789012345678',a='123456789012345679',b='123456789012345680',c='123456789012345681';
- ensureFeatureTools(db);for(const k of ['groups','signups','suggestions','reminders','goals'])setToolEnabled(db,guild,k,true);
+ ensureFeatureTools(db);for(const k of ['groups','signups','suggestions','reminders','goals','monthly'])setToolEnabled(db,guild,k,true);
  const now=()=>Date.parse('2026-12-15T00:00:00Z'),actor=id=>({user:{id}});
  const deps={db,guild,client:{isReady:()=>false},freshMember:async x=>({guild:{id:guild,ownerId:a},user:{id:x.user.id,username:'Test'},permissions:{has:()=>x.user.id===a}}),authorize:async x=>{if(x.user.id!==a)throw Error('denied')},audit(){},now};
  let mod=createClanExtras(deps);const call=(x,k,f)=>mod.execute(k,f,actor(x));
