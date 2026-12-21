@@ -1151,7 +1151,7 @@ function downloadBackup(res,name){
 }
 
 let itemCache;
-const bingoPlayerWrites=new Set(['bingo-join','bingo-claim','bingo-undo']);
+const bingoPlayerWrites=new Set(['bingo-register','bingo-join','bingo-claim','bingo-undo']);
 const server = http.createServer(async (req,res) => {
   res.setHeader('Cache-Control','no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
@@ -1176,8 +1176,8 @@ const server = http.createServer(async (req,res) => {
       if (pending.size >= 1000) return page(res,'Try again shortly.',429);
 
       const state = random();
-      const bingo=url.searchParams.get('bingo');
-      const destination=url.searchParams.get('managers')==='1'?'/bot-managers':url.searchParams.get('profile')==='1'?'/my-profile':url.searchParams.get('staff')==='1'?'/staff-workspace':bingo==='list'?'/bingo':/^[a-f0-9]{24}$/.test(bingo||'')?'/bingo?event='+bingo:'/';
+      const bingo=url.searchParams.get('bingo'),invite=url.searchParams.get('invite');
+      const destination=url.searchParams.get('managers')==='1'?'/bot-managers':url.searchParams.get('profile')==='1'?'/my-profile':url.searchParams.get('staff')==='1'?'/staff-workspace':bingo==='list'?'/bingo':/^[a-f0-9]{24}$/.test(bingo||'')?'/bingo?event='+bingo+(/^[a-f0-9]{48}$/.test(invite||'')?'&invite='+invite:''):'/';
       pending.set(state,{expires:Date.now()+600000,destination});
       cookie(res,'__Host-state',state,600);
 
@@ -1293,7 +1293,9 @@ const server = http.createServer(async (req,res) => {
       if(profileRoute)return page(res,'<h1>My clan profile</h1><p>Sign in to manage your own username link.</p><a href="/login?profile=1">Login with Discord</a>');
       if(staffRoute)return page(res,'<h1>Escapers Staff</h1><p>Sign in to verify your current staff role.</p><a href="/login?staff=1">Login with Discord</a>');
       if (updateRoute) return json(res,401,{error:'Sign in again to view update progress.'});
-      if(bingoRoute){const event=url.searchParams.get('event');return page(res,'<h1>Escapers Bingo</h1><p>Sign in to access your assigned team and board.</p><a href="/login?bingo='+(/^[a-f0-9]{24}$/.test(event||'')?event:'list')+'">Login with Discord</a>');}
+      if(bingoRoute){const event=url.searchParams.get('event'),invite=url.searchParams.get('invite');
+       if(/^[a-f0-9]{24}$/.test(event||'')&&/^[a-f0-9]{48}$/.test(invite||''))return page(res,'<h1>Join Escapers Bingo</h1><p>Sign in with Discord, enter your RuneScape name and the organiser will assign your team. You do not need to join another server.</p><a href="/login?bingo='+event+'&amp;invite='+invite+'">Sign in with Discord</a>');
+       return page(res,'<h1>Escapers Bingo</h1><p>Sign in to access your assigned team and board.</p><a href="/login?bingo='+(/^[a-f0-9]{24}$/.test(event||'')?event:'list')+'">Login with Discord</a>');}
       return page(res,`
         <h1>Welcome to Escapers</h1>
         <p>Your clan. Your events. Your community.</p>
@@ -1330,7 +1332,7 @@ const server = http.createServer(async (req,res) => {
         const {csrf,action,returnStep,returnTile,...fields}=form;
         if(action!=='bingo-claim'&&JSON.stringify(fields).length>16384)return page(res,'Request too large.',413);
         if(typeof csrf!=='string'||!/^[a-f0-9]{64}$/.test(csrf)||!crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))return page(res,'Refresh and try again.',403);
-        if(!['bingo-access','bingo-captain','bingo-swap','bingo-copy','bingo-shuffle','bingo-review','bingo-join','bingo-rules','bingo-create','bingo-random','bingo-tile','bingo-team','bingo-assign','bingo-remove','bingo-publish','bingo-claim','bingo-undo','bingo-correct','bingo-close','bingo-delete','bingo-discord','bingo-sync','bingo-publish-discord','bingo-title','bingo-teams','bingo-configure'].includes(action))return page(res,'Invalid bingo action.',400);
+        if(!['bingo-invite','bingo-register','bingo-dismiss','bingo-access','bingo-captain','bingo-swap','bingo-copy','bingo-shuffle','bingo-review','bingo-join','bingo-rules','bingo-create','bingo-random','bingo-tile','bingo-team','bingo-assign','bingo-remove','bingo-publish','bingo-claim','bingo-undo','bingo-correct','bingo-close','bingo-delete','bingo-discord','bingo-sync','bingo-publish-discord','bingo-title','bingo-teams','bingo-configure'].includes(action))return page(res,'Invalid bingo action.',400);
         if(!bingoPlayerWrites.has(action)){
           const memberships=await membershipsFor(session,sid,req.method);
           if(!hasPortalAdmin(memberships.find(g=>g.id===guildId))){
@@ -1349,6 +1351,7 @@ const server = http.createServer(async (req,res) => {
           return res.end(html);
         }
         session.bingoNotice=result.message;
+        if(action==='bingo-register'&&!result.ok&&/^[a-f0-9]{24}$/.test(fields.event||'')&&/^[a-f0-9]{48}$/.test(fields.invite||''))return redirect(res,'/bingo?event='+fields.event+'&invite='+fields.invite);
         const event=result.ok&&action==='bingo-delete'?'':result.data?.event||fields.event;
         let step=['teams','board','send','manage','delete'].includes(returnStep)?returnStep:'';
         if(['bingo-create','bingo-copy'].includes(action)&&result.ok)step='teams';
@@ -1360,7 +1363,8 @@ const server = http.createServer(async (req,res) => {
       const event=url.searchParams.get('event');
       if(event&&!/^[a-f0-9]{24}$/.test(event))return page(res,'Invalid event link.',400);
       let result;
-      try{result=await sendBingo(session.token,event?'bingo-view':'bingo-list',event?{event}:{})}catch{result={ok:false,message:'Bingo is temporarily unavailable.'}}
+      const invite=url.searchParams.get('invite');
+      try{result=await sendBingo(session.token,event?'bingo-view':'bingo-list',event?{event,...(/^[a-f0-9]{48}$/.test(invite||'')?{invite}:{})}:{})}catch{result={ok:false,message:'Bingo is temporarily unavailable.'}}
       const notice=session.bingoNotice;delete session.bingoNotice;
       res.portal={bingoEvent:!!result.data?.data?.event,admin:result.ok&&result.data?.data?.owner===true,owner:result.ok&&result.data?.data?.owner===true&&session.user.id===ownerId,path:'/bingo',name:session.user.global_name||session.user.username};
       return page(res,renderBingo({payload:{data:result.ok?result.data?.data:null,message:result.message},esc,csrf:session.csrf,notice,url,guild:guildId}),result.ok?200:403);

@@ -27,6 +27,7 @@ test('backend release files match the deployed manifest',()=>{
  }
 });
 
+import {renderBingo} from '../backend/files/server-controls.mjs';
 import {EventEmitter} from 'node:events';
 import crypto from 'node:crypto';
 
@@ -44,9 +45,9 @@ async function signedInSite(lifetime=86400,sendBingo=()=>{},admin=false){
   calls++;
   return replies.shift()||Response.json([{id:'guild',owner:!admin,permissions:'8',name:'Guild'}]);
  };
- const site=new Function('sendBingo','crypto','http','Date','fetch','setInterval','setTimeout',
+ const site=new Function('renderBingo','sendBingo','crypto','http','Date','fetch','setInterval','setTimeout',
   "const renderInventory=()=>null,stateDir='',oauth={},guildId='guild',ownerId='owner',websiteFeature=async()=>({});"+
-  source.slice(start,end)+';return {server,sessions,origin}')(sendBingo,crypto,{createServer:f=>f},{now:()=>now},fetch,()=>({unref(){}}),f=>f());
+  source.slice(start,end)+';return {server,sessions,origin}')(renderBingo,sendBingo,crypto,{createServer:f=>f},{now:()=>now},fetch,()=>({unref(){}}),f=>f());
  let cookie='';
  async function request(url,mode='navigate',method='GET',body=''){
   const res=new EventEmitter();
@@ -125,4 +126,28 @@ test('manager can open updates but cannot delegate, losing authorization blocks 
  assert.equal((await site.request('/bot-managers','navigate','POST')).statusCode,403);
  allowed=false;assert.equal((await site.request('/website-updates')).statusCode,403);
  allowed=null;assert.equal((await site.request('/website-updates')).statusCode,403);
+});
+
+test('invite survives Discord OAuth and signup requires a valid session form without server membership',async()=>{
+ const event='a'.repeat(24),invite='b'.repeat(48),path='/bingo?event='+event+'&invite='+invite,calls=[];
+ const site=await signedInSite(86400,async(token,action,fields)=>{
+  calls.push({action,fields});
+  return {ok:true,data:{event,data:{owner:false,registration:{title:'Winter',id:event,invite}}}};
+ });
+ site.sessions.clear();
+ const landing=await site.request(path);
+ assert.match(landing.body,/Sign in with Discord/);
+ const login=await site.request(landing.body.match(/href="(\/login[^"]+)"/)[1].replaceAll('&amp;','&'));
+ const state=new URL(login.headers.Location).searchParams.get('state');
+ const callback=await site.request('/auth/discord/callback?state='+state+'&code=example');
+ assert.equal(callback.headers.Location,path);
+ const r=await site.request(path);
+ assert.equal(r.statusCode,200);assert.match(r.body,/value="bingo-register"/);
+ assert.deepEqual(calls[0],{action:'bingo-view',fields:{event,invite}});
+ const send=csrf=>site.request('/bingo','navigate','POST',new URLSearchParams({csrf,action:'bingo-register',event,invite,rsn:'Alice'}).toString());
+ assert.equal((await send('bad')).statusCode,403);
+ const saved=await send([...site.sessions.values()][0].csrf);
+ assert.equal(saved.headers.Location,'/bingo?event='+event);
+ assert.deepEqual(calls[1],{action:'bingo-register',fields:{event,invite,rsn:'Alice'}});
+ assert.equal(site.calls(),0);
 });

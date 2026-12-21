@@ -898,3 +898,17 @@ test('quick guide opens move controls and protects an unfinished rename',async()
   assert.match(q('[data-st-summary]').textContent,/lobby-chat/);
  }finally{dom.window.close()}
 });
+
+test('Bingo signup link, waiting list and team assignment appear together only for organisers',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const event={id:'a'.repeat(24),title:'Friday',size:3,status:'draft',tiles:[],teams:['Red','Blue'].map(name=>({name,color:'#efbd70',members:[]})),claims:[[],[]],invite:'b'.repeat(48),signups:[{name:'account',id:'123456789012345678',rsn:'My RSN'}]};
+ const view=data=>new JSDOM(renderBingo({payload:{data},csrf:'test',esc:String,url:new URL('https://example.test/bingo?step=teams')})).window.document;
+ const admin=view({owner:true,event,standings:[],myTeam:-1});
+ assert.equal(admin.querySelector('input[name=share]').value,'https://escapers-clan.duckdns.org/bingo?event='+event.id+'&invite='+event.invite);
+ const f=admin.querySelector('input[name=queue]').form;
+ assert.equal(f.elements.namedItem('member').value,event.signups[0].id);
+ assert.equal(f.elements.namedItem('team').options.length,3);
+ assert.match(admin.body.textContent,/My RSN · @account/);
+ const waiting=view({owner:false,registration:{id:event.id,title:event.title,rsn:'My RSN'}});
+ assert.equal(waiting.querySelector('form'),null);assert.match(waiting.body.textContent,/Waiting for a team/);
+});
