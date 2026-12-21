@@ -924,6 +924,13 @@ test('Discord message copies the current invite with event details or selects it
   w.navigator.clipboard={writeText:async value=>{copied=value}};
   w.eval(js);
   const btn=q('[data-copy-message]'),link=q('input[name=share]').value;
+  const preview=q('#invite-preview');
+  assert.equal(preview.closest('details'),null);
+  assert.equal(preview.querySelector('a').href,link);
+  assert.equal(preview.querySelector('a').textContent,'JOIN BINGO');
+  assert.match(preview.textContent,/Welcome to Winter Bingo/);
+  assert.match(preview.textContent,/10m GP/);
+  assert.ok(!preview.textContent.includes(link));
   assert.equal(btn.hidden,false);await btn.onclick();
   assert.ok(copied.includes('[JOIN BINGO]('+link+')'));
   for(const v of ['Winter Bingo','2 teams','16 tiles','10m GP','<t:4102444800:F>','Screenshot','Diagonals'])assert.ok(copied.includes(v),v);

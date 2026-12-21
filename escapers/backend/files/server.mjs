@@ -705,7 +705,7 @@ function bingoClient(){
  }
  if(q('[data-copy]')){
   const btn=q('[data-copy]'),link=q('input[name=share]');btn.hidden=false;
-  btn.onclick=async()=>{try{await navigator.clipboard.writeText(link.value);btn.textContent='Link copied ✓'}catch{link.select();btn.textContent='Select Copy on your device'}};
+  btn.onclick=async()=>{try{await navigator.clipboard.writeText(link.value);btn.textContent='Link copied ✓'}catch{const group=link.closest('details');if(group)group.open=true;link.select();btn.textContent='Select Copy on your device'}};
  }
  if(tools){
   tools.hidden=false;
@@ -927,7 +927,7 @@ function bingoClient(){
 
 }
 
-const portalAssetVersions={'/bingo-tools.js':'bingo6',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
+const portalAssetVersions={'/bingo-tools.js':'bingo7',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
 const portalAssetUrl=path=>path+'?v='+portalAssetVersions[path];
 function servePortalAsset(req,res,url){
  const path=url.pathname;if(!Object.hasOwn(portalAssetVersions,path))return false;
@@ -1370,8 +1370,9 @@ const server = http.createServer(async (req,res) => {
         let step=['teams','board','send','manage','delete'].includes(returnStep)?returnStep:'';
         if(['bingo-create','bingo-copy'].includes(action)&&result.ok)step='teams';
         if(['bingo-publish-discord','bingo-publish'].includes(action)&&result.ok)step='';
+        const anchor=result.ok&&action==='bingo-invite'&&fields.mode==='generate'?'#invite-preview':'';
         const tile=step==='board'&&/^\d{1,2}$/.test(returnTile||'')?'&tile='+returnTile:'';
-        return redirect(res,/^[a-f0-9]{24}$/.test(event||'')?'/bingo?event='+event+(step?'&step='+step:'')+tile:action==='bingo-create'&&!result.ok?'/bingo?new=1':'/bingo');
+        return redirect(res,/^[a-f0-9]{24}$/.test(event||'')?'/bingo?event='+event+(step?'&step='+step:'')+tile+anchor:action==='bingo-create'&&!result.ok?'/bingo?new=1':'/bingo');
       }
       if(req.method!=='GET')return page(res,'Method not allowed.',405);
       const event=url.searchParams.get('event');
