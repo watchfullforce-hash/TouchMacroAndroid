@@ -912,3 +912,24 @@ test('Bingo signup link, waiting list and team assignment appear together only f
  const waiting=view({owner:false,registration:{id:event.id,title:event.title,rsn:'My RSN'}});
  assert.equal(waiting.querySelector('form'),null);assert.match(waiting.body.textContent,/Waiting for a team/);
 });
+
+test('Discord message copies the current invite with event details or selects it for manual copying',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const event={id:'c'.repeat(24),title:'Winter Bingo @everyone',size:4,status:'draft',tiles:[],teams:['Red','Blue'].map(name=>({name,color:'#efbd70',members:[]})),claims:[[],[]],invite:'d'.repeat(48),rules:{start:4102444800000,prize:'10m GP',proof:true,win:'line'}};
+ const html=renderBingo({payload:{data:{owner:true,event,standings:[],myTeam:-1}},csrf:'test',esc:String,url:new URL('https://example.test/bingo?step=teams')});
+ const dom=new JSDOM(html,{runScripts:'outside-only',url:'https://example.test/bingo'});
+ const w=dom.window,d=w.document,q=s=>d.querySelector(s);
+ let js,copied;servePortalAsset({headers:{}},{writeHead(){},end(v){js=v}},new URL('https://example.test/bingo-tools.js'));
+ try{
+  w.navigator.clipboard={writeText:async value=>{copied=value}};
+  w.eval(js);
+  const btn=q('[data-copy-message]'),link=q('input[name=share]').value;
+  assert.equal(btn.hidden,false);await btn.onclick();
+  assert.ok(copied.includes('[JOIN BINGO]('+link+')'));
+  for(const v of ['Winter Bingo','2 teams','16 tiles','10m GP','<t:4102444800:F>','Screenshot','Diagonals'])assert.ok(copied.includes(v),v);
+  assert.ok(!copied.includes('@everyone'));
+  await q('[data-copy]').onclick();assert.equal(copied,link);
+  w.navigator.clipboard=null;await btn.onclick();
+  const box=q('[data-invite-message]');assert.ok(box.closest('details').open);assert.equal(box.selectionEnd,box.value.length);
+ }finally{w.close()}
+});

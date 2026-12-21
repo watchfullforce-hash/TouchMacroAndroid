@@ -689,6 +689,20 @@ function bingoClient(){
  const q=s=>root.querySelector(s);
  const all=sel=>[...root.querySelectorAll(sel)];
  const board=q('[data-live-board]'),tools=q('[data-tools]');
+ const copyMessage=q('[data-copy-message]'),announcement=q('[data-invite-message]');
+ if(copyMessage&&announcement){
+  copyMessage.hidden=false;
+  copyMessage.onclick=async()=>{
+   try{
+    await navigator.clipboard.writeText(announcement.value);
+    copyMessage.textContent='Message copied ✓';
+   }catch{
+    announcement.closest('details').open=true;
+    announcement.focus();announcement.select();
+    copyMessage.textContent='Select Copy on your device';
+   }
+  };
+ }
  if(q('[data-copy]')){
   const btn=q('[data-copy]'),link=q('input[name=share]');btn.hidden=false;
   btn.onclick=async()=>{try{await navigator.clipboard.writeText(link.value);btn.textContent='Link copied ✓'}catch{link.select();btn.textContent='Select Copy on your device'}};
@@ -913,7 +927,7 @@ function bingoClient(){
 
 }
 
-const portalAssetVersions={'/bingo-tools.js':'bingo5',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
+const portalAssetVersions={'/bingo-tools.js':'bingo6',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
 const portalAssetUrl=path=>path+'?v='+portalAssetVersions[path];
 function servePortalAsset(req,res,url){
  const path=url.pathname;if(!Object.hasOwn(portalAssetVersions,path))return false;
