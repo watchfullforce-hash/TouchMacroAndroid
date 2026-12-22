@@ -956,7 +956,7 @@ test('admin board stats preview copies current scores, filters, handles long ros
   w.URL.createObjectURL=()=> 'blob:test';w.URL.revokeObjectURL=()=>{};
   w.fetch=async path=>{
    if(path.includes('&stats=1'))return {ok:true,json:async()=>data};
-   imgUrl=path;return {ok:true,blob:async()=>new w.Blob(['png'],{type:'image/png'})};
+   imgUrl=path;return {ok:true,blob:async()=>new w.Blob(['png'],{type:path.includes('&gif=1')?'image/gif':'image/png'})};
   };
   w.navigator.clipboard={writeText:async v=>{copied=v}};
   q('dialog').showModal=function(){this.open=true};
@@ -987,6 +987,14 @@ test('admin board stats preview copies current scores, filters, handles long ros
   assert.equal(imgUrl,'/bingo?event='+event.id+'&version=42&dropImage=0&player=123456789012345678');
   assert.equal(q('save').href,'blob:test');assert.equal(q('img').hidden,false);
 
+  q('gif').checked=true;await q('gif').onchange();
+  assert.match(imgUrl,/dropImage=0&player=123456789012345678&gif=1$/);
+  assert.equal(q('save').textContent,'Save GIF');
+  assert.match(q('save').download,/stats[.]gif$/);
+  assert.equal(q('png').hidden,true);
+  assert.equal(q('bundle').hidden,true);
+  q('gif').checked=false;await q('gif').onchange();
+  assert.equal(q('save').textContent,'Save PNG');
   const single=w.fetch;let sent;
   w.navigator.canShare=()=>true;w.navigator.share=async({files})=>{sent=files};
   w.fetch=async path=>({...await single(path),headers:{get:()=> '3'}});
