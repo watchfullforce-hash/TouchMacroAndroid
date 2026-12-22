@@ -1167,3 +1167,22 @@ test('notification bell hides for members, links to reviews, deduplicates alerts
   assert.equal(q('[data-tasks] a'),null);
  }finally{dom.window.close()}
 });
+
+test('Christmas board controls serve all three pictures and preserve the signup form',async()=>{
+ const {renderBingo,serveBingoItem}=await import('../backend/files/server-controls.mjs');
+ const event={id:'a'.repeat(24),created:1,title:'Winter',size:3,status:'draft',tiles:Array.from({length:9},(_,i)=>({name:'Secret '+i,source:'Boss',points:1})),teams:['A','B'].map(name=>({name,color:'#efbd70',members:[{id:name,name}]})),claims:[Array(9).fill(null),Array(9).fill(null)]};
+ const render=data=>new JSDOM(renderBingo({payload:{data},csrf:'test',esc:String,url:new URL('https://example.test/bingo?step=teams')})).window.document;
+ const admin=render({owner:true,event,standings:[],myTeam:-1});
+ assert.equal(admin.querySelectorAll('[value="bingo-cover"]').length,3);
+ for(const cover of ['tavern','castle','chest']){
+  const doc=render({owner:false,registration:{id:event.id,title:'Winter',cover,invite:'a'.repeat(48)}});
+  const src=doc.querySelector('[data-covered] img').getAttribute('src');
+  let bytes;
+  assert.equal(serveBingoItem(src,{writeHead(n,h){assert.equal(h['Content-Type'],'image/webp')},end(v){bytes=v}}),true);
+  assert.equal(bytes.toString('ascii',8,12),'WEBP');
+  assert.ok(doc.querySelector('[value="bingo-register"]'));
+  assert.doesNotMatch(doc.body.innerHTML,/Secret 0|bingo-cover|bingo-claim/);
+ }
+ event.cover='chest';
+ assert.ok(render({owner:true,event,standings:[],myTeam:-1}).querySelector('[name=mode][value=show]'));
+});
