@@ -952,7 +952,12 @@ test('admin board stats preview copies current scores, filters, handles long ros
  const data={event:event.id,version:'42',title:'Weekend',status:'Live standings',time:'12:30 UTC',total:9,teams:[{index:0,name:'Gold',completed:1,points:4,lines:0,bonus:0,players:[{id:'123456789012345678',name:'Alice',points:4,items:['Whip']}],needed:['Fang']}]};
  let js,copied;servePortalAsset({headers:{}},{writeHead(){},end(v){js=v}},new URL('https://example.test/bingo-tools.js'));
  try{
-  w.fetch=async path=>({ok:path.includes('&stats=1'),json:async()=>data});
+  let imgUrl;
+  w.URL.createObjectURL=()=> 'blob:test';w.URL.revokeObjectURL=()=>{};
+  w.fetch=async path=>{
+   if(path.includes('&stats=1'))return {ok:true,json:async()=>data};
+   imgUrl=path;return {ok:true,blob:async()=>new w.Blob(['png'],{type:'image/png'})};
+  };
   w.navigator.clipboard={writeText:async v=>{copied=v}};
   q('dialog').showModal=function(){this.open=true};
   w.eval(js);await q('open').onclick();await q('copy').onclick();
@@ -961,15 +966,15 @@ test('admin board stats preview copies current scores, filters, handles long ros
   assert.match(copied,/Alice · 1 drop · 4 pts/);
   assert.doesNotMatch(copied,/Whip|Fang|Still needed|0 bonus/);
   q('items').click();await q('copy').onclick();assert.match(copied,/› Whip/);
-  assert.equal(q('needed'),null);assert.equal(q('picker').options.length,2);
-  const statsFetch=w.fetch;
-  let imgUrl;
-  w.URL.createObjectURL=()=> 'blob:test';w.URL.revokeObjectURL=()=>{};
-  w.fetch=async path=>{imgUrl=path;return {ok:true,blob:async()=>new w.Blob(['png'],{type:'image/png'})}};
-  q('gallery').open=true;q('picker').selectedIndex=1;await q('picker').onchange();
+  assert.equal(q('needed'),null);assert.equal(q('picker').options.length,3);
+  assert.equal(imgUrl,'/bingo?event='+event.id+'&version=42&dropImage=all');
+  assert.equal(q('img').hidden,false);
+  assert.equal(q('plain').open,false);
+  assert.equal(q('copy').textContent,'Copy text only');
+  q('picker').selectedIndex=2;await q('picker').onchange();
   assert.equal(imgUrl,'/bingo?event='+event.id+'&version=42&dropImage=0&player=123456789012345678');
   assert.equal(q('save').href,'blob:test');assert.equal(q('img').hidden,false);
-  q('gallery').open=false;w.fetch=statsFetch;
+
   assert.match(q('records').textContent,/Alice · 1 confirmed/);
   q('items').click();
   data.total=25;
