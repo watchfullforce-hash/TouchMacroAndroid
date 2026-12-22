@@ -710,16 +710,19 @@ function bingoClient(){
   const get=name=>dialog.querySelector('[data-stats-'+name+']');
   const preview=get('preview'),copy=get('copy'),box=get('text'),status=get('status');
   let snapshot,parts=[],index=0,serial=0;
+  const markdown=text=>text.replace(/([\\*_~|\x60[\]()#])/g,'\\$1');
   function show(){
    box.hidden=true;preview.hidden=false;preview.replaceChildren();
    const lines=parts[index],multi=parts.length>1;
-   const suffix=multi?' · Part '+(index+1)+'/'+parts.length:'';
-   const markdown=s=>s.replace(/([\\*_~|\x60[\]()#])/g,'\\$1');
-   box.value=lines.map(([text,bold],i)=>{
+   const suffix=multi?' · '+(index+1)+'/'+parts.length:'';
+   box.value=lines.map(({text,style},i)=>{
     const label=text+(i===0?suffix:'');
-    const line=document.createElement(bold?'strong':'span');
-    line.textContent=label;preview.append(line,'\n');
-    return bold?'**'+markdown(label)+'**':markdown(label);
+    const line=document.createElement(style==='bold'?'strong':style==='meter'?'code':'span');
+    line.textContent=label;
+    if(style==='meter')line.style.cssText='color:#8ce6bc;background:#181b22;padding:2px 5px;border-radius:4px;font-size:.9em';
+    preview.append(line,'\n');
+    if(style==='meter')return '`'+label+'`';
+    return style==='bold'?'**'+markdown(label)+'**':markdown(label);
    }).join('\n');
    preview.scrollTop=0;
    status.textContent=multi?'Copy each part in order. '+(index+1)+' of '+parts.length:'Ready to paste into Discord';
@@ -728,44 +731,63 @@ function bingoClient(){
   }
   function build(){
    if(!snapshot)return;
-   const s=snapshot,header=['🏆 '+s.title+' · '+s.status,true];
-   let lines=[header],size=header[0].length*2+50,section='';
+   const s=snapshot,header={text:'🏆 '+s.title,style:'bold'};
+   const length=line=>markdown(line.text).length+5;
+   const start=length(header)+25;
+   let lines=[header],size=start;
    parts=[];index=0;
-   function add(text,bold=false){
-    const cost=text.length+(text.match(/[\\*_~|\x60[\]()#]/g)||[]).length+5;
-    if(size+cost>1900){
-     parts.push(lines);lines=[header];size=header[0].length*2+50;
-     if(section&&!bold){lines.push([section+' (continued)',true]);size+=section.length*2+20}
+   function add(text,style='',context=''){
+    const line={text,style},cost=length(line);
+    if(size+cost>1950){
+     parts.push(lines);lines=[header];size=start;
+     if(context)add(context+' · continued','bold');
+     if(!text)return;
     }
-    lines.push([text,bold]);size+=cost;
+    lines.push(line);size+=cost;
    }
-   add(s.time+(s.end?' · Ends '+s.end:''));
-   if(s.outcome)add(s.outcome,true);
-   if(s.prize)add('🎁 '+s.prize);
    const progress=s.teams.reduce((n,t)=>n+t.completed,0);
    const count=s.teams.reduce((n,t)=>n+t.players.length,0);
-   add(progress+' confirmed '+(progress===1?'drop':'drops')+' · '+count+(count===1?' player':' players'));
+   const totals=get('players').checked,items=get('items').checked,needed=get('needed').checked;
+   const compact=totals&&!items&&count<=5;
+   const plural=(n,word)=>n+' '+word+(n===1?'':'s');
+   const points=n=>plural(n,'pt');
+   add((s.status==='Live standings'?'Live':s.status)+' · '+plural(progress,'drop')+' · '+s.time.slice(-9));
+   if(s.outcome)add(s.outcome,'bold');
+   function player(m,team){
+    const score=plural(m.items.length,'drop')+(m.points!==m.items.length?' · '+points(m.points):'');
+    add('• '+m.name+' · '+score,items?'bold':'',team);
+    if(items)for(const item of m.items)add('   › '+item,'',team+' / '+m.name);
+   }
    s.teams.forEach((t,i)=>{
-    section=(i+1)+'. '+t.name;
-    if(size+250<1900)add('');
-    add(section+' · '+t.points+' pts · '+t.completed+'/'+s.total+' tiles ('+Math.round(100*t.completed/s.total)+'%)',true);
-    if(t.bonus||t.lines)add(t.lines+(t.lines===1?' completed line · ':' completed lines · ')+t.bonus+' bonus pts');
-    function list(prefix,items){
-     let line=prefix;
-     for(const item of items){
-      if(line.length+item.length>670){add(line);line=prefix}
-      line+=(line===prefix?'':', ')+item;
-     }
-     add(line);
-    }
-    if(get('players').checked){
-     if(!t.players.length)add('No players assigned');
-     for(const m of t.players)list('• '+m.name+' · '+m.points+' pts · '+m.items.length+(m.items.length===1?' drop':' drops')+(m.items.length?' — ':''),m.items);
-    }
-    if(get('needed').checked){
-     if(t.needed.length)list('Still needed — ',t.needed);else add('✅ Board complete');
-    }
+    const rank=s.teams.findIndex(x=>x.points===t.points&&x.completed===t.completed);
+    const medal=['🥇','🥈','🥉','4️⃣'][rank]||'•';
+    const pct=Math.round(t.completed*100/s.total);
+    const bars=t.completed===s.total?10:Math.min(9,Math.round(t.completed*10/s.total));
+    add('');
+    add(medal+' '+t.name+' · '+points(t.points),'bold');
+    add('█'.repeat(bars)+'░'.repeat(10-bars)+' '+pct+'% · '+t.completed+'/'+s.total,'meter');
+    if(t.bonus)add('+'+points(t.bonus)+' bonus');
+    if(compact)for(const m of t.players)player(m,t.name);
    });
+   if(s.end)add('⏳ Ends '+s.end);
+   if(s.prize)add('🎁 '+s.prize);
+   if(items||needed||totals&&!compact){
+    for(const t of s.teams){
+     add('');
+     add(t.name+' · '+plural(t.lines,'line'),'bold');
+     if(items||totals&&!compact){
+      if(!t.players.length)add('No players assigned');
+      for(const m of t.players)player(m,t.name);
+     }
+     if(needed){
+      if(!t.needed.length)add('✅ Board complete');
+      else{
+       add('Still needed · '+t.needed.length,'bold',t.name);
+       for(const item of t.needed)add('   › '+item,'',t.name+' / Still needed');
+      }
+     }
+    }
+   }
    parts.push(lines);show();
   }
   async function refresh(){
@@ -783,7 +805,9 @@ function bingoClient(){
   q('[data-stats-open]').onclick=()=>{dialog.showModal();return refresh()};
   get('close').onclick=()=>dialog.close();
   get('refresh').onclick=refresh;
-  get('players').onchange=get('needed').onchange=build;
+  get('needed').onchange=build;
+  get('items').onchange=()=>{if(get('items').checked)get('players').checked=true;build()};
+  get('players').onchange=()=>{if(!get('players').checked)get('items').checked=false;build()};
   get('prev').onclick=()=>{index--;show()};
   get('next').onclick=()=>{index++;show()};
   copy.onclick=async()=>{
@@ -1030,7 +1054,7 @@ function bingoClient(){
 
 }
 
-const portalAssetVersions={'/bingo-tools.js':'bingo8',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
+const portalAssetVersions={'/bingo-tools.js':'bingo9',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
 const portalAssetUrl=path=>path+'?v='+portalAssetVersions[path];
 function servePortalAsset(req,res,url){
  const path=url.pathname;if(!Object.hasOwn(portalAssetVersions,path))return false;
