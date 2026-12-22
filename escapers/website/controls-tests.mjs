@@ -983,6 +983,19 @@ test('admin board stats preview copies current scores, filters, handles long ros
   assert.equal(imgUrl,'/bingo?event='+event.id+'&version=42&dropImage=0&player=123456789012345678');
   assert.equal(q('save').href,'blob:test');assert.equal(q('img').hidden,false);
 
+  const single=w.fetch;let sent;
+  w.navigator.canShare=()=>true;w.navigator.share=async({files})=>{sent=files};
+  w.fetch=async path=>({...await single(path),headers:{get:()=> '3'}});
+  q('picker').selectedIndex=0;await q('picker').onchange();
+  assert.match(imgUrl,/dropImage=all&sheet=2$/);
+  assert.equal(q('position').textContent,'Overview · 1 / 3');
+  await q('shareall').onclick();assert.equal(sent.length,3);
+  q('forward').click();await q('send').onclick();
+  assert.equal(sent.length,1);assert.match(sent[0].name,/02-drops.png/);
+  w.fetch=async path=>path.includes('&sheet=1')?{ok:false}:{...await single(path),headers:{get:()=> '3'}};
+  await q('picker').onchange();assert.equal(q('actions').hidden,true);
+  assert.equal(q('bundle').hidden,true);
+  w.fetch=single;
   assert.match(q('records').textContent,/Alice · 1 confirmed/);
   q('items').click();
   data.total=25;

@@ -718,7 +718,7 @@ function bingoClient(){
   const preview=get('preview'),copy=get('copy'),box=get('text'),status=get('status');
   let snapshot,parts=[],index=0,serial=0;
   const gallery=get('gallery'),picker=get('picker'),img=get('img'),hint=get('hint');
-  let imageURL='',file,revision=0;
+  let file,revision=0;
   function switchView(view){
    for(const tab of dialog.querySelectorAll('[data-view]')){
     const selected=tab.dataset.view===view;
@@ -726,37 +726,114 @@ function bingoClient(){
    }
   }
   for(const tab of dialog.querySelectorAll('[data-view]'))tab.onclick=()=>switchView(tab.dataset.view);
+  let files=[],urls=[],current=0,expected=0,archive='',controller;
   function clearImage(){
-   revision++;file=null;
-   get('actions').hidden=true;img.hidden=true;img.removeAttribute('src');get('save').removeAttribute('href');
-   if(imageURL)URL.revokeObjectURL(imageURL);
-   imageURL='';
+   revision++;controller?.abort();file=null;files=[];current=expected=0;
+   for(const url of urls)URL.revokeObjectURL(url);
+   if(archive)URL.revokeObjectURL(archive);
+   urls=[];archive='';
+   for(const key of ['actions','pager','bundle'])get(key).hidden=true;
+   for(const key of ['save','zip'])get(key).removeAttribute('href');
+   img.hidden=true;img.removeAttribute('src');
   }
+  // PNGs are compressed already. Store each as an uncompressed ZIP entry.
+  async function zipImages(images){
+   const chunks=[],directory=[];
+   let offset=0,size=0;
+   const table=Uint32Array.from({length:256},(_,i)=>{
+    for(let k=0;k<8;k++)i=(i>>>1)^((i&1)?0xedb88320:0);
+    return i;
+   });
+   for(const image of images){
+    const bytes=new Uint8Array(await image.arrayBuffer()),name=new TextEncoder().encode(image.name);
+    let crc=-1;
+    for(const byte of bytes)crc=(crc>>>8)^table[(crc^byte)&255];
+    const local=new DataView(new ArrayBuffer(30)),entry=new DataView(new ArrayBuffer(46));
+    local.setUint32(0,0x04034b50,true);local.setUint16(4,20,true);local.setUint16(12,33,true);
+    local.setUint32(14,~crc,true);local.setUint32(18,bytes.length,true);local.setUint32(22,bytes.length,true);
+    local.setUint16(26,name.length,true);
+    entry.setUint32(0,0x02014b50,true);entry.setUint16(4,20,true);
+    new Uint8Array(entry.buffer).set(new Uint8Array(local.buffer,4,24),6);
+    entry.setUint32(42,offset,true);
+    chunks.push(local,name,bytes);directory.push(entry,name);
+    offset+=30+name.length+bytes.length;size+=46+name.length;
+   }
+   const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);
+   end.setUint16(8,images.length,true);end.setUint16(10,images.length,true);
+   end.setUint32(12,size,true);end.setUint32(16,offset,true);
+   return new Blob([...chunks,...directory,end],{type:'application/zip'});
+  }
+  function canSend(list){
+   try{return !!(navigator.share&&navigator.canShare?.({files:list}))}catch{return false}
+  }
+  function showPage(i){
+   if(!files[i])return;
+   current=i;file=files[i];img.parentElement.scrollTop=0;
+   img.src=urls[i];img.hidden=false;
+   img.alt=expected===1?'Bingo scores and player drops':i?'Team drops · page '+(i+1):'Bingo overview';
+   get('save').href=urls[i];get('save').download=file.name;
+   get('pager').hidden=expected===1;
+   get('back').disabled=i===0;get('forward').disabled=i+1>=files.length;
+   get('position').textContent=(i?'Team drops':'Overview')+' · '+(i+1)+' / '+expected;
+   get('send').hidden=!canSend([file]);
+   get('send').textContent=expected===1?'Share image':i?'Share page':'Share overview';
+   get('png').hidden=!(window.ClipboardItem&&navigator.clipboard?.write);
+   get('png').textContent=expected===1?'Copy image':'Copy';
+   get('actions').hidden=false;
+  }
+  get('back').onclick=()=>showPage(current-1);
+  get('forward').onclick=()=>showPage(current+1);
   async function renderCard(){
    clearImage();
    if(!snapshot||!dialog.open||!picker.value)return;
-   img.parentElement.scrollTop=0;
-   const n=revision;
+   const n=revision,base='bingo-'+board.dataset.event.slice(-6);
+   const path='/bingo?event='+board.dataset.event+'&version='+snapshot.version+'&dropImage='+picker.value+(get('labels').checked?'&names=1':'');
+   controller=new AbortController();
    hint.textContent='Loading confirmed drops…';
+   expected=1;
    try{
-    const res=await fetch('/bingo?event='+board.dataset.event+'&version='+snapshot.version+'&dropImage='+picker.value+(get('labels').checked?'&names=1':''),{cache:'no-store'});
-    if(!res.ok)throw Error();
-    const blob=await res.blob();
-    if(blob.type!=='image/png')throw Error();
-    if(n!==revision)return;
-    imageURL=URL.createObjectURL(blob);
-    img.src=imageURL;img.hidden=false;
-    get('save').href=imageURL;
-    file=new File([blob],'bingo-'+board.dataset.event.slice(-6)+'-drops.png',{type:'image/png'});
-    get('send').hidden=!(navigator.share&&navigator.canShare?.({files:[file]}));
-    get('png').hidden=!(window.ClipboardItem&&navigator.clipboard?.write);
-    get('actions').hidden=false;
+    for(let i=0;i<expected;i++){
+     if(i)hint.textContent='Preparing image '+(i+1)+' of '+expected+'…';
+     const res=await fetch(path+(i?'&sheet='+i:''),{cache:'no-store',signal:controller.signal});
+     if(n!==revision)return;
+     const total=Number(res.headers?.get('X-Bingo-Pages')||1);
+     if(!res.ok||!Number.isInteger(total)||total<1||total>101||(i&&total!==expected))throw Error();
+     expected=total;
+     const blob=await res.blob();
+     if(n!==revision)return;
+     if(blob.type!=='image/png')throw Error();
+     files.push(new File([blob],base+'-'+String(i+1).padStart(2,'0')+(i||total===1?'-drops':'-overview')+'.png',{type:'image/png'}));
+     urls.push(URL.createObjectURL(blob));
+     if(!i)showPage(0);
+     else get('forward').disabled=current+1>=files.length;
+    }
     hint.textContent='';
-   }catch{if(n===revision)hint.textContent='Image unavailable or scores changed. Refresh the stats and try again.'}
+   }catch{
+    if(n===revision){
+     clearImage();hint.textContent='Could not load the full set. Refresh scores and try again.';
+    }
+    return;
+   }
+   if(expected===1)return;
+   get('shareall').hidden=!canSend(files);
+   get('shareall').textContent='Share all ('+expected+')';
+   get('bundle').hidden=false;get('zip').hidden=true;
+   try{
+    const zip=await zipImages(files);
+    if(n!==revision)return;
+    archive=URL.createObjectURL(zip);get('zip').href=archive;get('zip').download=base+'.zip';get('zip').hidden=false;
+   }catch{if(n===revision)hint.textContent='Save each page as a PNG.'}
   }
   picker.onchange=get('labels').onchange=renderCard;
   dialog.onclose=()=>{serial++;switchView('gallery');clearImage()};
-  get('send').onclick=async()=>{try{await navigator.share({files:[file]})}catch(err){if(err.name!=='AbortError')hint.textContent='Save the PNG and attach it in Discord.'}};
+  async function sendPages(list){
+   const n=revision;
+   try{await navigator.share({files:list})}catch(err){
+    if(n===revision&&err.name!=='AbortError')hint.textContent=list.length>1?'Try sharing one page at a time.':'Save the PNG and attach it in Discord.';
+   }
+  }
+  get('send').onclick=()=>sendPages([file]);
+  get('shareall').onclick=()=>sendPages(files);
   get('png').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':file})]);hint.textContent='Image copied. Paste it into Discord.'}catch{hint.textContent='Save the PNG and attach it in Discord.'}};
   function audit(){
    get('scope').textContent=snapshot.title+' · Board '+snapshot.event.slice(-6);
@@ -1120,7 +1197,7 @@ function bingoClient(){
 
 }
 
-const portalAssetVersions={'/bingo-tools.js':'bingo12',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
+const portalAssetVersions={'/bingo-tools.js':'bingo13',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
 const portalAssetUrl=path=>path+'?v='+portalAssetVersions[path];
 function servePortalAsset(req,res,url){
  const path=url.pathname;if(!Object.hasOwn(portalAssetVersions,path))return false;
@@ -1573,9 +1650,11 @@ const server = http.createServer(async (req,res) => {
       if(url.searchParams.has('dropImage')){
        const team=url.searchParams.get('dropImage'),version=url.searchParams.get('version'),player=url.searchParams.get('player')||'';
        if(!event||!/^(all|[0-3])$/.test(team)||!/^\d{1,16}$/.test(version||'')||player&&!/^\d{17,20}$/.test(player))return json(res,400,{});
-       const r=await sendBingo(session.token,'bingo-drop-image',{event,team,player,version,names:url.searchParams.get('names')==='1'?'1':'0'});
-       if(!r.ok||!r.data?.image||r.data.event!==event||r.data.version!==version)return json(res,409,{});
-       res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
+       const sheet=url.searchParams.get('sheet')||'0';
+       if(!/^[0-9]{1,3}$/.test(sheet))return json(res,400,{});
+       const r=await sendBingo(session.token,'bingo-drop-image',{event,team,player,version,page:sheet,names:url.searchParams.get('names')==='1'?'1':'0'});
+       if(!r.ok||!r.data?.image||r.data.event!==event||r.data.version!==version||(r.data.page??0)!==Number(sheet))return json(res,409,{});
+       res.writeHead(200,{'Content-Type':'image/png','X-Bingo-Pages':String(r.data.pages||1),'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
        return res.end(Buffer.from(r.data.image,'base64'));
       }
       let result;
