@@ -1039,3 +1039,34 @@ test('move shortcut opens team rosters and excludes the current team',async()=>{
  assert.equal(form.elements.namedItem('from').value,'1');
  assert.deepEqual([...form.querySelectorAll('option')].map(x=>x.value),['','0']);
 });
+
+test('Rivals banners are local, cached and switch on member boards without granting admin controls',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const members=[{id:'me',name:'Player',drops:3,points:3}];
+ const teams=['Gold','Blue'].map((name,index)=>({index,name,color:'#498dbc',points:index*3,completed:index*3,members:index?members:[]}));
+ const event={id:'b'.repeat(24),status:'live',created:1,title:'Test Bingo',size:3,teams,tiles:Array.from({length:9},(_,i)=>({name:'Drop '+i,source:'Test',points:1})),claims:teams.map(()=>Array(9).fill(null))};
+ for(const i of [0,4,8])event.claims[1][i]={member:'me',at:1};
+ const html=renderBingo({payload:{data:{event,standings:[teams[1],teams[0]],myTeam:1,actor:'me',owner:false}},csrf:'test',esc:String,url:new URL('https://example.test/bingo')});
+ const dom=new JSDOM(html,{runScripts:'outside-only',url:'https://example.test/bingo'});
+ const w=dom.window,d=w.document;
+ try{
+  let js;
+  servePortalAsset({headers:{}},{writeHead(){},end(v){js=v}},new URL('https://example.test/bingo-tools.js'));
+  w.localStorage.setItem('bingoRivalsTheme','raids');w.eval(js);
+  const board=d.querySelector('[data-live-board]'),skin=d.querySelector('[data-board-theme]');
+  assert.equal(board.dataset.skin,'raids');
+  assert.equal(d.querySelector('.b-rivals-lead').textContent,'Blue leads by 3 points');
+  assert.equal(d.querySelectorAll('[data-line]').length,3);
+  assert.equal(d.querySelectorAll('[value=bingo-claim]').length,6);
+  assert.equal(d.querySelectorAll('[value=bingo-undo]').length,3);
+  assert.equal(d.querySelector('[data-stats-open]'),null);
+  assert.equal(d.querySelectorAll('.b-rival').length,2);
+  for(const name of ['wilderness','raids','winter']){
+   skin.value=name==='winter'?'':name;skin.onchange();
+   assert.equal(board.dataset.skin,name);
+   let bytes;
+   assert.ok(servePortalAsset({headers:{}},{writeHead(code,h){assert.equal(h['Content-Type'],'image/webp');assert.match(h['Cache-Control'],/max-age/)},end(v){bytes=v}},new URL('https://example.test/bingo-rivals/'+name+'.webp')));
+   assert.equal(bytes.toString('ascii',8,12),'WEBP');
+  }
+ }finally{w.close()}
+});
