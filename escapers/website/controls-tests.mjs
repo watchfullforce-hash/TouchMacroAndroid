@@ -1112,3 +1112,32 @@ test('player manager finds assigned players and offers guarded removal on live b
   assert.doesNotMatch(render(true),/value="bingo-(move|remove)"/);
  }finally{dom.window.close()}
 });
+
+test('large Bingo creation and draft forms share sizes, difficulty and estimates',async()=>{
+ const {renderBingo,serveBingoItem}=await import('../backend/files/server-controls.mjs');
+ const event={id:'a'.repeat(24),status:'draft',size:7,tier:'early',title:'Weekend',teams:['A','B'].map(name=>({name,members:[]})),tiles:Array.from({length:49},(_,i)=>({name:i?'Item '+i:'Cowhide',source:'Cows',points:2})),claims:[Array(49).fill(null),Array(49).fill(null)]};
+ for(const edit of [false,true]){
+  const html=renderBingo({payload:{data:{owner:true,event:edit?event:null,myTeam:-1}},csrf:'test',esc:String,url:new URL('https://example.test/bingo?'+(edit?'step=board':'new=1'))});
+  const dom=make(html),w=dom.window,d=w.document;
+  try{
+   const f=d.querySelector('select[name=size]').form;
+   assert.equal(new w.FormData(f).get('tier'),edit?'early':'mid');
+   assert.equal(f.querySelectorAll('[name=tier]').length,4);
+   f.querySelector('[value=late]').click();
+   for(const n of [6,7]){
+    f.elements.size.value=String(n);f.elements.size.dispatchEvent(new w.Event('change',{bubbles:true}));
+    const data=new w.FormData(f);assert.equal(data.get('tier'),'late');
+    assert.equal(data.get('size'),String(n));
+    assert.ok(f.querySelector('[data-bingo-estimate]').textContent.startsWith(n*n+' tiles · '+n*n*(edit?2:1)+' '));
+   }
+   if(edit){
+    assert.equal(d.querySelectorAll('.b-grid[data-large] .b-tile').length,49);
+    assert.ok(d.querySelector('a[href*="tile=48"]'));
+    assert.equal(d.querySelector('.b-grid img').getAttribute('src'),'/bingo-items/Cowhide.png');
+   }
+  }finally{w.close()}
+ }
+ let png;assert.ok(serveBingoItem('/bingo-items/Cowhide.png',{writeHead(){},end(buf){png=buf}}));
+ assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a');
+ assert.equal(serveBingoItem('/bingo-items/unknown.png',{}),false);
+});
