@@ -976,6 +976,10 @@ test('admin board stats preview copies current scores, filters, handles long ros
    assert.equal(q(view).hidden,false);
    assert.equal(q('gallery').hidden,view!=='gallery');
   }
+  q('theme').value='raids';await q('theme').onchange();
+  assert.match(imgUrl,/&theme=raids$/);
+  assert.equal(w.localStorage.getItem('bingoRivalsTheme'),'raids');
+  q('theme').value='';await q('theme').onchange();
   q('labels').checked=true;await q('labels').onchange();
   assert.match(imgUrl,/&names=1$/);q('labels').checked=false;
   assert.equal(q('copy').textContent,'Copy text only');

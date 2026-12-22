@@ -787,7 +787,7 @@ function bingoClient(){
    clearImage();
    if(!snapshot||!dialog.open||!picker.value)return;
    const n=revision,base='bingo-'+board.dataset.event.slice(-6);
-   const path='/bingo?event='+board.dataset.event+'&version='+snapshot.version+'&dropImage='+picker.value+(get('labels').checked?'&names=1':'');
+   const path='/bingo?event='+board.dataset.event+'&version='+snapshot.version+'&dropImage='+picker.value+(get('theme').value?'&theme='+get('theme').value:'')+(get('labels').checked?'&names=1':'');
    controller=new AbortController();
    hint.textContent='Loading confirmed drops…';
    expected=1;
@@ -824,6 +824,9 @@ function bingoClient(){
     archive=URL.createObjectURL(zip);get('zip').href=archive;get('zip').download=base+'.zip';get('zip').hidden=false;
    }catch{if(n===revision)hint.textContent='Save each page as a PNG.'}
   }
+  const theme=get('theme');
+  try{theme.value=localStorage.getItem('bingoRivalsTheme')||'';if(theme.selectedIndex<0)theme.value=''}catch{}
+  theme.onchange=()=>{try{localStorage.setItem('bingoRivalsTheme',theme.value)}catch{}return renderCard()};
   picker.onchange=get('labels').onchange=renderCard;
   dialog.onclose=()=>{serial++;switchView('gallery');clearImage()};
   async function sendPages(list){
@@ -1197,7 +1200,7 @@ function bingoClient(){
 
 }
 
-const portalAssetVersions={'/bingo-tools.js':'bingo13',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
+const portalAssetVersions={'/bingo-tools.js':'bingo14',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
 const portalAssetUrl=path=>path+'?v='+portalAssetVersions[path];
 function servePortalAsset(req,res,url){
  const path=url.pathname;if(!Object.hasOwn(portalAssetVersions,path))return false;
@@ -1652,7 +1655,7 @@ const server = http.createServer(async (req,res) => {
        if(!event||!/^(all|[0-3])$/.test(team)||!/^\d{1,16}$/.test(version||'')||player&&!/^\d{17,20}$/.test(player))return json(res,400,{});
        const sheet=url.searchParams.get('sheet')||'0';
        if(!/^[0-9]{1,3}$/.test(sheet))return json(res,400,{});
-       const r=await sendBingo(session.token,'bingo-drop-image',{event,team,player,version,page:sheet,names:url.searchParams.get('names')==='1'?'1':'0'});
+       const r=await sendBingo(session.token,'bingo-drop-image',{event,team,player,version,page:sheet,theme:['raids','wilderness'].includes(url.searchParams.get('theme'))?url.searchParams.get('theme'):'winter',names:url.searchParams.get('names')==='1'?'1':'0'});
        if(!r.ok||!r.data?.image||r.data.event!==event||r.data.version!==version||(r.data.page??0)!==Number(sheet))return json(res,409,{});
        res.writeHead(200,{'Content-Type':'image/png','X-Bingo-Pages':String(r.data.pages||1),'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
        return res.end(Buffer.from(r.data.image,'base64'));
