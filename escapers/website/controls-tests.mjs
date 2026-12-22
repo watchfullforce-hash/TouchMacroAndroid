@@ -1070,3 +1070,30 @@ test('Rivals banners are local, cached and switch on member boards without grant
   }
  }finally{w.close()}
 });
+
+test('player manager finds assigned players and offers guarded removal on live boards',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const teams=['Gold','Blue'].map((name,index)=>({index,name,color:'#498dbc',points:index,completed:index,members:[{id:String(index),name:'Member '+index,rsn:index?'Alice':'Bob'}]}));
+ const event={id:'a'.repeat(24),status:'live',created:1,updated:42,title:'Weekend',size:3,teams,tiles:Array.from({length:9},(_,i)=>({name:'Drop '+i,source:'Test',points:1})),claims:teams.map(()=>Array(9).fill(null))};
+ event.claims[1][0]={member:'1',at:1};
+ const render=owner=>renderBingo({payload:{data:{event,standings:teams,myTeam:1,actor:'1',owner}},csrf:'test',esc:String,url:new URL('https://example.test/bingo?step=teams&move=1')});
+ assert.doesNotMatch(render(false),/value="bingo-remove"/);
+ const dom=new JSDOM(render(true),{runScripts:'outside-only',url:'https://example.test/bingo'});
+ try{
+  const w=dom.window,d=w.document;
+  let js;servePortalAsset({headers:{}},{writeHead(){},end(v){js=v}},new URL('https://example.test/bingo-tools.js'));
+  w.eval(js);
+  const filter=d.querySelector('[data-player-filter]');filter.value='ali';filter.oninput();
+  assert.equal(d.querySelectorAll('[data-player-search]:not([hidden])').length,1);
+  const row=d.querySelector('[data-player-search]:not([hidden])');
+  const remove=row.querySelector('[value=bingo-remove]').form;
+  assert.equal(remove.elements.namedItem('version').value,'42');
+  assert.equal(remove.elements.namedItem('from').value,'1');
+  assert.equal(remove.elements.namedItem('member').value,'1');
+  assert.equal(remove.elements.namedItem('clear').required,true);
+  assert.equal(remove.elements.namedItem('confirm').required,true);
+  assert.equal(remove.checkValidity(),false);
+  event.status='closed';
+  assert.doesNotMatch(render(true),/value="bingo-(move|remove)"/);
+ }finally{dom.window.close()}
+});
