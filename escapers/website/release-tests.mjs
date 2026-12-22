@@ -154,7 +154,7 @@ test('invite survives Discord OAuth and signup requires a valid session form wit
 
 test('board stats require an organiser, use confirmed claims and omit sensitive event fields',async()=>{
  const id='a'.repeat(24),path='/bingo?event='+id+'&stats=1';
- const event={id,title:'Weekend @everyone',status:'live',invite:'secret',signups:[{name:'Waiting'}],pending:[{tile:1}],tiles:[{name:'Whip'},{name:'Fang'}],claims:[[{member:'123'},null]]};
+ const event={id,title:'Weekend @everyone',status:'live',invite:'secret',signups:[{name:'Waiting'}],pending:[{tile:1}],teams:[{name:'Red',members:[{id:'123',name:'Private',rsn:'Alice'}]}],tiles:[{name:'Whip',points:2},{name:'Fang',points:3}],claims:[[{member:'123',via:'Dink',at:987},null]]};
  const data={owner:false,event,standings:[{index:0,name:'Red',points:4,completed:1,bonus:2,members:[{id:'123',name:'Private',rsn:'Alice',points:2}]}]};
  const site=await signedInSite(86400,async()=>({ok:true,data:{data}}));
  assert.equal((await site.request(path)).statusCode,403);
@@ -162,7 +162,11 @@ test('board stats require an organiser, use confirmed claims and omit sensitive 
  const result=await site.request(path);assert.equal(result.statusCode,200);
  assert.doesNotMatch(result.body,/secret|Waiting|Private|@everyone/);
  const t=JSON.parse(result.body).teams[0];
- assert.deepEqual(t.players,[{name:'Alice',points:2,items:['Whip']}]);
- assert.deepEqual(t.needed,['Fang']);assert.equal(t.bonus,2);
+ assert.deepEqual(t.players[0].items,['Whip']);assert.equal(t.players[0].drops[0].source,'Dink');
+ assert.doesNotMatch(result.body,/Fang|needed/);assert.equal(t.bonus,2);
+ assert.equal((await site.request(path.replace(id,'b'.repeat(24)))).statusCode,403);
+ event.claims[0][0]=null;data.standings[0].bonus=0;
+ const updated=JSON.parse((await site.request(path)).body).teams[0];
+ assert.equal(updated.completed,0);assert.equal(updated.players[0].points,0);assert.equal(updated.points,0);
  event.status='draft';assert.equal((await site.request(path)).statusCode,403);
 });

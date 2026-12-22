@@ -688,15 +688,22 @@ function bingoStats({event:e,standings,outcome}){
  const clean=s=>String(s||'').replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/@/g,'＠').replace(/[<>]/g,'').replace(/:\/\//g,':\u200b//');
  const total=e.tiles.length;
  return {
-  title:clean(e.title),status:e.status==='closed'?'Final standings':e.rules?.start>Date.now()?'Starting soon':e.rules?.end<=Date.now()&&e.rules?.end?'Time up':'Live standings',
+  event:e.id,version:String(e.updated||e.created),
+  title:clean(e.title),status:e.status==='closed'?'Final standings':e.rules?.start>Date.now()?'Starting soon':e.rules?.end&&e.rules.end<=Date.now()?'Time up':'Live standings',
   outcome:clean(outcome),time:new Date().toISOString().slice(0,16).replace('T',' ')+' UTC',
   prize:clean(e.rules?.prize),end:e.status==='live'&&e.rules?.end?new Date(e.rules.end).toISOString().slice(0,16).replace('T',' ')+' UTC':'',
   total,teams:standings.map(team=>{
-   const row=e.claims[team.index];
-   return {name:clean(team.name),points:team.points,bonus:team.bonus||0,completed:team.completed,lines:team.lines||0,
-    players:team.members.map(m=>({name:clean(m.rsn||m.name||'Player'),points:m.points,
-     items:e.tiles.filter((tile,i)=>row[i]?.member===m.id).map(tile=>clean(tile.name))})),
-    needed:e.tiles.filter((tile,i)=>!row[i]).map(tile=>clean(tile.name))};
+   const row=e.claims[team.index],bonus=team.bonus||0;
+   const players=e.teams[team.index].members.map(m=>{
+    const drops=e.tiles.flatMap((tile,i)=>{
+     const c=row[i];
+     if(!c||c.member!==m.id)return [];
+     return [{name:clean(tile.name),points:tile.points,at:c.at,source:c.via==='Dink'?'Dink':c.via==='Reviewed'?'Reviewed':'Manual'}];
+    });
+    return {id:m.id,name:clean(m.rsn||m.name||'Player'),points:drops.reduce((n,d)=>n+d.points,0),items:drops.map(d=>d.name),drops};
+   }).sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name));
+   return {index:team.index,name:clean(e.teams[team.index].name),points:players.reduce((n,m)=>n+m.points,bonus),bonus,
+    completed:players.reduce((n,m)=>n+m.items.length,0),lines:team.lines||0,players};
   })
  };
 }
@@ -710,6 +717,60 @@ function bingoClient(){
   const get=name=>dialog.querySelector('[data-stats-'+name+']');
   const preview=get('preview'),copy=get('copy'),box=get('text'),status=get('status');
   let snapshot,parts=[],index=0,serial=0;
+  const gallery=get('gallery'),picker=get('picker'),img=get('img'),hint=get('hint');
+  let imageURL='',file,revision=0;
+  function clearImage(){
+   revision++;file=null;
+   get('actions').hidden=true;img.hidden=true;img.removeAttribute('src');get('save').removeAttribute('href');
+   if(imageURL)URL.revokeObjectURL(imageURL);
+   imageURL='';
+  }
+  async function renderCard(){
+   clearImage();
+   if(!snapshot||!gallery.open||!picker.value)return;
+   const n=revision;
+   hint.textContent='Loading confirmed drops…';
+   try{
+    const res=await fetch('/bingo?event='+board.dataset.event+'&version='+snapshot.version+'&dropImage='+picker.value,{cache:'no-store'});
+    if(!res.ok)throw Error();
+    const blob=await res.blob();
+    if(blob.type!=='image/png')throw Error();
+    if(n!==revision)return;
+    imageURL=URL.createObjectURL(blob);
+    img.src=imageURL;img.hidden=false;
+    get('save').href=imageURL;
+    file=new File([blob],'bingo-'+board.dataset.event.slice(-6)+'-drops.png',{type:'image/png'});
+    get('send').hidden=!navigator.canShare?.({files:[file]});
+    get('png').hidden=!(window.ClipboardItem&&navigator.clipboard?.write);
+    get('actions').hidden=false;
+    hint.textContent='Share this PNG with Discord or save it as an attachment.';
+   }catch{if(n===revision)hint.textContent='Image unavailable or scores changed. Refresh the stats and try again.'}
+  }
+  gallery.ontoggle=picker.onchange=renderCard;
+  dialog.onclose=()=>{gallery.open=false;clearImage()};
+  get('send').onclick=async()=>{try{await navigator.share({files:[file]})}catch(err){if(err.name!=='AbortError')hint.textContent='Save the PNG and attach it in Discord.'}};
+  get('png').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':file})]);hint.textContent='Image copied. Paste it into Discord.'}catch{hint.textContent='Save the PNG and attach it in Discord.'}};
+  function audit(){
+   get('scope').textContent=snapshot.title+' · Board '+snapshot.event.slice(-6);
+   const records=get('records');records.replaceChildren();picker.replaceChildren();
+   for(const team of snapshot.teams){
+    if(team.completed)picker.add(new Option(team.name+' · '+team.completed,String(team.index)));
+    for(const m of team.players){
+     const title=document.createElement('strong');
+     title.textContent=team.name+' · '+m.name+' · '+m.items.length+' confirmed';
+     records.append(title,document.createElement('br'));
+     if(m.items.length)picker.add(new Option(team.name+' / '+m.name,String(team.index)+'&player='+encodeURIComponent(m.id)));
+     for(const d of m.drops||[]){
+      const row=document.createElement('p');
+      row.textContent=d.name+' · '+d.source+(d.at?' · '+new Date(d.at).toLocaleString():'');
+      records.append(row);
+     }
+    }
+   }
+   gallery.hidden=!picker.options.length;
+   if(gallery.open)renderCard();
+  }
+
   const markdown=text=>text.replace(/([\\*_~|\x60[\]()#])/g,'\\$1');
   function show(){
    box.hidden=true;preview.hidden=false;preview.replaceChildren();
@@ -747,7 +808,7 @@ function bingoClient(){
    }
    const progress=s.teams.reduce((n,t)=>n+t.completed,0);
    const count=s.teams.reduce((n,t)=>n+t.players.length,0);
-   const totals=get('players').checked,items=get('items').checked,needed=get('needed').checked;
+   const totals=get('players').checked,items=get('items').checked;
    const compact=totals&&!items&&count<=5;
    const plural=(n,word)=>n+' '+word+(n===1?'':'s');
    const points=n=>plural(n,'pt');
@@ -771,7 +832,7 @@ function bingoClient(){
    });
    if(s.end)add('⏳ Ends '+s.end);
    if(s.prize)add('🎁 '+s.prize);
-   if(items||needed||totals&&!compact){
+   if(items||totals&&!compact){
     for(const t of s.teams){
      add('');
      add(t.name+' · '+plural(t.lines,'line'),'bold');
@@ -779,19 +840,13 @@ function bingoClient(){
       if(!t.players.length)add('No players assigned');
       for(const m of t.players)player(m,t.name);
      }
-     if(needed){
-      if(!t.needed.length)add('✅ Board complete');
-      else{
-       add('Still needed · '+t.needed.length,'bold',t.name);
-       for(const item of t.needed)add('   › '+item,'',t.name+' / Still needed');
-      }
-     }
     }
    }
    parts.push(lines);show();
   }
   async function refresh(){
    const ticket=++serial;
+   clearImage();gallery.hidden=true;get('audit').hidden=true;get('records').replaceChildren();get('scope').textContent='';
    snapshot=null;parts=[];copy.disabled=true;box.hidden=true;box.value='';preview.textContent='';
    get('prev').hidden=get('next').hidden=true;status.textContent='Checking current scores…';
    try{
@@ -799,13 +854,14 @@ function bingoClient(){
     if(!r.ok)throw Error();
     const data=await r.json();
     if(ticket!==serial)return;
-    snapshot=data;build();
+    if(data.event!==board.dataset.event)throw Error();
+    snapshot=data;get('audit').hidden=false;audit();build();
    }catch{if(ticket===serial)status.textContent='Could not load scores. Refresh or sign in again.'}
   }
   q('[data-stats-open]').onclick=()=>{dialog.showModal();return refresh()};
   get('close').onclick=()=>dialog.close();
   get('refresh').onclick=refresh;
-  get('needed').onchange=build;
+
   get('items').onchange=()=>{if(get('items').checked)get('players').checked=true;build()};
   get('players').onchange=()=>{if(!get('players').checked)get('items').checked=false;build()};
   get('prev').onclick=()=>{index--;show()};
@@ -1054,7 +1110,7 @@ function bingoClient(){
 
 }
 
-const portalAssetVersions={'/bingo-tools.js':'bingo9',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
+const portalAssetVersions={'/bingo-tools.js':'bingo10',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
 const portalAssetUrl=path=>path+'?v='+portalAssetVersions[path];
 function servePortalAsset(req,res,url){
  const path=url.pathname;if(!Object.hasOwn(portalAssetVersions,path))return false;
@@ -1299,7 +1355,7 @@ const server = http.createServer(async (req,res) => {
   res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Referrer-Policy','same-origin');
   res.setHeader('Content-Security-Policy',
-    "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' https://oldschool.runescape.wiki; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' blob: https://oldschool.runescape.wiki; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 
   try {
     const url = new URL(req.url, origin);
@@ -1504,12 +1560,20 @@ const server = http.createServer(async (req,res) => {
       if(req.method!=='GET')return page(res,'Method not allowed.',405);
       const event=url.searchParams.get('event');
       if(event&&!/^[a-f0-9]{24}$/.test(event))return page(res,'Invalid event link.',400);
+      if(url.searchParams.has('dropImage')){
+       const team=url.searchParams.get('dropImage'),version=url.searchParams.get('version'),player=url.searchParams.get('player')||'';
+       if(!event||!/^\d$/.test(team)||!/^\d{1,16}$/.test(version||'')||player&&!/^\d{17,20}$/.test(player))return json(res,400,{});
+       const r=await sendBingo(session.token,'bingo-drop-image',{event,team,player,version});
+       if(!r.ok||!r.data?.image||r.data.event!==event||r.data.version!==version)return json(res,409,{});
+       res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
+       return res.end(Buffer.from(r.data.image,'base64'));
+      }
       let result;
       const invite=url.searchParams.get('invite');
       try{result=await sendBingo(session.token,event?'bingo-view':'bingo-list',event?{event,...(/^[a-f0-9]{48}$/.test(invite||'')?{invite}:{})}:{})}catch{result={ok:false,message:'Bingo is temporarily unavailable.'}}
       if(url.searchParams.get('stats')==='1'){
        const data=result.ok&&result.data?.data;
-       if(!data?.event||data.owner!==true||data.event.status==='draft')return json(res,403,{error:'Bingo administrator required.'});
+       if(!event||data?.event?.id!==event||data.owner!==true||!['live','closed'].includes(data.event.status))return json(res,403,{error:'Bingo administrator required.'});
        return json(res,200,bingoStats(data));
       }
       const notice=session.bingoNotice;delete session.bingoNotice;
