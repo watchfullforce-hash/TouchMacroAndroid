@@ -32,7 +32,7 @@ import {EventEmitter} from 'node:events';
 import crypto from 'node:crypto';
 
 // Exercise the actual request handler without binding a port or contacting Discord.
-async function signedInSite(lifetime=86400,sendBingo=()=>{},admin=false){
+async function signedInSite(lifetime=86400,sendBingo=()=>{},admin=false,snapshot=null){
  const source=readFileSync(new URL('../backend/files/server.mjs',import.meta.url),'utf8');
  const start=source.indexOf('const origin ='),end=source.indexOf('server.listen(');
  assert.ok(start>0&&end>start);
@@ -45,9 +45,9 @@ async function signedInSite(lifetime=86400,sendBingo=()=>{},admin=false){
   calls++;
   return replies.shift()||Response.json([{id:'guild',owner:!admin,permissions:'8',name:'Guild'}]);
  };
- const site=new Function('renderBingo','sendBingo','crypto','http','Date','fetch','setInterval','setTimeout',
+ const site=new Function('fs','renderBingo','sendBingo','crypto','http','Date','fetch','setInterval','setTimeout',
   "const renderInventory=()=>null,stateDir='',oauth={},guildId='guild',ownerId='owner',websiteFeature=async()=>({});"+
-  source.slice(start,end)+';return {server,sessions,origin}')(renderBingo,sendBingo,crypto,{createServer:f=>f},class extends Date {static now(){return now}},fetch,()=>({unref(){}}),f=>f());
+  source.slice(start,end)+';return {server,sessions,origin}')({readFileSync:()=>JSON.stringify(snapshot)},renderBingo,sendBingo,crypto,{createServer:f=>f},class extends Date {static now(){return now}},fetch,()=>({unref(){}}),f=>f());
  let cookie='';
  async function request(url,mode='navigate',method='GET',body=''){
   const res=new EventEmitter();
@@ -169,4 +169,17 @@ test('board stats require an organiser, use confirmed claims and omit sensitive 
  const updated=JSON.parse((await site.request(path)).body).teams[0];
  assert.equal(updated.completed,0);assert.equal(updated.players[0].points,0);assert.equal(updated.points,0);
  event.status='draft';assert.equal((await site.request(path)).statusCode,403);
+});
+
+test('notification endpoint requires administrator permission and polling never extends idle sessions',async()=>{
+ const site=await signedInSite(86400,undefined,true,{schema:1,guild:'guild',generated:0,attention:[]});
+ const check=()=>site.request('/api/admin-attention','cors');
+ assert.equal((await check()).statusCode,200);
+ site.advance(55);
+ assert.equal((await check()).statusCode,503);
+ site.advance(6);
+ assert.equal((await check()).statusCode,401);
+ const member=await signedInSite(86400,undefined,true);
+ member.replies.push(Response.json([{id:'guild',owner:false,permissions:'0'}]));
+ assert.equal((await member.request('/api/admin-attention','cors')).statusCode,403);
 });

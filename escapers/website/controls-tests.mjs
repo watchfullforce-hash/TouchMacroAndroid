@@ -1141,3 +1141,29 @@ test('large Bingo creation and draft forms share sizes, difficulty and estimates
  assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a');
  assert.equal(serveBingoItem('/bingo-items/unknown.png',{}),false);
 });
+
+test('notification bell hides for members, links to reviews, deduplicates alerts and clears resolved work',async()=>{
+ const attention=new Function('esc',part+'\nreturn adminAttention;')(String);
+ const event='a'.repeat(24),snapshot={schema:1,guild:'g',generated:100,attention:[{type:'proof',count:2,title:'<Winter>',event,revision:'1'.repeat(20)}]};
+ assert.equal(attention(snapshot,'other',100),null);
+ assert.equal(attention(snapshot,'g',181000),null);
+ const result=attention(snapshot,'g',100);
+ let html,js;
+ const render=admin=>page({portal:{admin,path:'/bingo',name:'User'},writeHead(){},end(x){html=x}},'Test');
+ render(false);assert.doesNotMatch(html,/data-admin-bell|admin-bell.js/);
+ render(true);
+ servePortalAsset({headers:{}},{writeHead(){},end(v){js=v}},new URL('https://example.test/admin-bell.js'));
+ const dom=new JSDOM(html,{url:'https://example.test/',runScripts:'outside-only',pretendToBeVisual:true});
+ try{
+  const w=dom.window,q=s=>w.document.querySelector('.admin-bell '+s);
+  let poll;w.setInterval=fn=>{poll=fn};w.fetch=async()=>({ok:true,json:async()=>result});
+  w.eval(js);await new Promise(r=>setImmediate(r));
+  assert.equal(q('.ab-trigger b').textContent,'2');
+  assert.equal(q('aside').hidden,false);
+  q('aside button').click();await poll();assert.equal(q('aside').hidden,true);
+  assert.equal(q('[data-tasks] small').textContent,'<Winter>');
+  assert.equal(q('[data-tasks] a').getAttribute('href'),'/bingo?event='+event+'&step=manage#review-drops');
+  result.rows=[];await poll();assert.equal(q('.ab-trigger b').hidden,true);
+  assert.equal(q('[data-tasks] a'),null);
+ }finally{dom.window.close()}
+});
