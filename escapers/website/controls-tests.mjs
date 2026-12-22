@@ -993,7 +993,14 @@ test('admin board stats preview copies current scores, filters, handles long ros
   assert.match(q('save').download,/stats[.]gif$/);
   assert.equal(q('png').hidden,true);
   assert.equal(q('bundle').hidden,true);
+  assert.equal(q('presetrow').hidden,false);
+  assert.equal(q('preset').value,'cinematic');
+  for(const style of ['classic','victory']){
+   q('preset').value=style;await q('preset').onchange();
+   assert.ok(imgUrl.endsWith('&gif=1&preset='+style));
+  }
   q('gif').checked=false;await q('gif').onchange();
+  assert.equal(q('presetrow').hidden,true);
   assert.equal(q('save').textContent,'Save PNG');
   const single=w.fetch;let sent;
   w.navigator.canShare=()=>true;w.navigator.share=async({files})=>{sent=files};
