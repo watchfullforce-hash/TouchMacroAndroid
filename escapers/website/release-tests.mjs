@@ -47,7 +47,7 @@ async function signedInSite(lifetime=86400,sendBingo=()=>{},admin=false){
  };
  const site=new Function('renderBingo','sendBingo','crypto','http','Date','fetch','setInterval','setTimeout',
   "const renderInventory=()=>null,stateDir='',oauth={},guildId='guild',ownerId='owner',websiteFeature=async()=>({});"+
-  source.slice(start,end)+';return {server,sessions,origin}')(renderBingo,sendBingo,crypto,{createServer:f=>f},{now:()=>now},fetch,()=>({unref(){}}),f=>f());
+  source.slice(start,end)+';return {server,sessions,origin}')(renderBingo,sendBingo,crypto,{createServer:f=>f},class extends Date {static now(){return now}},fetch,()=>({unref(){}}),f=>f());
  let cookie='';
  async function request(url,mode='navigate',method='GET',body=''){
   const res=new EventEmitter();
@@ -150,4 +150,19 @@ test('invite survives Discord OAuth and signup requires a valid session form wit
  assert.equal(saved.headers.Location,'/bingo?event='+event);
  assert.deepEqual(calls[1],{action:'bingo-register',fields:{event,invite,rsn:'Alice'}});
  assert.equal(site.calls(),0);
+});
+
+test('board stats require an organiser, use confirmed claims and omit sensitive event fields',async()=>{
+ const id='a'.repeat(24),path='/bingo?event='+id+'&stats=1';
+ const event={id,title:'Weekend @everyone',status:'live',invite:'secret',signups:[{name:'Waiting'}],pending:[{tile:1}],tiles:[{name:'Whip'},{name:'Fang'}],claims:[[{member:'123'},null]]};
+ const data={owner:false,event,standings:[{index:0,name:'Red',points:4,completed:1,bonus:2,members:[{id:'123',name:'Private',rsn:'Alice',points:2}]}]};
+ const site=await signedInSite(86400,async()=>({ok:true,data:{data}}));
+ assert.equal((await site.request(path)).statusCode,403);
+ data.owner=true;
+ const result=await site.request(path);assert.equal(result.statusCode,200);
+ assert.doesNotMatch(result.body,/secret|Waiting|Private|@everyone/);
+ const t=JSON.parse(result.body).teams[0];
+ assert.deepEqual(t.players,[{name:'Alice',points:2,items:['Whip']}]);
+ assert.deepEqual(t.needed,['Fang']);assert.equal(t.bonus,2);
+ event.status='draft';assert.equal((await site.request(path)).statusCode,403);
 });

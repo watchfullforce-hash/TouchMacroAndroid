@@ -940,3 +940,53 @@ test('Discord message copies the current invite with event details or selects it
   const box=q('[data-invite-message]');assert.ok(box.closest('details').open);assert.equal(box.selectionEnd,box.value.length);
  }finally{w.close()}
 });
+
+test('admin board stats preview copies current scores, filters, handles long rosters and manual fallback',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const teams=['Gold','Blue'].map((name,index)=>({index,name,color:'#498dbc',points:index,completed:index,members:[]}));
+ const event={id:'f'.repeat(24),status:'live',created:1,title:'Weekend',size:3,teams,tiles:Array.from({length:9},(_,i)=>({name:'Drop '+i,source:'Test',points:1})),claims:teams.map(()=>Array(9).fill(null))};
+ const html=owner=>renderBingo({payload:{data:{event,standings:teams,myTeam:-1,actor:'me',owner}},csrf:'test',esc:String,url:new URL('https://example.test/bingo')});
+ assert.ok(!html(false).includes('data-stats-open'));
+ const dom=new JSDOM(html(true),{runScripts:'outside-only',url:'https://example.test/bingo'});
+ const w=dom.window,d=w.document,q=s=>d.querySelector('[data-stats-'+s+']');
+ const data={title:'Weekend',status:'Live standings',time:'12:30 UTC',total:9,teams:[{name:'Gold',completed:1,points:4,lines:0,bonus:0,players:[{name:'Alice',points:4,items:['Whip']}],needed:['Fang']}]};
+ let js,copied;servePortalAsset({headers:{}},{writeHead(){},end(v){js=v}},new URL('https://example.test/bingo-tools.js'));
+ try{
+  w.fetch=async path=>({ok:path.includes('&stats=1'),json:async()=>data});
+  w.navigator.clipboard={writeText:async v=>{copied=v}};
+  q('dialog').showModal=function(){this.open=true};
+  w.eval(js);await q('open').onclick();await q('copy').onclick();
+  assert.match(q("preview").textContent,/Gold · 4 pts · 1\/9 tiles \(11%\)/);
+  assert.match(copied,/Alice · 4 pts · 1 drop — Whip/);
+  assert.match(copied,/Still needed — Fang/);
+  q('needed').click();await q('copy').onclick();assert.doesNotMatch(copied,/Fang/);
+  data.teams[0].players=Array.from({length:200},(_,i)=>({name:'Player '+i,points:0,items:[]}));
+  await q('refresh').onclick();
+  const messages=[];
+  for(let i=0;i<20;i++){
+   await q('copy').onclick();assert.ok(copied.length<=2000);messages.push(copied);
+   if(q('next').hidden)break;
+   q('next').click();
+  }
+  assert.ok(messages.length>1);assert.match(messages.at(-1),/Player 199/);
+  assert.equal(messages.join('').match(/Player \d+ ·/g).length,200);
+  w.navigator.clipboard=null;await q('copy').onclick();
+  assert.equal(q('text').hidden,false);assert.equal(q('text').selectionEnd,q('text').value.length);
+ }finally{w.close()}
+});
+
+test('move shortcut opens team rosters and excludes the current team',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const teams=['Gold','Blue'].map((name,index)=>({index,name,color:'#498dbc',points:index,completed:index,members:index?[{id:'me',name:'Player',drops:1,points:1}]:[]}));
+ const event={id:'f'.repeat(24),status:'live',created:1,title:'Test',size:3,teams,tiles:Array.from({length:9},(_,i)=>({name:'Drop '+i,source:'Test',points:1})),claims:teams.map(()=>Array(9).fill(null))};
+ event.claims[1][0]={member:'me',at:1};
+ const render=(query,owner=true)=>new JSDOM(renderBingo({payload:{data:{event,standings:teams,myTeam:1,actor:'me',owner}},csrf:'test',esc:String,url:new URL('https://example.test/bingo?'+query)})).window.document;
+ const link=render('').querySelector('a[href*="move=1"]');
+ assert.ok(link);assert.equal(render('',false).querySelector('a[href*="move=1"]'),null);
+ const doc=render(link.href.split('?')[1]);
+ const form=doc.querySelector('input[value="bingo-move"]').form;
+ assert.equal(form.closest('details.b-panel').open,true);
+ assert.equal(form.elements.namedItem('transfer').required,true);
+ assert.equal(form.elements.namedItem('from').value,'1');
+ assert.deepEqual([...form.querySelectorAll('option')].map(x=>x.value),['','0']);
+});

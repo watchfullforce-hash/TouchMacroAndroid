@@ -684,11 +684,114 @@ function themeStyles(css){
  });
 }
 
+function bingoStats({event:e,standings,outcome}){
+ const clean=s=>String(s||'').replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/@/g,'＠').replace(/[<>]/g,'').replace(/:\/\//g,':\u200b//');
+ const total=e.tiles.length;
+ return {
+  title:clean(e.title),status:e.status==='closed'?'Final standings':e.rules?.start>Date.now()?'Starting soon':e.rules?.end<=Date.now()&&e.rules?.end?'Time up':'Live standings',
+  outcome:clean(outcome),time:new Date().toISOString().slice(0,16).replace('T',' ')+' UTC',
+  prize:clean(e.rules?.prize),end:e.status==='live'&&e.rules?.end?new Date(e.rules.end).toISOString().slice(0,16).replace('T',' ')+' UTC':'',
+  total,teams:standings.map(team=>{
+   const row=e.claims[team.index];
+   return {name:clean(team.name),points:team.points,bonus:team.bonus||0,completed:team.completed,lines:team.lines||0,
+    players:team.members.map(m=>({name:clean(m.rsn||m.name||'Player'),points:m.points,
+     items:e.tiles.filter((tile,i)=>row[i]?.member===m.id).map(tile=>clean(tile.name))})),
+    needed:e.tiles.filter((tile,i)=>!row[i]).map(tile=>clean(tile.name))};
+  })
+ };
+}
 function bingoClient(){
  const root=document.querySelector('.b-wrap');if(!root)return;
  const q=s=>root.querySelector(s);
  const all=sel=>[...root.querySelectorAll(sel)];
  const board=q('[data-live-board]'),tools=q('[data-tools]');
+ const dialog=q('[data-stats-dialog]');
+ if(dialog){
+  const get=name=>dialog.querySelector('[data-stats-'+name+']');
+  const preview=get('preview'),copy=get('copy'),box=get('text'),status=get('status');
+  let snapshot,parts=[],index=0,serial=0;
+  function show(){
+   box.hidden=true;preview.hidden=false;preview.replaceChildren();
+   const lines=parts[index],multi=parts.length>1;
+   const suffix=multi?' · Part '+(index+1)+'/'+parts.length:'';
+   const markdown=s=>s.replace(/([\\*_~|\x60[\]()#])/g,'\\$1');
+   box.value=lines.map(([text,bold],i)=>{
+    const label=text+(i===0?suffix:'');
+    const line=document.createElement(bold?'strong':'span');
+    line.textContent=label;preview.append(line,'\n');
+    return bold?'**'+markdown(label)+'**':markdown(label);
+   }).join('\n');
+   preview.scrollTop=0;
+   status.textContent=multi?'Copy each part in order. '+(index+1)+' of '+parts.length:'Ready to paste into Discord';
+   copy.disabled=false;copy.textContent=multi?'Copy part '+(index+1):'Copy Discord message';
+   get('prev').hidden=index===0;get('next').hidden=index===parts.length-1;
+  }
+  function build(){
+   if(!snapshot)return;
+   const s=snapshot,header=['🏆 '+s.title+' · '+s.status,true];
+   let lines=[header],size=header[0].length*2+50,section='';
+   parts=[];index=0;
+   function add(text,bold=false){
+    const cost=text.length+(text.match(/[\\*_~|\x60[\]()#]/g)||[]).length+5;
+    if(size+cost>1900){
+     parts.push(lines);lines=[header];size=header[0].length*2+50;
+     if(section&&!bold){lines.push([section+' (continued)',true]);size+=section.length*2+20}
+    }
+    lines.push([text,bold]);size+=cost;
+   }
+   add(s.time+(s.end?' · Ends '+s.end:''));
+   if(s.outcome)add(s.outcome,true);
+   if(s.prize)add('🎁 '+s.prize);
+   const progress=s.teams.reduce((n,t)=>n+t.completed,0);
+   const count=s.teams.reduce((n,t)=>n+t.players.length,0);
+   add(progress+' confirmed '+(progress===1?'drop':'drops')+' · '+count+(count===1?' player':' players'));
+   s.teams.forEach((t,i)=>{
+    section=(i+1)+'. '+t.name;
+    if(size+250<1900)add('');
+    add(section+' · '+t.points+' pts · '+t.completed+'/'+s.total+' tiles ('+Math.round(100*t.completed/s.total)+'%)',true);
+    if(t.bonus||t.lines)add(t.lines+(t.lines===1?' completed line · ':' completed lines · ')+t.bonus+' bonus pts');
+    function list(prefix,items){
+     let line=prefix;
+     for(const item of items){
+      if(line.length+item.length>670){add(line);line=prefix}
+      line+=(line===prefix?'':', ')+item;
+     }
+     add(line);
+    }
+    if(get('players').checked){
+     if(!t.players.length)add('No players assigned');
+     for(const m of t.players)list('• '+m.name+' · '+m.points+' pts · '+m.items.length+(m.items.length===1?' drop':' drops')+(m.items.length?' — ':''),m.items);
+    }
+    if(get('needed').checked){
+     if(t.needed.length)list('Still needed — ',t.needed);else add('✅ Board complete');
+    }
+   });
+   parts.push(lines);show();
+  }
+  async function refresh(){
+   const ticket=++serial;
+   snapshot=null;parts=[];copy.disabled=true;box.hidden=true;box.value='';preview.textContent='';
+   get('prev').hidden=get('next').hidden=true;status.textContent='Checking current scores…';
+   try{
+    const r=await fetch('/bingo?event='+board.dataset.event+'&stats=1',{cache:'no-store'});
+    if(!r.ok)throw Error();
+    const data=await r.json();
+    if(ticket!==serial)return;
+    snapshot=data;build();
+   }catch{if(ticket===serial)status.textContent='Could not load scores. Refresh or sign in again.'}
+  }
+  q('[data-stats-open]').onclick=()=>{dialog.showModal();return refresh()};
+  get('close').onclick=()=>dialog.close();
+  get('refresh').onclick=refresh;
+  get('players').onchange=get('needed').onchange=build;
+  get('prev').onclick=()=>{index--;show()};
+  get('next').onclick=()=>{index++;show()};
+  copy.onclick=async()=>{
+   const value=box.value;
+   try{await navigator.clipboard.writeText(value);if(box.value===value)status.textContent='Copied ✓ Paste into Discord.'}
+   catch{if(box.value!==value)return;box.hidden=false;box.focus();box.select();status.textContent='Select Copy on your device.'}
+  };
+ }
  const copyMessage=q('[data-copy-message]'),announcement=q('[data-invite-message]');
  if(copyMessage&&announcement){
   copyMessage.hidden=false;
@@ -862,7 +965,7 @@ function bingoClient(){
   const tell=text=>{const note=q('[data-bingo-message]');note.textContent=text;note.className='b-feedback';board.prepend(note)};
   const load=async(form=null)=>{
    if(busy){if(form)tell('Please wait for the board to finish updating, then try again.');return}
-   if(!form&&(reading||document.hidden||q('input[type=file]')||q('[data-show]')===document.activeElement))return;
+   if(!form&&(dialog?.open||reading||document.hidden||q('input[type=file]')||q('[data-show]')===document.activeElement))return;
    if(form){busy=true;epoch++}else reading=true;
    const ticket=epoch;
    const data=form?new URLSearchParams(new FormData(form)):null;
@@ -879,7 +982,7 @@ function bingoClient(){
     const next=new DOMParser().parseFromString(html,'text/html'),updated=next.querySelector('[data-live-board]');
     if(!updated||!r.ok||updated.dataset.event!==board.dataset.event)throw Error();
     if(!form&&updated.dataset.version===board.dataset.version){auto.textContent='Checked at '+new Date().toLocaleTimeString();return}
-    if(!form&&(q('input[type=file]')||q('[data-show]')===document.activeElement))return;
+    if(!form&&(dialog?.open||q('input[type=file]')||q('[data-show]')===document.activeElement))return;
     const nextRoot=updated.closest('.b-wrap');
     const find=q('[data-find]').value,filter=q('[data-show]').value;
     const cursor=!form&&q('[data-find]')===document.activeElement?[q('[data-find]').selectionStart,q('[data-find]').selectionEnd]:null;
@@ -927,7 +1030,7 @@ function bingoClient(){
 
 }
 
-const portalAssetVersions={'/bingo-tools.js':'bingo7',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
+const portalAssetVersions={'/bingo-tools.js':'bingo8',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
 const portalAssetUrl=path=>path+'?v='+portalAssetVersions[path];
 function servePortalAsset(req,res,url){
  const path=url.pathname;if(!Object.hasOwn(portalAssetVersions,path))return false;
@@ -1346,7 +1449,7 @@ const server = http.createServer(async (req,res) => {
         const {csrf,action,returnStep,returnTile,...fields}=form;
         if(action!=='bingo-claim'&&JSON.stringify(fields).length>16384)return page(res,'Request too large.',413);
         if(typeof csrf!=='string'||!/^[a-f0-9]{64}$/.test(csrf)||!crypto.timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))return page(res,'Refresh and try again.',403);
-        if(!['bingo-invite','bingo-register','bingo-dismiss','bingo-access','bingo-captain','bingo-swap','bingo-copy','bingo-shuffle','bingo-review','bingo-join','bingo-rules','bingo-create','bingo-random','bingo-tile','bingo-team','bingo-assign','bingo-remove','bingo-publish','bingo-claim','bingo-undo','bingo-correct','bingo-close','bingo-delete','bingo-discord','bingo-sync','bingo-publish-discord','bingo-title','bingo-teams','bingo-configure'].includes(action))return page(res,'Invalid bingo action.',400);
+        if(!['bingo-move','bingo-invite','bingo-register','bingo-dismiss','bingo-access','bingo-captain','bingo-swap','bingo-copy','bingo-shuffle','bingo-review','bingo-join','bingo-rules','bingo-create','bingo-random','bingo-tile','bingo-team','bingo-assign','bingo-remove','bingo-publish','bingo-claim','bingo-undo','bingo-correct','bingo-close','bingo-delete','bingo-discord','bingo-sync','bingo-publish-discord','bingo-title','bingo-teams','bingo-configure'].includes(action))return page(res,'Invalid bingo action.',400);
         if(!bingoPlayerWrites.has(action)){
           const memberships=await membershipsFor(session,sid,req.method);
           if(!hasPortalAdmin(memberships.find(g=>g.id===guildId))){
@@ -1370,7 +1473,7 @@ const server = http.createServer(async (req,res) => {
         let step=['teams','board','send','manage','delete'].includes(returnStep)?returnStep:'';
         if(['bingo-create','bingo-copy'].includes(action)&&result.ok)step='teams';
         if(['bingo-publish-discord','bingo-publish'].includes(action)&&result.ok)step='';
-        const anchor=result.ok&&action==='bingo-invite'&&fields.mode==='generate'?'#invite-preview':'';
+        const anchor=action==='bingo-move'&&step==='teams'?'&move=1':result.ok&&action==='bingo-invite'&&fields.mode==='generate'?'#invite-preview':'';
         const tile=step==='board'&&/^\d{1,2}$/.test(returnTile||'')?'&tile='+returnTile:'';
         return redirect(res,/^[a-f0-9]{24}$/.test(event||'')?'/bingo?event='+event+(step?'&step='+step:'')+tile+anchor:action==='bingo-create'&&!result.ok?'/bingo?new=1':'/bingo');
       }
@@ -1380,6 +1483,11 @@ const server = http.createServer(async (req,res) => {
       let result;
       const invite=url.searchParams.get('invite');
       try{result=await sendBingo(session.token,event?'bingo-view':'bingo-list',event?{event,...(/^[a-f0-9]{48}$/.test(invite||'')?{invite}:{})}:{})}catch{result={ok:false,message:'Bingo is temporarily unavailable.'}}
+      if(url.searchParams.get('stats')==='1'){
+       const data=result.ok&&result.data?.data;
+       if(!data?.event||data.owner!==true||data.event.status==='draft')return json(res,403,{error:'Bingo administrator required.'});
+       return json(res,200,bingoStats(data));
+      }
       const notice=session.bingoNotice;delete session.bingoNotice;
       res.portal={bingoEvent:!!result.data?.data?.event,admin:result.ok&&result.data?.data?.owner===true,owner:result.ok&&result.data?.data?.owner===true&&session.user.id===ownerId,path:'/bingo',name:session.user.global_name||session.user.username};
       return page(res,renderBingo({payload:{data:result.ok?result.data?.data:null,message:result.message},esc,csrf:session.csrf,notice,url,guild:guildId}),result.ok?200:403);
