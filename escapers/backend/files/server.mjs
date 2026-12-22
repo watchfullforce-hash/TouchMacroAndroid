@@ -719,6 +719,13 @@ function bingoClient(){
   let snapshot,parts=[],index=0,serial=0;
   const gallery=get('gallery'),picker=get('picker'),img=get('img'),hint=get('hint');
   let imageURL='',file,revision=0;
+  function switchView(view){
+   for(const tab of dialog.querySelectorAll('[data-view]')){
+    const selected=tab.dataset.view===view;
+    tab.setAttribute('aria-pressed',String(selected));get(tab.dataset.view).hidden=!selected;
+   }
+  }
+  for(const tab of dialog.querySelectorAll('[data-view]'))tab.onclick=()=>switchView(tab.dataset.view);
   function clearImage(){
    revision++;file=null;
    get('actions').hidden=true;img.hidden=true;img.removeAttribute('src');get('save').removeAttribute('href');
@@ -728,10 +735,11 @@ function bingoClient(){
   async function renderCard(){
    clearImage();
    if(!snapshot||!dialog.open||!picker.value)return;
+   img.parentElement.scrollTop=0;
    const n=revision;
    hint.textContent='Loading confirmed drops…';
    try{
-    const res=await fetch('/bingo?event='+board.dataset.event+'&version='+snapshot.version+'&dropImage='+picker.value,{cache:'no-store'});
+    const res=await fetch('/bingo?event='+board.dataset.event+'&version='+snapshot.version+'&dropImage='+picker.value+(get('labels').checked?'&names=1':''),{cache:'no-store'});
     if(!res.ok)throw Error();
     const blob=await res.blob();
     if(blob.type!=='image/png')throw Error();
@@ -743,23 +751,24 @@ function bingoClient(){
     get('send').hidden=!(navigator.share&&navigator.canShare?.({files:[file]}));
     get('png').hidden=!(window.ClipboardItem&&navigator.clipboard?.write);
     get('actions').hidden=false;
-    hint.textContent=get('send').hidden?'Save the picture and attach it in Discord.':'Tap Share image and choose Discord, or save the PNG and attach it.';
+    hint.textContent='';
    }catch{if(n===revision)hint.textContent='Image unavailable or scores changed. Refresh the stats and try again.'}
   }
-  picker.onchange=renderCard;
-  dialog.onclose=()=>{serial++;get('plain').open=false;clearImage()};
+  picker.onchange=get('labels').onchange=renderCard;
+  dialog.onclose=()=>{serial++;switchView('gallery');clearImage()};
   get('send').onclick=async()=>{try{await navigator.share({files:[file]})}catch(err){if(err.name!=='AbortError')hint.textContent='Save the PNG and attach it in Discord.'}};
   get('png').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':file})]);hint.textContent='Image copied. Paste it into Discord.'}catch{hint.textContent='Save the PNG and attach it in Discord.'}};
   function audit(){
    get('scope').textContent=snapshot.title+' · Board '+snapshot.event.slice(-6);
+   const previous=picker.value;
    const records=get('records');records.replaceChildren();picker.replaceChildren();
-   picker.add(new Option('All teams · scores and item pictures','all'));
+   picker.add(new Option('All teams','all'));
    for(const team of snapshot.teams){
     if(team.completed)picker.add(new Option(team.name+' · '+team.completed,String(team.index)));
     for(const m of team.players){
      const title=document.createElement('strong');
      title.textContent=team.name+' · '+m.name+' · '+m.items.length+' confirmed';
-     records.append(title,document.createElement('br'));
+     records.append(title);
      if(m.items.length)picker.add(new Option(team.name+' / '+m.name,String(team.index)+'&player='+encodeURIComponent(m.id)));
      for(const d of m.drops||[]){
       const row=document.createElement('p');
@@ -768,7 +777,7 @@ function bingoClient(){
      }
     }
    }
-   gallery.hidden=!picker.options.length;
+   if([...picker.options].some(o=>o.value===previous))picker.value=previous;
    return renderCard();
   }
 
@@ -786,7 +795,7 @@ function bingoClient(){
     if(style==='meter')return '`'+label+'`';
     return style==='bold'?'**'+markdown(label)+'**':markdown(label);
    }).join('\n');
-   preview.scrollTop=0;
+   preview.parentElement.scrollTop=0;
    status.textContent=multi?'Copy each part in order. '+(index+1)+' of '+parts.length:'Ready to paste into Discord';
    copy.disabled=false;copy.textContent=multi?'Copy text '+(index+1):'Copy text only';
    get('prev').hidden=index===0;get('next').hidden=index===parts.length-1;
@@ -847,7 +856,7 @@ function bingoClient(){
   }
   async function refresh(){
    const ticket=++serial;
-   clearImage();gallery.hidden=true;get('audit').hidden=true;get('records').replaceChildren();get('scope').textContent='';
+   clearImage();get('records').replaceChildren();get('scope').textContent='';
    hint.textContent='';snapshot=null;parts=[];copy.disabled=true;box.hidden=true;box.value='';preview.textContent='';
    get('prev').hidden=get('next').hidden=true;status.textContent='Checking current scores…';get('scope').textContent='Checking current scores…';
    try{
@@ -856,10 +865,10 @@ function bingoClient(){
     const data=await r.json();
     if(ticket!==serial)return;
     if(data.event!==board.dataset.event)throw Error();
-    snapshot=data;get('audit').hidden=false;build();await audit();
+    snapshot=data;build();await audit();
    }catch{if(ticket===serial)get('scope').textContent=status.textContent='Could not load scores. Refresh or sign in again.'}
   }
-  q('[data-stats-open]').onclick=()=>{dialog.showModal();return refresh()};
+  q('[data-stats-open]').onclick=()=>{switchView('gallery');dialog.showModal();return refresh()};
   get('close').onclick=()=>dialog.close();
   get('refresh').onclick=refresh;
 
@@ -1111,7 +1120,7 @@ function bingoClient(){
 
 }
 
-const portalAssetVersions={'/bingo-tools.js':'bingo11',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
+const portalAssetVersions={'/bingo-tools.js':'bingo12',"/appearance.js":"f44bf601c85906b366c2","/portal.css":"f44bf601c85906b366c2","/portal-controls.js":"c9a9c147796dc8a6afb9","/portal-nav.js":"e84bf3e7328218cc9c61"};
 const portalAssetUrl=path=>path+'?v='+portalAssetVersions[path];
 function servePortalAsset(req,res,url){
  const path=url.pathname;if(!Object.hasOwn(portalAssetVersions,path))return false;
@@ -1564,7 +1573,7 @@ const server = http.createServer(async (req,res) => {
       if(url.searchParams.has('dropImage')){
        const team=url.searchParams.get('dropImage'),version=url.searchParams.get('version'),player=url.searchParams.get('player')||'';
        if(!event||!/^(all|[0-3])$/.test(team)||!/^\d{1,16}$/.test(version||'')||player&&!/^\d{17,20}$/.test(player))return json(res,400,{});
-       const r=await sendBingo(session.token,'bingo-drop-image',{event,team,player,version});
+       const r=await sendBingo(session.token,'bingo-drop-image',{event,team,player,version,names:url.searchParams.get('names')==='1'?'1':'0'});
        if(!r.ok||!r.data?.image||r.data.event!==event||r.data.version!==version)return json(res,409,{});
        res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
        return res.end(Buffer.from(r.data.image,'base64'));

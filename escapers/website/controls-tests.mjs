@@ -969,7 +969,15 @@ test('admin board stats preview copies current scores, filters, handles long ros
   assert.equal(q('needed'),null);assert.equal(q('picker').options.length,3);
   assert.equal(imgUrl,'/bingo?event='+event.id+'&version=42&dropImage=all');
   assert.equal(q('img').hidden,false);
-  assert.equal(q('plain').open,false);
+  assert.equal(q('plain').hidden,true);
+  assert.equal(d.querySelectorAll('[data-stats-gallery]').length,1);
+  for(const view of ['plain','audit','gallery']){
+   d.querySelector('[data-view='+view+']').click();
+   assert.equal(q(view).hidden,false);
+   assert.equal(q('gallery').hidden,view!=='gallery');
+  }
+  q('labels').checked=true;await q('labels').onchange();
+  assert.match(imgUrl,/&names=1$/);q('labels').checked=false;
   assert.equal(q('copy').textContent,'Copy text only');
   q('picker').selectedIndex=2;await q('picker').onchange();
   assert.equal(imgUrl,'/bingo?event='+event.id+'&version=42&dropImage=0&player=123456789012345678');
