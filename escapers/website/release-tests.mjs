@@ -183,3 +183,19 @@ test('notification endpoint requires administrator permission and polling never 
  member.replies.push(Response.json([{id:'guild',owner:false,permissions:'0'}]));
  assert.equal((await member.request('/api/admin-attention','cors')).statusCode,403);
 });
+
+test('guest preview requires a matching current invite and guest navigation excludes member tools',async()=>{
+ const event='a'.repeat(24),invite='b'.repeat(48),path='/bingo?event='+event+'&invite='+invite;
+ const snapshot={schema:1,guild:'guild',generated:0,bingoInvites:[{event,title:'Festival',cover:'tavern',count:7,digest:createHash('sha256').update(invite).digest('hex')}]};
+ const site=await signedInSite(86400,async()=>({ok:true,data:{data:{owner:false,external:true,registration:{id:event,title:'Festival',count:7,rsn:'Geo',team:'Red',roster:[{label:'Geo',me:true},{label:'Teammate'}]}}}}),false,snapshot);
+ const signed=await site.request(path);
+ assert.match(signed.body,/Teammate/);assert.match(signed.body,/Bingo guest/);
+ assert.doesNotMatch(signed.body,/href="\/(my-profile|member-dashboard)"/);
+ site.sessions.clear();
+ const page=await site.request(path);
+ assert.match(page.body,/christmas-tavern.webp/);assert.match(page.body,/7 registered/);
+ assert.doesNotMatch(page.body,/Teammate/);
+ assert.doesNotMatch((await site.request(path.replace(invite,'d'.repeat(48)))).body,/Festival|7 registered/);
+ site.advance(4);
+ assert.doesNotMatch((await site.request(path)).body,/Festival|7 registered/);
+});
