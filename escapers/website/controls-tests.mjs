@@ -1215,3 +1215,28 @@ test('Bingo setup switches serialize rapid changes, revert failed saves and pres
   assert.equal(prize.value,'10M');assert.ok(prize.isConnected);
  }finally{dom.window.close()}
 });
+
+test('Bingo organiser previews are read only and local edits are isolated by event version',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const event={id:'c'.repeat(24),title:'Winter',size:3,status:'draft',edit:4,tiles:[],teams:['A','B'].map(name=>({name,members:[]})),claims:[[],[]]};
+ const url=new URL('https://example.test/bingo?event='+event.id+'&step=send');
+ const render=()=>renderBingo({payload:{data:{owner:true,event,standings:[],myTeam:-1}},csrf:'secret',esc:String,url});
+ const dom=new JSDOM(render(),{url,runScripts:'outside-only'}),w=dom.window,d=w.document;
+ try{
+  let script;
+  servePortalAsset({headers:{}},{writeHead(){},end(v){script=v}},new URL('/bingo-tools.js',url));
+  w.fetch=async()=>{throw Error('unexpected request')};
+  w.eval(script);
+  assert.match(d.body.textContent,/Setup checklist/);
+  const prize=d.querySelector('[name=prize]');
+  prize.value='1M';prize.dispatchEvent(new w.Event('input',{bubbles:true}));
+  function reset(){d.body.innerHTML=render();w.eval(script)}
+  reset();assert.equal(d.querySelector('[name=prize]').value,'1M');
+  event.edit++;reset();assert.notEqual(d.querySelector('[name=prize]').value,'1M');
+  for(const mode of ['guest','lobby0']){
+   url.searchParams.set('preview',mode);reset();
+   assert.ok(d.querySelector('[data-preview] form button:disabled'));
+   assert.doesNotMatch(d.body.innerHTML,/secret|bingo-schedule|bingo-access/);
+  }
+ }finally{w.close()}
+});
