@@ -1186,3 +1186,32 @@ test('Christmas board controls serve all three pictures and preserve the signup 
  event.cover='chest';
  assert.ok(render({owner:true,event,standings:[],myTeam:-1}).querySelector('[name=mode][value=show]'));
 });
+
+test('Bingo setup switches serialize rapid changes, revert failed saves and preserve unsaved prize edits',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const event={id:'c'.repeat(24),title:'Friday',size:3,status:'draft',tiles:[],teams:['A','B'].map(name=>({name,members:[]})),claims:[[],[]]};
+ const url=new URL('https://example.test/bingo?event='+event.id+'&step=send');
+ const html=renderBingo({payload:{data:{owner:true,event,standings:[],myTeam:-1}},csrf:'token',esc:String,url});
+ const dom=new JSDOM(html,{url,runScripts:'outside-only'}),w=dom.window,d=w.document;
+ try{
+  let script;
+  servePortalAsset({headers:{}},{writeHead(){},end(v){script=v}},new URL('/bingo-tools.js',url));
+  const calls=[],respond=[];
+  w.fetch=(path,opts)=>new Promise(done=>{
+   calls.push(Object.fromEntries(opts.body));
+   respond.push(ok=>done(Response.json({ok,message:ok?'Saved':'Permission changed'},{status:ok?200:409})));
+  });
+  w.eval(script);
+  const prize=d.querySelector('[name=prize]');prize.value='10M';prize.dispatchEvent(new w.Event('input',{bubbles:true}));
+  const proof=d.querySelector('#bingo-setting-proof'),auto=d.querySelector('#bingo-setting-auto');
+  assert.equal(proof.getAttribute('role'),'switch');
+  proof.click();auto.click();
+  assert.equal(calls.length,1);assert.equal(calls[0].proof,'1');assert.equal(calls[0].auto,'0');
+  respond.shift()(true);await new Promise(r=>setImmediate(r));
+  assert.equal(calls.length,2);assert.equal(calls[1].proof,'1');assert.equal(calls[1].auto,'1');
+  respond.shift()(false);await new Promise(r=>setImmediate(r));
+  assert.equal(auto.checked,false);assert.equal(proof.checked,true);
+  assert.match(d.querySelector('[data-auto-state]').textContent,/Permission changed/);
+  assert.equal(prize.value,'10M');assert.ok(prize.isConnected);
+ }finally{dom.window.close()}
+});

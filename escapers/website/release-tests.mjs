@@ -49,11 +49,11 @@ async function signedInSite(lifetime=86400,sendBingo=()=>{},admin=false,snapshot
   "const renderInventory=()=>null,stateDir='',oauth={},guildId='guild',ownerId='owner',websiteFeature=async()=>({});"+
   source.slice(start,end)+';return {server,sessions,origin}')({readFileSync:()=>JSON.stringify(snapshot)},renderBingo,sendBingo,crypto,{createServer:f=>f},class extends Date {static now(){return now}},fetch,()=>({unref(){}}),f=>f());
  let cookie='';
- async function request(url,mode='navigate',method='GET',body=''){
+ async function request(url,mode='navigate',method='GET',body='',headers={}){
   const res=new EventEmitter();
   Object.assign(res,{setHeader(){},appendHeader(k,v){if(k==='Set-Cookie'&&!v.includes('Max-Age=0'))cookie=v.split(';')[0]},
    writeHead(status,headers){this.statusCode=status;this.headers=headers},end(body){this.body=body;this.emit('finish')}});
-  await site.server({url,method,async *[Symbol.asyncIterator](){yield body},headers:{'content-type':'application/x-www-form-urlencoded',cookie,origin:site.origin,'sec-fetch-mode':mode}},res);
+  await site.server({url,method,async *[Symbol.asyncIterator](){yield body},headers:{'content-type':'application/x-www-form-urlencoded',cookie,origin:site.origin,'sec-fetch-mode':mode,...headers}},res);
   return res;
  }
  const auth=await request('/login'),state=new URL(auth.headers.Location).searchParams.get('state');
@@ -198,4 +198,24 @@ test('guest preview requires a matching current invite and guest navigation excl
  assert.doesNotMatch((await site.request(path.replace(invite,'d'.repeat(48)))).body,/Festival|7 registered/);
  site.advance(4);
  assert.doesNotMatch((await site.request(path)).body,/Festival|7 registered/);
+});
+
+test('inline Bingo setup checks CSRF and current administrator rights, returns only status and navigation',async()=>{
+ const event='a'.repeat(24),calls=[];
+ const site=await signedInSite(86400,async(token,action,f)=>{
+  calls.push({action,f});
+  return {ok:f.auto==='0',message:'Checked',data:{event,internal:'private'}};
+ },true);
+ const csrf=[...site.sessions.values()][0].csrf;
+ const save=(token=csrf,auto='0',headers={'x-bingo-setup':'1'})=>site.request('/bingo','cors','POST',new URLSearchParams({csrf:token,action:'bingo-access',event,returnStep:'send',auto,proof:'1',join:'0'}).toString(),headers);
+ assert.equal((await save('bad')).statusCode,403);
+ site.replies.push(Response.json([{id:'guild',permissions:'0'}]));
+ assert.equal((await save()).statusCode,403);
+ assert.equal(calls.length,0);
+ const r=await save();
+ assert.equal(r.statusCode,200);
+ assert.deepEqual(JSON.parse(r.body),{ok:true,message:'Checked',target:'/bingo?event='+event+'&step=send'});
+ assert.deepEqual(calls[0].f,{event,auto:'0',proof:'1',join:'0'});
+ assert.equal((await save(csrf,'1')).statusCode,409);
+ assert.equal((await save(csrf,'0',{})).statusCode,303);
 });
