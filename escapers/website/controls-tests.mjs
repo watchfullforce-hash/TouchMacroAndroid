@@ -762,14 +762,21 @@ test('local planner examples and round-robin byes',()=>{
 test('Bingo competition controls stay separate from player proof and join actions',async()=>{
  const {renderBingo}=await import('../backend/files/server-controls.mjs');
  const e={id:'a'.repeat(24),created:1,title:'Friday',size:3,status:'draft',tiles:Array.from({length:9},(_,i)=>({name:'Item '+i,source:'Boss',points:1})),teams:['A','B'].map(name=>({name,color:'#efbd70',members:[]})),claims:[Array(9).fill(null),Array(9).fill(null)],rules:{join:true,proof:true}};
- const view=(owner,query,myTeam=-1)=>new JSDOM(renderBingo({payload:{data:{owner,event:e,standings:[],actor:'1',myTeam}},csrf:'test',esc:String,url:new URL('https://example.test/bingo?'+query)})).window.document;
+ const view=(owner,query,myTeam=-1)=>new JSDOM(renderBingo({payload:{data:{owner,event:e,standings:[],actor:'1',myTeam}},csrf:'test',esc:s=>String(s??'').replaceAll('&','&amp;'),url:new URL('https://example.test/bingo?'+query)})).window.document;
  assert.ok(view(true,'step=send').querySelector('[name=win]'));
  assert.ok(view(true,'step=board&tile=0').querySelector('[data-swap]'));
  e.shared=true;e.status='live';
  const spectator=view(false,'step=manage');
  assert.ok(spectator.querySelector('[value=bingo-join]'));
  assert.equal(spectator.querySelector('[value=bingo-copy]'),null);
- assert.ok(view(false,'submit=0',0).querySelector('input[type=file]'));
+ const proof=new URL(view(false,'',0).querySelector('.b-select-tile').getAttribute('href'),'https://example.test');
+ assert.equal(proof.searchParams.get('event'),e.id);
+ assert.equal(proof.searchParams.get('submit'),'0');
+ assert.ok(view(false,proof.search.slice(1),0).querySelector('#evidence input[type=file]'));
+ e.teams[0].members=[{id:'1',name:'DiscordName',rsn:'RuneName'}];
+ e.claims[0][0]={member:'1',at:1700000000000};
+ assert.match(view(false,'',0).querySelector('.b-tile.done').textContent,/RuneName/);
+ e.claims[0][0]=null;
  e.pending=[{id:'b'.repeat(24),member:'1',team:0,tile:0}];
  assert.ok(view(true,'step=manage').querySelector('[value=bingo-review]'));
  assert.equal(view(false,'step=manage',0).querySelector('[value=bingo-review]'),null);

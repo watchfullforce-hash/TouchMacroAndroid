@@ -245,6 +245,9 @@ body.portal main .b-wrap .bx-proof a{display:block;padding:6px}
 .bl-card [data-bingo-time]::before{content:'◆';display:inline-block;margin-right:8px;animation:bx-tick 1s ease-in-out infinite}
 @keyframes bx-tick{50%{transform:scale(.75);opacity:.55}}
 }
+#evidence{scroll-margin-top:84px}
+[data-live-board][data-compact] .b-news>details:not(.b-side){grid-column:1;grid-row:7;padding:10px 0}
+[data-live-board][data-compact] .b-news>#bx-results+details{grid-row:8}
 .bl-card{max-width:690px;margin:14px auto;border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden;overflow-wrap:anywhere}
 .bl-pad{padding:clamp(14px,4vw,28px)}
 .bl-meta,.bl-drops li{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
@@ -518,19 +521,19 @@ body.portal main .b-wrap .bl-entry button:disabled{opacity:1;color:var(--muted)}
  const checkLine=indices=>{if(indices.every(i=>claims[i]))for(const i of indices)completedLine.add(i)};
  for(const j of seq){checkLine(seq.map(i=>i*e.size+j));checkLine(seq.map(i=>j*e.size+i))}
  checkLine(seq.map(i=>i*e.size+i));checkLine(seq.map(i=>i*e.size+e.size-1-i));
+ const playerLabel=m=>m?.rsn||m?.name||'Member';
  const grid='<div class="b-grid"'+(e.size>=6?' data-large tabindex="0" aria-label="Bingo tiles"':'')+' style="--n:'+e.size+'">'+e.tiles.map((tile,i)=>{
   const c=claims[i],pending=e.pending?.some(p=>p.team===shown&&p.tile===i),canClaim=live&&!upcoming&&!expired&&result.myTeam===shown&&!c&&!pending,canUndo=live&&!expired&&result.myTeam===shown&&c?.member===result.actor;
-  const content=tileContent(tile)+(c?'<small>✓ '+esc(t.members.find(m=>m.id===c.member)?.name||'Member')+'</small>':'');
+  const content=tileContent(tile)+(c?'<small>✓ '+esc(playerLabel(t.members.find(m=>m.id===c.member)))+'</small>':'');
   const n=e.size,r=Math.floor(i/n),col=i%n;
   const ends=canClaim&&!rules.proof&&(rules.win==='full'&&claims.filter(Boolean).length===claims.length-1||rules.win==='line'&&[j=>Math.floor(j/n)===r,j=>j%n===col,j=>r===col&&j%(n+1)===0,j=>r+col===n-1&&j>0&&j<n*n-1&&j%(n-1)===0].some(test=>test(i)&&claims.every((drop,j)=>j===i||!test(j)||drop)));
-  const claimForm=pending?content+'<small>Awaiting review</small>':canClaim&&rules.proof?a(link+'&amp;submit='+i+'#evidence',content+'<small>Submit proof</small>','b-select-tile'):canClaim?'<form method="post" action="/bingo"'+(ends?' data-winning':'')+'>'+h('csrf',csrf)+h('action','bingo-claim')+h('event',e.id)+h('tile',i)+h('revision',tile.revision||0)+'<button type="submit" class="b-claim" aria-label="Claim '+esc(tile.name)+'">'+content+'<small>Tap to claim</small></button></form>':content;
+  const claimForm=pending?content+'<small>Awaiting review</small>':canClaim&&rules.proof?a(link+'&submit='+i+'#evidence',content+'<small>Submit proof</small>','b-select-tile'):canClaim?'<form method="post" action="/bingo"'+(ends?' data-winning':'')+'>'+h('csrf',csrf)+h('action','bingo-claim')+h('event',e.id)+h('tile',i)+h('revision',tile.revision||0)+'<button type="submit" class="b-claim" aria-label="Claim '+esc(tile.name)+'">'+content+'<small>Tap to claim</small></button></form>':content;
   const mineClaim=c&&c.member===result.actor;return '<div data-search="'+esc(tile.name+' '+tile.source)+'" data-pos="'+i+'" data-state="'+(c?'done':pending?'pending':'open')+'"'+(mineClaim?' data-mine':'')+(completedLine.has(i)?' data-line':'')+' class="b-tile'+(c?' done':pending?' pending':'')+'">'+claimForm+(canUndo?form('bingo-undo','','Undo my drop',{tile:i}):'')+'</div>';
  }).join('')+'</div>';
  const submitted=/^\d{1,2}$/.test(get('submit')||'')?Number(get('submit')):-1;
  const upload=rules.proof&&live&&!upcoming&&!expired&&!e.pending?.some(p=>p.team===shown&&p.tile===submitted)&&shown===result.myTeam&&e.tiles[submitted]&&!claims[submitted]?'<section id="evidence" class="b-panel"><h2>'+esc(e.tiles[submitted].name)+'</h2><form data-proof-form class="b-form" method="post" action="/bingo">'+h('csrf',csrf)+h('action','bingo-claim')+h('event',e.id)+h('tile',submitted)+h('revision',e.tiles[submitted].revision||0)+h('photo','')+'<label>Game screenshot<input type="file" required accept="image/png,image/jpeg,image/webp"></label><small>Crop out private information. Admins can view this until review or board deletion.</small><button disabled>Send for review</button></form>'+a(link,'Cancel')+'</section>':'';
  const join=live&&!expired&&result.myTeam<0&&rules.join&&e.shared?form('bingo-join','','Join smallest team',{},'b-primary'):'';
  const recent=e.claims.flatMap((row,t)=>row.map((c,i)=>c&&{...c,t,i}).filter(Boolean)).sort((a,b)=>b.at-a.at).slice(0,8);
- const playerLabel=m=>m?.rsn||m?.name||'Member';
  const feed='<details class="b-side b-activity" id="activity" open><summary>Recent drops</summary>'+
  (recent.length?'<ol>'+recent.map(c=>{
   const team=e.teams[c.t],tile=e.tiles[c.i],when=new Date(c.at);
