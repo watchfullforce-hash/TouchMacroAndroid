@@ -143,11 +143,11 @@ test('invite survives Discord OAuth and signup requires a valid session form wit
  assert.equal(callback.headers.Location,path);
  const r=await site.request(path);
  assert.equal(r.statusCode,200);assert.match(r.body,/value="bingo-register"/);
- assert.deepEqual(calls[0],{action:'bingo-view',fields:{event,invite}});
+ assert.deepEqual(calls[0],{action:'bingo-view',fields:{event,invite,lobby:'1'}});
  const send=csrf=>site.request('/bingo','navigate','POST',new URLSearchParams({csrf,action:'bingo-register',event,invite,rsn:'Alice'}).toString());
  assert.equal((await send('bad')).statusCode,403);
  const saved=await send([...site.sessions.values()][0].csrf);
- assert.equal(saved.headers.Location,'/bingo?event='+event);
+ assert.equal(saved.headers.Location,'/bingo?event='+event+'&lobby=1');
  assert.deepEqual(calls[1],{action:'bingo-register',fields:{event,invite,rsn:'Alice'}});
  assert.equal(site.calls(),0);
 });

@@ -1240,3 +1240,31 @@ test('Bingo organiser previews are read only and local edits are isolated by eve
   }
  }finally{w.close()}
 });
+
+test('registered guests see both teams and stay in the lobby until they choose to enter',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const id='c'.repeat(24),url=new URL('https://example.test/bingo?event='+id+'&lobby=1');
+ const registration={id,title:'Winter',count:2,rsn:'Alice',teams:[{name:'Gold',members:[]},{name:'Blue',members:[{label:'Bob'}]}]};
+ const html=()=>renderBingo({payload:{data:{external:true,registration}},csrf:'test',esc:String,url});
+ const dom=new JSDOM(html(),{url,runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document;
+ try{
+  let script,poll;
+  servePortalAsset({headers:{}},{writeHead(){},end(v){script=v}},new URL('/bingo-tools.js',url));
+  w.setInterval=(fn,t)=>{if(t===15000)poll=fn};
+  w.fetch=async path=>{assert.equal(path,url.href);return new Response(html())};
+  w.eval(script);
+  const entry=()=>d.querySelector('.bl-entry');
+  assert.match(d.querySelector('.bl-groups').textContent,/Bob/);
+  assert.ok(entry().querySelector('button:disabled'));
+  registration.teamIndex=0;registration.team='Gold';registration.teams[0].members.push({label:'Alice',me:true});
+  await poll();
+  assert.match(d.querySelector('.mine .is-you').textContent,/Alice · You/);
+  assert.ok(entry().querySelector('button:disabled'));
+  registration.revealed=true;await poll();
+  assert.equal(entry().querySelector('a').getAttribute('href'),'/bingo?event='+id);
+  assert.equal(d.querySelector('[value=bingo-ready]'),null);
+  assert.equal(w.location.href,url.href);
+  registration.team=null;registration.teamIndex=-1;registration.teams[0].members=[];
+  await poll();assert.ok(entry().querySelector('button:disabled'));
+ }finally{w.close()}
+});
