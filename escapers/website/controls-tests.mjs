@@ -1304,3 +1304,22 @@ test('Bingo search finds shared drops, nicknames and untradeables without offeri
   assert.ok(sel.form.querySelector('button[type=submit]').disabled);
  }finally{w.close()}
 });
+
+test('finish works with empty teams, keeps signup controls on the covered board and puts start below the tiles',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const e={id:'a'.repeat(24),title:'Weekend',status:'draft',size:6,cover:'castle',teams:['Gold','Blue'].map(name=>({name,members:[]})),tiles:Array.from({length:36},(_,i)=>({name:'Drop '+i,points:1,source:'Boss'})),claims:[[],[]]};
+ const page=step=>new JSDOM(renderBingo({payload:{data:{owner:true,event:e,myTeam:-1}},url:new URL('https://example.test/bingo?event='+e.id+(step?'&step='+step:'')),csrf:'test',esc:String})).window.document;
+ assert.ok(page('send').querySelector('[value=bingo-finish]'));
+ e.manualStart=true;e.invite='b'.repeat(48);
+ const d=page();
+ assert.ok(d.querySelector('[data-copy-message]'));
+ assert.match(d.querySelector('[name=share]').value,/invite=b{48}/);
+ assert.ok(d.querySelector('#event-start button:disabled'));
+ assert.match(d.querySelector('#event-start').textContent,/Gold, Blue/);
+ assert.equal(d.querySelector('[value=bingo-schedule],[value=show],[value=bingo-publish-discord]'),null);
+ e.teams.forEach((t,i)=>t.members.push({id:String(i),rsn:t.name}));
+ const ready=page('board');
+ assert.ok(ready.querySelector('#event-start [value=bingo-start]'));
+ assert.ok(ready.querySelector('.b-grid').compareDocumentPosition(ready.querySelector('#event-start'))&4);
+ assert.equal(ready.querySelector('[value=show]'),null);
+});
