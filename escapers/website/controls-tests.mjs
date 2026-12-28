@@ -1275,3 +1275,32 @@ test('registered guests see both teams and stay in the lobby until they choose t
   await poll();assert.ok(entry().querySelector('button:disabled'));
  }finally{w.close()}
 });
+
+test('Bingo search finds shared drops, nicknames and untradeables without offering used tiles',async()=>{
+ const {renderBingo}=await import('../backend/files/server-controls.mjs');
+ const {lookupBingoItems}=await import('../backend/files/server-inventory.mjs');
+ const e={id:'a'.repeat(24),created:1,title:'Weekend',size:3,status:'draft',tiles:Array.from({length:9},(_,i)=>({name:i===1?'Oathplate helm':'Item '+i,source:'Boss',points:1})),teams:['A','B'].map(name=>({name,color:'#efbd70',members:[]})),claims:[Array(9).fill(null),Array(9).fill(null)]};
+ const url=new URL('https://example.test/bingo?event='+e.id+'&step=board&tile=0');
+ const html=renderBingo({payload:{data:{owner:true,event:e,standings:[],myTeam:-1}},csrf:'test',esc:String,url});
+ const dom=new JSDOM(html,{url,runScripts:'outside-only'}),w=dom.window,d=w.document;
+ try{
+  let script;
+  servePortalAsset({headers:{}},{writeHead(){},end(v){script=v}},new URL('/bingo-tools.js',url));
+  w.fetch=async path=>Response.json(lookupBingoItems(new URL(path,url).searchParams.get('lookup')));
+  w.eval(script);
+  const search=d.querySelector('[data-item-search]'),sel=d.querySelector('select[name=item]');
+  function find(text){search.value=text;search.dispatchEvent(new w.Event('input'));return [...sel.options].map(o=>o.value)}
+  for(const [term,item] of [['kbd','Dragon pickaxe'],['KQ','Dragon chainbody'],['kree arra','Armadyl helmet'],['cox','Twisted bow'],['araxxor','Araxyte fang'],['royal titans','Deadeye prayer scroll'],['yama','Soulflame horn']])assert.ok(find(term).includes(item),term);
+  assert.ok(!find('yama').includes('Oathplate helm'));
+  d.querySelector('.bx-picks button[value="Soulflame horn"]').click();
+  assert.equal(sel.value,'Soulflame horn');
+  assert.ok(find('dragon defender').includes('Dragon defender'));find('dragon scimitar');await new Promise(r=>setTimeout(r,270));
+  assert.equal(sel.options[0].value,'Dragon scimitar');
+  assert.equal(sel.form.elements.namedItem('source').value,'Any source');
+  find('oathplate helm');await new Promise(r=>setTimeout(r,270));
+  assert.ok(![...sel.options].some(o=>o.value==='Oathplate helm'));
+  find('xyzxyznoitem');await new Promise(r=>setTimeout(r,270));
+  assert.equal(sel.options.length,0);
+  assert.ok(sel.form.querySelector('button[type=submit]').disabled);
+ }finally{w.close()}
+});

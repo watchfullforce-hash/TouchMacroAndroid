@@ -122,6 +122,871 @@ export function serveBingoItem(path,res){
  return true;
 }
 const dropInfo={"Cowhide":{"kind":"Other","rank":1},"Feather":{"kind":"Other","rank":1},"Goblin mail":{"kind":"Other","rank":1},"Black bead":{"kind":"Boss","rank":1},"Yellow bead":{"kind":"Boss","rank":1},"White bead":{"kind":"Boss","rank":1},"Red bead":{"kind":"Boss","rank":1},"Giant key":{"kind":"Other","rank":1},"Big bones":{"kind":"Other","rank":1},"Limpwurt root":{"kind":"Other","rank":1},"Mossy key":{"kind":"Other","rank":1},"Grimy ranarr weed":{"kind":"Boss","rank":1},"Grimy avantoe":{"kind":"Boss","rank":1},"Grimy irit leaf":{"kind":"Boss","rank":1},"Grimy harralander":{"kind":"Boss","rank":1},"Grimy kwuarm":{"kind":"Boss","rank":1},"Grimy cadantine":{"kind":"Boss","rank":1},"Grimy lantadyme":{"kind":"Boss","rank":1},"Clue scroll (medium)":{"kind":"Boss","rank":1},"Clue scroll (beginner)":{"kind":"Other","rank":1},"Clue scroll (easy)":{"kind":"Boss","rank":1},"Blue wizard hat":{"kind":"Boss","rank":1},"Black robe":{"kind":"Boss","rank":1},"Death rune":{"kind":"Boss","rank":1},"Blood rune":{"kind":"Boss","rank":1},"Pure essence":{"kind":"Boss","rank":1},"Mithril ore":{"kind":"Boss","rank":1},"Rune med helm":{"kind":"Boss","rank":1},"Chaos rune":{"kind":"Boss","rank":1},"Fire rune":{"kind":"Boss","rank":1},"Green dragonhide":{"kind":"Boss","rank":1},"Dragon bones":{"kind":"Boss","rank":1},"Blue dragonhide":{"kind":"Boss","rank":1},"Tokkul":{"kind":"Boss","rank":1},"Swamp tar":{"kind":"Boss","rank":1},"Rune full helm":{"kind":"Boss","rank":1},"Rune battleaxe":{"kind":"Boss","rank":1},"Rune kiteshield":{"kind":"Boss","rank":1},"Burnt page":{"kind":"Other","rank":1},"Bruma torch":{"kind":"Other","rank":1},"Warm gloves":{"kind":"Other","rank":1},"Soaked page":{"kind":"Other","rank":1},"Uncut sapphire":{"kind":"Other","rank":1},"Uncut emerald":{"kind":"Other","rank":1},"Uncut ruby":{"kind":"Other","rank":1},"Uncut diamond":{"kind":"Other","rank":1},"Raw lobster":{"kind":"Other","rank":1},"Raw tuna":{"kind":"Other","rank":1},"Raw swordfish":{"kind":"Other","rank":1},"Raw salmon":{"kind":"Other","rank":1},"Raw trout":{"kind":"Other","rank":1},"Raw pike":{"kind":"Other","rank":1},"Oak logs":{"kind":"Other","rank":1},"Willow logs":{"kind":"Other","rank":1},"Maple logs":{"kind":"Other","rank":1},"Teak logs":{"kind":"Other","rank":1},"Yew logs":{"kind":"Other","rank":1},"Iron ore":{"kind":"Other","rank":1},"Coal":{"kind":"Other","rank":1},"Gold ore":{"kind":"Other","rank":1},"Silver ore":{"kind":"Other","rank":1},"Silk":{"kind":"Other","rank":1},"Cake":{"kind":"Other","rank":1},"Sweetcorn":{"kind":"Boss","rank":1},"Strawberry":{"kind":"Boss","rank":1},"Chinchompa":{"kind":"Boss","rank":1},"Dharok's helm":{"kind":"Boss","rank":2},"Dharok's platebody":{"kind":"Boss","rank":2},"Dharok's platelegs":{"kind":"Boss","rank":2},"Guthan's helm":{"kind":"Boss","rank":2},"Guthan's platebody":{"kind":"Boss","rank":2},"Guthan's chainskirt":{"kind":"Boss","rank":2},"Ahrim's hood":{"kind":"Boss","rank":2},"Ahrim's staff":{"kind":"Boss","rank":2},"Ahrim's robeskirt":{"kind":"Boss","rank":2},"Karil's coif":{"kind":"Boss","rank":2},"Karil's crossbow":{"kind":"Boss","rank":2},"Karil's leatherskirt":{"kind":"Boss","rank":2},"Verac's helm":{"kind":"Boss","rank":2},"Verac's brassard":{"kind":"Boss","rank":2},"Verac's plateskirt":{"kind":"Boss","rank":2},"Torag's helm":{"kind":"Boss","rank":2},"Torag's hammers":{"kind":"Boss","rank":2},"Torag's platelegs":{"kind":"Boss","rank":2},"Dual macuahuitl":{"kind":"Boss","rank":2},"Blood moon helm":{"kind":"Boss","rank":2},"Blood moon chestplate":{"kind":"Boss","rank":2},"Blood moon tassets":{"kind":"Boss","rank":2},"Eclipse atlatl":{"kind":"Boss","rank":2},"Eclipse moon helm":{"kind":"Boss","rank":2},"Eclipse moon chestplate":{"kind":"Boss","rank":2},"Eclipse moon tassets":{"kind":"Boss","rank":2},"Blue moon spear":{"kind":"Boss","rank":2},"Blue moon helm":{"kind":"Boss","rank":2},"Blue moon chestplate":{"kind":"Boss","rank":2},"Blue moon tassets":{"kind":"Boss","rank":2},"Black mask (10)":{"kind":"Boss","rank":2},"Dust battlestaff":{"kind":"Boss","rank":2},"Granite maul":{"kind":"Boss","rank":2},"Leaf-bladed battleaxe":{"kind":"Boss","rank":2},"Leaf-bladed sword":{"kind":"Boss","rank":2},"Granite legs":{"kind":"Boss","rank":2},"Sarachnis cudgel":{"kind":"Boss","rank":2},"Teleport anchoring scroll":{"kind":"Boss","rank":2},"Broken zombie axe":{"kind":"Boss","rank":2},"Mud battlestaff":{"kind":"Boss","rank":2},"Seercull":{"kind":"Boss","rank":2},"Rune crossbow":{"kind":"Boss","rank":2},"Malediction shard 2":{"kind":"Boss","rank":2},"Odium shard 2":{"kind":"Boss","rank":2},"Malediction shard 1":{"kind":"Wild","rank":2},"Odium shard 1":{"kind":"Wild","rank":2},"Malediction shard 3":{"kind":"Wild","rank":2},"Odium shard 3":{"kind":"Wild","rank":2},"Black d'hide body":{"kind":"Boss","rank":2},"Magic shortbow":{"kind":"Other","rank":2},"Rune platebody":{"kind":"Other","rank":2},"Rune platelegs":{"kind":"Other","rank":2},"Brimstone key":{"kind":"Other","rank":2},"Larran's key":{"kind":"Wild","rank":2},"Bottomless compost bucket":{"kind":"Boss","rank":2},"Abyssal needle":{"kind":"Boss","rank":2},"Abyssal lantern":{"kind":"Boss","rank":2},"Berserker ring":{"kind":"Boss","rank":2},"Warrior ring":{"kind":"Boss","rank":2},"Archers ring":{"kind":"Boss","rank":2},"Seers ring":{"kind":"Boss","rank":2},"Dragon pickaxe":{"kind":"Wild","rank":2},"Abyssal whip":{"kind":"Boss","rank":2},"Dragon harpoon":{"kind":"Other","rank":2},"Dragon axe":{"kind":"Other","rank":2},"Tome of fire (empty)":{"kind":"Other","rank":2},"Tome of water (empty)":{"kind":"Other","rank":2},"Black tourmaline core":{"kind":"Boss","rank":2},"Granite hammer":{"kind":"Boss","rank":2},"Dharok's greataxe":{"kind":"Boss","rank":2},"Guthan's warspear":{"kind":"Boss","rank":2},"Ahrim's robetop":{"kind":"Boss","rank":2},"Karil's leathertop":{"kind":"Boss","rank":2},"Verac's flail":{"kind":"Boss","rank":2},"Torag's platebody":{"kind":"Boss","rank":2},"Dragon boots":{"kind":"Boss","rank":2},"Dexterous prayer scroll":{"kind":"Raid","rank":3},"Arcane prayer scroll":{"kind":"Raid","rank":3},"Twisted buckler":{"kind":"Raid","rank":3},"Dragon hunter crossbow":{"kind":"Raid","rank":3},"Dinh's bulwark":{"kind":"Raid","rank":3},"Ancestral hat":{"kind":"Raid","rank":3},"Ancestral robe top":{"kind":"Raid","rank":3},"Ancestral robe bottom":{"kind":"Raid","rank":3},"Dragon claws":{"kind":"Raid","rank":3},"Elder maul":{"kind":"Raid","rank":3},"Kodai insignia":{"kind":"Raid","rank":3},"Twisted bow":{"kind":"Raid","rank":3},"Avernic defender hilt":{"kind":"Raid","rank":3},"Ghrazi rapier":{"kind":"Raid","rank":3},"Sanguinesti staff":{"kind":"Raid","rank":3},"Justiciar faceguard":{"kind":"Raid","rank":3},"Justiciar chestguard":{"kind":"Raid","rank":3},"Justiciar legguards":{"kind":"Raid","rank":3},"Scythe of vitur (uncharged)":{"kind":"Raid","rank":3},"Elidinis' ward":{"kind":"Raid","rank":3},"Masori mask":{"kind":"Raid","rank":3},"Masori body":{"kind":"Raid","rank":3},"Masori chaps":{"kind":"Raid","rank":3},"Tumeken's shadow (uncharged)":{"kind":"Raid","rank":3},"Torva full helm (damaged)":{"kind":"Boss","rank":3},"Torva platebody (damaged)":{"kind":"Boss","rank":3},"Torva platelegs (damaged)":{"kind":"Boss","rank":3},"Nihil horn":{"kind":"Boss","rank":3},"Zaryte vambraces":{"kind":"Boss","rank":3},"Ancient hilt":{"kind":"Boss","rank":3},"Enhanced crystal weapon seed":{"kind":"Boss","rank":3},"Ultor vestige":{"kind":"Boss","rank":3},"Executioner's axe head":{"kind":"Boss","rank":3},"Venator vestige":{"kind":"Boss","rank":3},"Leviathan's lure":{"kind":"Boss","rank":3},"Magus vestige":{"kind":"Boss","rank":3},"Eye of the duke":{"kind":"Boss","rank":3},"Bellator vestige":{"kind":"Boss","rank":3},"Siren's staff":{"kind":"Boss","rank":3},"Virtus mask":{"kind":"Boss","rank":3},"Virtus robe top":{"kind":"Boss","rank":3},"Virtus robe bottom":{"kind":"Boss","rank":3},"Awakener's orb":{"kind":"Boss","rank":3},"Hydra's claw":{"kind":"Boss","rank":3},"Hydra leather":{"kind":"Boss","rank":3},"Hydra tail":{"kind":"Boss","rank":3},"Hydra's eye":{"kind":"Boss","rank":3},"Hydra's fang":{"kind":"Boss","rank":3},"Hydra's heart":{"kind":"Boss","rank":3},"Venator shard":{"kind":"Boss","rank":3},"Ancient icon":{"kind":"Boss","rank":3},"Spectral sigil":{"kind":"Boss","rank":3},"Arcane sigil":{"kind":"Boss","rank":3},"Elysian sigil":{"kind":"Boss","rank":3},"Holy elixir":{"kind":"Boss","rank":3},"Spirit shield":{"kind":"Boss","rank":3},"Inquisitor's mace":{"kind":"Boss","rank":3},"Inquisitor's great helm":{"kind":"Boss","rank":3},"Inquisitor's hauberk":{"kind":"Boss","rank":3},"Inquisitor's plateskirt":{"kind":"Boss","rank":3},"Nightmare staff":{"kind":"Boss","rank":3},"Harmonised orb":{"kind":"Boss","rank":3},"Volatile orb":{"kind":"Boss","rank":3},"Eldritch orb":{"kind":"Boss","rank":3},"Bandos chestplate":{"kind":"Boss","rank":3},"Bandos tassets":{"kind":"Boss","rank":3},"Bandos boots":{"kind":"Boss","rank":3},"Bandos hilt":{"kind":"Boss","rank":3},"Zamorakian spear":{"kind":"Boss","rank":3},"Zamorak hilt":{"kind":"Boss","rank":3},"Armadyl helmet":{"kind":"Boss","rank":3},"Armadyl chestplate":{"kind":"Boss","rank":3},"Armadyl chainskirt":{"kind":"Boss","rank":3},"Saradomin hilt":{"kind":"Boss","rank":3},"Armadyl crossbow":{"kind":"Boss","rank":3},"Ring of the gods":{"kind":"Wild","rank":3},"Treasonous ring":{"kind":"Wild","rank":3},"Tyrannical ring":{"kind":"Wild","rank":3},"Voidwaker blade":{"kind":"Wild","rank":3},"Voidwaker gem":{"kind":"Wild","rank":3},"Voidwaker hilt":{"kind":"Wild","rank":3},"Tanzanite fang":{"kind":"Boss","rank":3},"Magic fang":{"kind":"Boss","rank":3},"Serpentine visage":{"kind":"Boss","rank":3},"Uncut onyx":{"kind":"Boss","rank":3},"Dragonbone necklace":{"kind":"Boss","rank":3},"Draconic visage":{"kind":"Boss","rank":3},"Skeletal visage":{"kind":"Boss","rank":3},"Primordial crystal":{"kind":"Boss","rank":3},"Pegasian crystal":{"kind":"Boss","rank":3},"Eternal crystal":{"kind":"Boss","rank":3},"Smouldering stone":{"kind":"Boss","rank":3},"Abyssal dagger":{"kind":"Boss","rank":3},"Occult necklace":{"kind":"Boss","rank":3},"Kraken tentacle":{"kind":"Boss","rank":3},"Lightbearer":{"kind":"Raid","rank":3},"Osmumten's fang":{"kind":"Raid","rank":3},"Dragon warhammer":{"kind":"Boss","rank":3},"Zenyte shard":{"kind":"Boss","rank":3},"Basilisk jaw":{"kind":"Boss","rank":3},"Crystal armour seed":{"kind":"Boss","rank":3}};
+// Notable drops from @clan-europe/osrs-drops-sdk 0.8.0 (MIT, OSRS Wiki), plus clan activities.
+// Keep the board generator separate so manual goals such as pets are never rolled.
+const dropGroups={
+ "Abyssal Sire": [
+  "Unsired",
+  "Abyssal orphan",
+  "Abyssal dagger",
+  "Abyssal whip",
+  "Bludgeon axon",
+  "Bludgeon claw",
+  "Bludgeon spine",
+  "Jar of miasma"
+ ],
+ "Alchemical Hydra": [
+  "Ikkle Hydra",
+  "Dragon knife",
+  "Dragon thrownaxe",
+  "Jar of Chemicals",
+  "Hydra's claw",
+  "Hydra leather",
+  "Hydra tail",
+  "Alchemical hydra heads",
+  "Hydra's eye",
+  "Hydra's fang",
+  "Hydra's heart"
+ ],
+ "Amoxliatl": [
+  "Moxi",
+  "Glacial temotli",
+  "Frozen tear"
+ ],
+ "Araxxor": [
+  "Nid",
+  "Araxyte fang",
+  "Noxious pommel",
+  "Noxious point",
+  "Noxious blade"
+ ],
+ "Artio": [
+  "Curved bone",
+  "Callisto cub",
+  "Voidwaker hilt",
+  "Tyrannical ring",
+  "Claws of Callisto",
+  "Long bone",
+  "Dragon pickaxe"
+ ],
+ "Barrows": [
+  "Ahrim's hood",
+  "Ahrim's robetop",
+  "Ahrim's robeskirt",
+  "Ahrim's staff",
+  "Dharok's helm",
+  "Dharok's platebody",
+  "Dharok's platelegs",
+  "Dharok's greataxe",
+  "Guthan's helm",
+  "Guthan's platebody",
+  "Guthan's chainskirt",
+  "Guthan's warspear",
+  "Karil's coif",
+  "Karil's leathertop",
+  "Karil's leatherskirt",
+  "Karil's crossbow",
+  "Torag's helm",
+  "Torag's platebody",
+  "Torag's platelegs",
+  "Torag's hammers",
+  "Verac's helm",
+  "Verac's brassard",
+  "Verac's plateskirt",
+  "Verac's flail",
+  "Bolt rack"
+ ],
+ "Brutus": [
+  "Beef",
+  "Cow slippers",
+  "Bottomless milk bucket (empty)",
+  "Mooleta"
+ ],
+ "Bryophyta": [
+  "Curved bone",
+  "Giant champion scroll",
+  "Long bone",
+  "Bryophyta's essence",
+  "Mossy key"
+ ],
+ "Callisto": [
+  "Curved bone",
+  "Callisto cub",
+  "Tyrannical ring",
+  "Long bone",
+  "Voidwaker hilt",
+  "Dragon pickaxe",
+  "Claws of Callisto",
+  "Dragon 2h sword"
+ ],
+ "Calvar'ion": [
+  "Curved bone",
+  "Skeleton champion scroll",
+  "Vet'ion Jr.",
+  "Voidwaker blade",
+  "Ring of the gods",
+  "Skull of Vet'ion",
+  "Long bone",
+  "Dragon pickaxe"
+ ],
+ "Cerberus": [
+  "Hellpuppy",
+  "Jar of Souls",
+  "Primordial crystal",
+  "Pegasian crystal",
+  "Eternal crystal",
+  "Smouldering stone"
+ ],
+ "Chambers Of Xeric": [
+  "Metamorphic dust",
+  "Twisted ancestral colour kit",
+  "Olmlet",
+  "Elder maul",
+  "Kodai insignia",
+  "Twisted bow",
+  "Dinh's bulwark",
+  "Dragon claws",
+  "Twisted buckler",
+  "Dragon hunter crossbow",
+  "Ancestral hat",
+  "Ancestral robe top",
+  "Ancestral robe bottom",
+  "Dexterous prayer scroll",
+  "Arcane prayer scroll"
+ ],
+ "Chaos Elemental": [
+  "Pet chaos elemental",
+  "Dragon pickaxe",
+  "Dragon 2h sword"
+ ],
+ "Chaos Fanatic": [
+  "Pet chaos elemental",
+  "Odium shard 1",
+  "Malediction shard 1"
+ ],
+ "Commander Zilyana": [
+  "Pet Zilyana",
+  "Godsword shard 1",
+  "Godsword shard 2",
+  "Godsword shard 3",
+  "Armadyl crossbow",
+  "Saradomin hilt",
+  "Saradomin's light",
+  "Saradomin sword"
+ ],
+ "Corporeal Beast": [
+  "Pet dark core",
+  "Elysian sigil",
+  "Spectral sigil",
+  "Arcane sigil",
+  "Jar of Spirits"
+ ],
+ "Crazy Archaeologist": [
+  "Odium shard 2",
+  "Malediction shard 2",
+  "Fedora"
+ ],
+ "Dagannoth Prime": [
+  "Pet Dagannoth Prime",
+  "Seers ring"
+ ],
+ "Dagannoth Rex": [
+  "Pet Dagannoth Rex",
+  "Berserker ring",
+  "Warrior ring"
+ ],
+ "Dagannoth Supreme": [
+  "Pet Dagannoth Supreme",
+  "Archers ring"
+ ],
+ "Doom of Mokhaiotl": [
+  "Mokhaiotl cloth",
+  "Eye of Ayak (uncharged)",
+  "Avernic treads",
+  "Demon tear",
+  "Dom"
+ ],
+ "Duke Sucellus": [
+  "Baron",
+  "Virtus mask",
+  "Virtus robe top",
+  "Virtus robe bottom",
+  "Magus vestige",
+  "Eye of the Duke",
+  "Ice quartz",
+  "Chromium ingot",
+  "Awakener's orb",
+  "Frozen tablet"
+ ],
+ "General Graardor": [
+  "Curved bone",
+  "Pet General Graardor",
+  "Godsword shard 1",
+  "Godsword shard 2",
+  "Godsword shard 3",
+  "Bandos hilt",
+  "Long bone",
+  "Bandos chestplate",
+  "Bandos tassets",
+  "Bandos boots"
+ ],
+ "Giant Mole": [
+  "Curved bone",
+  "Baby Mole",
+  "Long bone",
+  "Immaculate mole skin",
+  "Mole claw",
+  "Mole skin",
+  "Rune full helm",
+  "Yew logs"
+ ],
+ "Grotesque Guardians": [
+  "Jar of Stone",
+  "Noon",
+  "Black tourmaline core",
+  "Granite hammer",
+  "Granite gloves",
+  "Granite ring"
+ ],
+ "Hespori": [
+  "Bottomless compost bucket",
+  "Attas seed",
+  "Iasor seed",
+  "Kronos seed"
+ ],
+ "K'ril Tsutsaroth": [
+  "Pet K'ril Tsutsaroth",
+  "Godsword shard 1",
+  "Godsword shard 2",
+  "Godsword shard 3",
+  "Staff of the Dead",
+  "Zamorak hilt",
+  "Steam battlestaff",
+  "Zamorakian spear"
+ ],
+ "Kalphite Queen": [
+  "Kalphite Princess",
+  "Jar of Sand",
+  "Dragon pickaxe",
+  "Kq head",
+  "Dragon chainbody",
+  "Dragon 2h sword"
+ ],
+ "King Black Dragon": [
+  "Draconic visage",
+  "Prince Black Dragon",
+  "Dragon pickaxe",
+  "Kbd heads",
+  "Black dragonhide",
+  "Dragon bones"
+ ],
+ "Kraken": [
+  "Pet Kraken",
+  "Jar of Dirt",
+  "Trident of the Seas (full)",
+  "Kraken tentacle"
+ ],
+ "Kree'Arra": [
+  "Curved bone",
+  "Pet Kree'arra",
+  "Godsword shard 1",
+  "Godsword shard 2",
+  "Godsword shard 3",
+  "Armadyl hilt",
+  "Long bone",
+  "Armadyl helmet",
+  "Armadyl chestplate",
+  "Armadyl chainskirt"
+ ],
+ "Moons of Peril": [
+  "Eclipse atlatl",
+  "Eclipse Moon helm",
+  "Eclipse Moon chestplate",
+  "Eclipse Moon tassets",
+  "Dual macuahuitl",
+  "Blood Moon helm",
+  "Blood Moon chestplate",
+  "Blood Moon tassets",
+  "Blue Moon spear",
+  "Blue Moon helm",
+  "Blue Moon chestplate",
+  "Blue Moon tassets"
+ ],
+ "Mad Angel": [
+  "Aggy",
+  "Jar of Light",
+  "Hallowfell",
+  "Ardeaglais teleport"
+ ],
+ "Maggot King": [
+  "Maggot marquess",
+  "Crimson kisten",
+  "Elder venator fang"
+ ],
+ "Mimic": [
+  "Ring of 3rd age"
+ ],
+ "Nex": [
+  "Ancient hilt",
+  "Nexling",
+  "Nihil horn",
+  "Torva full helm (damaged)",
+  "Torva platebody (damaged)",
+  "Torva platelegs (damaged)",
+  "Zaryte vambraces"
+ ],
+ "The Nightmare": [
+  "Jar of Dreams",
+  "Little Nightmare",
+  "Inquisitor's mace",
+  "Inquisitor's great helm",
+  "Inquisitor's hauberk",
+  "Inquisitor's plateskirt",
+  "Nightmare staff"
+ ],
+ "Obor": [
+  "Curved bone",
+  "Giant champion scroll",
+  "Long bone",
+  "Hill giant club",
+  "Giant key"
+ ],
+ "Phantom Muspah": [
+  "Muphin",
+  "Venator shard",
+  "Ancient icon",
+  "Frozen cache"
+ ],
+ "Phosani's Nightmare": [
+  "Jar of Dreams",
+  "Eldritch orb",
+  "Harmonised orb",
+  "Volatile orb",
+  "Little Nightmare",
+  "Inquisitor's mace",
+  "Inquisitor's great helm",
+  "Inquisitor's hauberk",
+  "Inquisitor's plateskirt",
+  "Nightmare staff",
+  "Parasitic egg",
+  "Slepey tablet"
+ ],
+ "Sarachnis": [
+  "Sraracha",
+  "Jar of Eyes",
+  "Sarachnis cudgel",
+  "Pristine spider silk",
+  "Giant egg sac(full)",
+  "Grubby key",
+  "Tattered moon page",
+  "Tattered sun page",
+  "Tattered temple page"
+ ],
+ "Scorpia": [
+  "Scorpia's offspring",
+  "Odium shard 3",
+  "Malediction shard 3"
+ ],
+ "Scurrius": [
+  "Curved bone",
+  "Scurry",
+  "Long bone",
+  "Scurrius' spine"
+ ],
+ "Shellbane Gryphon": [
+  "Curved bone",
+  "Gull (pet)",
+  "Jar of Feathers",
+  "Long bone",
+  "Belle's folly (tarnished)"
+ ],
+ "Skotizo": [
+  "Jar of Darkness",
+  "Dark totem",
+  "Skotos",
+  "Dark totem base",
+  "Dark totem middle",
+  "Dark totem top",
+  "Dark claw",
+  "Ancient shard"
+ ],
+ "Sol Heredit": [
+  "Smol Heredit",
+  "Tonalztics of Ralos (uncharged)",
+  "Sunfire fanatic helm",
+  "Sunfire fanatic cuirass",
+  "Sunfire fanatic chausses",
+  "Echo crystal",
+  "Dizana's quiver"
+ ],
+ "Spindel": [
+  "Venenatis spiderling",
+  "Voidwaker gem",
+  "Treasonous ring",
+  "Fangs of Venenatis",
+  "Dragon pickaxe"
+ ],
+ "Gauntlet": [
+  "Enhanced crystal weapon seed",
+  "Youngllef",
+  "Crystal weapon seed",
+  "Crystal armour seed",
+  "Crystal shard"
+ ],
+ "Hueycoatl": [
+  "Huberte",
+  "Dragon hunter wand",
+  "Tome of Earth (empty)",
+  "Hueycoatl hide"
+ ],
+ "The Leviathan": [
+  "Lil'viathan",
+  "Virtus mask",
+  "Virtus robe top",
+  "Virtus robe bottom",
+  "Venator vestige",
+  "Leviathan's lure",
+  "Smoke quartz",
+  "Chromium ingot",
+  "Awakener's orb",
+  "Scarred tablet"
+ ],
+ "Royal Titans": [
+  "Bran",
+  "Fire element staff crown",
+  "Mystic vigour prayer scroll",
+  "Ice element staff crown",
+  "Deadeye prayer scroll",
+  "Giantsoul amulet"
+ ],
+ "The Whisperer": [
+  "Wisp",
+  "Virtus mask",
+  "Virtus robe top",
+  "Virtus robe bottom",
+  "Shadow quartz",
+  "Bellator vestige",
+  "Siren's staff",
+  "Chromium ingot",
+  "Awakener's orb",
+  "Sirenic tablet"
+ ],
+ "Theatre Of Blood": [
+  "Lil' Zik",
+  "Sanguine dust",
+  "Scythe of Vitur (uncharged)",
+  "Sanguine ornament kit",
+  "Holy ornament kit",
+  "Ghrazi rapier",
+  "Sanguinesti staff (uncharged)",
+  "Justiciar faceguard",
+  "Justiciar chestguard",
+  "Justiciar legguards",
+  "Avernic defender hilt"
+ ],
+ "Thermonuclear Smoke Devil": [
+  "Pet Smoke Devil",
+  "Dragon chainbody",
+  "Jar of Smoke",
+  "Smoke battlestaff",
+  "Occult necklace"
+ ],
+ "Tombs of Amascut": [
+  "Tumeken's shadow (uncharged)",
+  "Masori mask",
+  "Masori body",
+  "Masori chaps",
+  "Elidinis' ward",
+  "Osmumten's fang",
+  "Lightbearer",
+  "Eye of the Corruptor",
+  "Jewel of the Sun",
+  "Breach of the Scarab",
+  "Jewel of Amascut",
+  "Thread of Elidinis"
+ ],
+ "TzKal-Zuk": [
+  "Jal-Nib-Rek",
+  "Infernal cape"
+ ],
+ "TzTok-Jad": [
+  "TzRek-Jad",
+  "Fire cape"
+ ],
+ "Vardorvis": [
+  "Butch",
+  "Virtus mask",
+  "Virtus robe top",
+  "Virtus robe bottom",
+  "Ultor vestige",
+  "Executioner's axe head",
+  "Blood quartz",
+  "Chromium ingot",
+  "Awakener's orb",
+  "Strangled tablet"
+ ],
+ "Venenatis": [
+  "Curved bone",
+  "Venenatis spiderling",
+  "Treasonous ring",
+  "Long bone",
+  "Voidwaker gem",
+  "Dragon pickaxe",
+  "Fangs of Venenatis",
+  "Dragon 2h sword"
+ ],
+ "Vet'ion": [
+  "Curved bone",
+  "Skeleton champion scroll",
+  "Vet'ion Jr.",
+  "Ring of the gods",
+  "Long bone",
+  "Voidwaker blade",
+  "Dragon pickaxe",
+  "Skull of Vet'ion",
+  "Dragon 2h sword"
+ ],
+ "Vorkath": [
+  "Draconic visage",
+  "Skeletal visage",
+  "Jar of Decay",
+  "Vorki",
+  "Dragonbone necklace",
+  "Vorkath's head",
+  "Superior dragon bones",
+  "Blue dragonhide",
+  "Dragon bolts (unf)",
+  "Dragon dart tip",
+  "Dragon arrowtips"
+ ],
+ "Yama": [
+  "Oathplate helm",
+  "Oathplate chest",
+  "Oathplate legs",
+  "Soulflame horn",
+  "Yami",
+  "Forgotten lockbox",
+  "Oathplate shards"
+ ],
+ "Zulrah": [
+  "Tanzanite mutagen",
+  "Magma mutagen",
+  "Pet Snakeling",
+  "Jar of Swamp",
+  "Tanzanite fang",
+  "Magic fang",
+  "Serpentine visage",
+  "Zulrah's scales",
+  "Zul-andra teleport"
+ ],
+ "Tormented Demons": [
+  "Tormented synapse",
+  "Burning claw"
+ ],
+ "Demonic gorillas": [
+  "Zenyte shard",
+  "Ballista limbs",
+  "Ballista spring",
+  "Light frame",
+  "Heavy frame",
+  "Monkey tail"
+ ],
+ "Revenants": [
+  "Craw's bow (u)",
+  "Viggora's chainmace (u)",
+  "Thammaron's sceptre (u)",
+  "Ancient crystal",
+  "Amulet of avarice",
+  "Ancient relic",
+  "Ancient effigy",
+  "Ancient medallion",
+  "Revenant ether"
+ ],
+ "Ancient Wyverns": [
+  "Wyvern visage",
+  "Granite longsword",
+  "Granite boots"
+ ],
+ "Basilisk knights": [
+  "Basilisk jaw",
+  "Basilisk head"
+ ],
+ "Drakes": [
+  "Drake's tooth",
+  "Drake's claw"
+ ],
+ "Wyrms": [
+  "Dragon harpoon",
+  "Dragon sword",
+  "Dragon knife",
+  "Dragon thrownaxe"
+ ],
+ "Dagannoth Kings": [
+  "Dragon axe",
+  "Seercull",
+  "Mud battlestaff"
+ ],
+ "Superior Slayer monsters": [
+  "Imbued heart",
+  "Eternal gem",
+  "Dust battlestaff",
+  "Mist battlestaff"
+ ],
+ "Vyrewatch Sentinels": [
+  "Blood shard"
+ ],
+ "Wintertodt": [
+  "Phoenix",
+  "Bruma torch",
+  "Warm gloves",
+  "Pyromancer hood",
+  "Pyromancer garb",
+  "Pyromancer robe",
+  "Pyromancer boots",
+  "Burnt page",
+  "Dragon axe",
+  "Tome of fire (empty)"
+ ],
+ "Tempoross": [
+  "Tiny tempor",
+  "Big harpoonfish",
+  "Fish barrel",
+  "Tackle box",
+  "Spirit flakes",
+  "Soaked page",
+  "Dragon harpoon",
+  "Tome of water (empty)"
+ ],
+ "Guardians of the Rift": [
+  "Abyssal protector",
+  "Abyssal pearls",
+  "Catalytic talisman",
+  "Elemental talisman",
+  "Abyssal needle",
+  "Abyssal lantern"
+ ],
+ "Zalcano": [
+  "Smolcano",
+  "Crystal tool seed",
+  "Zalcano shard"
+ ],
+ "Herbiboar": [
+  "Herbi"
+ ],
+ "Hunter Rumours": [
+  "Quetzin",
+  "Hunters' loot sack (master)"
+ ],
+ "Fishing Trawler": [
+  "Angler hat",
+  "Angler top",
+  "Angler waders",
+  "Angler boots"
+ ],
+ "Mahogany Homes": [
+  "Amy's saw",
+  "Plank sack",
+  "Carpenter's helmet",
+  "Carpenter's shirt",
+  "Carpenter's trousers",
+  "Carpenter's boots"
+ ],
+ "Shooting Stars": [
+  "Stardust",
+  "Celestial ring (uncharged)"
+ ],
+ "Motherlode Mine": [
+  "Golden nugget",
+  "Prospector helmet",
+  "Prospector jacket",
+  "Prospector legs",
+  "Prospector boots"
+ ],
+ "Woodcutting": [
+  "Beaver",
+  "Bird nest",
+  "Magic logs",
+  "Yew logs",
+  "Redwood logs"
+ ],
+ "Mining": [
+  "Rock golem",
+  "Runite ore",
+  "Amethyst"
+ ],
+ "Agility": [
+  "Giant squirrel",
+  "Mark of grace"
+ ],
+ "Thieving": [
+  "Rocky",
+  "Blood shard",
+  "Enhanced crystal teleport seed"
+ ],
+ "Farming": [
+  "Tangleroot",
+  "Ranarr weed",
+  "Snapdragon",
+  "Torstol"
+ ],
+ "Fishing": [
+  "Heron",
+  "Raw shark",
+  "Raw anglerfish",
+  "Raw manta ray"
+ ],
+ "Runecraft": [
+  "Rift guardian",
+  "Blood rune",
+  "Soul rune",
+  "Wrath rune"
+ ],
+ "Hunter": [
+  "Baby chinchompa",
+  "Dragon impling jar"
+ ],
+ "Easy clues": [
+  "Flared trousers",
+  "Cape of skulls",
+  "Ham joint"
+ ],
+ "Medium clues": [
+  "Ranger boots",
+  "Holy sandals",
+  "Wizard boots",
+  "Spiked manacles",
+  "Climbing boots (g)"
+ ],
+ "Hard clues": [
+  "Robin hood hat",
+  "Black d'hide body (g)",
+  "Zamorak d'hide boots",
+  "Armadyl d'hide boots"
+ ],
+ "Elite clues": [
+  "Rangers' tunic",
+  "Ranger gloves",
+  "Fremennik kilt"
+ ],
+ "Master clues": [
+  "Bloodhound",
+  "Ankou mask",
+  "Tormented ornament kit",
+  "Occult ornament kit"
+ ],
+ "Warriors' Guild Cyclopes": [
+  "Bronze defender",
+  "Iron defender",
+  "Steel defender",
+  "Black defender",
+  "Mithril defender",
+  "Adamant defender",
+  "Rune defender",
+  "Dragon defender"
+ ],
+ "Armadyl GWD minions": [
+  "Armadyl helmet",
+  "Armadyl chestplate",
+  "Armadyl chainskirt"
+ ],
+ "Bandos GWD minions": [
+  "Bandos chestplate",
+  "Bandos tassets",
+  "Bandos boots"
+ ],
+ "Elder Chaos Druids": [
+  "Elder chaos hood",
+  "Elder chaos top",
+  "Elder chaos robe"
+ ],
+ "Brimstone chest": [
+  "Mystic robe top (dusk)",
+  "Broken dragon hasta"
+ ],
+ "Wilderness Slayer": [
+  "Larran's key",
+  "Dagon'hai hat",
+  "Dagon'hai robe top",
+  "Dagon'hai robe bottom"
+ ]
+};
+const bossAliases={
+ "king black dragon": "kbd",
+ "kalphite queen": "kq",
+ "giant mole": "mole",
+ "general graardor": "bandos gwd god wars bando",
+ "kree'arra": "arma armadyl gwd god wars",
+ "k'ril tsutsaroth": "kril zammy zamorak gwd god wars",
+ "commander zilyana": "sara saradomin zily gwd god wars",
+ "nex": "gwd god wars zaros",
+ "corporeal beast": "corp",
+ "chambers of xeric": "cox olm raids 1 cm challenge mode",
+ "theatre of blood": "tob verzik raids 2 hard mode hmt",
+ "tombs of amascut": "toa wardens raids 3 expert",
+ "gauntlet": "cg corrupted gauntlet hunllef",
+ "moons of peril": "perilous moons lunar chest blood moon eclipse moon blue moon",
+ "sol heredit": "colo fortis colosseum",
+ "vardorvis": "vard dt2 desert treasure ii",
+ "duke sucellus": "duke dt2 desert treasure ii",
+ "the whisperer": "whisp dt2 desert treasure ii",
+ "the leviathan": "levi dt2 desert treasure ii",
+ "dagannoth": "dks dag kings daganoth kings",
+ "the nightmare": "pnm phosani",
+ "phosani": "pnm nightmare",
+ "doom of mokhaiotl": "doom delves",
+ "thermonuclear smoke devil": "thermy smoke devils",
+ "tzkal-zuk": "inferno zuk",
+ "tztok-jad": "fight caves jad",
+ "guardians of the rift": "gotr runecrafting",
+ "wintertodt": "wt firemaking",
+ "tempoross": "fishing temp",
+ "zalcano": "mining",
+ "hespori": "farming",
+ "skotizo": "catacombs",
+ "royal titans": "branda eldrict fire ice giants",
+ "scurrius": "rat king",
+ "revenants": "revs wildy",
+ "tormented demons": "tds",
+ "grotesque guardians": "dusk dawn ggs",
+ "alchemical hydra": "hydra",
+ "chaos elemental": "chaos ele",
+ "abyssal sire": "abby sire",
+ "cerberus": "cerb",
+ "motherlode mine": "mlm mining",
+ "clues": "clue scroll treasure trails",
+ "hueycoatl": "huey",
+ "shellbane gryphon": "griffin"
+};
+const catalogSources=new Map(bingoCatalog);
+const canonical=new Map(bingoCatalog.map(([name])=>[name.toLowerCase(),name]));
+const sourcesByItem=new Map();
+for(const [boss,drops] of Object.entries(dropGroups)){
+ for(const drop of drops){
+  const name=canonical.get(drop.toLowerCase())||drop;
+  canonical.set(drop.toLowerCase(),name);
+  if(!sourcesByItem.has(name))sourcesByItem.set(name,[]);
+  const sources=sourcesByItem.get(name);
+  sources.push(boss);
+  if(!catalogSources.has(name)){
+   const kind=/chambers of xeric|theatre of blood|tombs of amascut/i.test(boss)?'Raid':
+    /artio|callisto|spindel|venenatis|vet'ion|calvar'ion|chaos elemental|chaos fanatic|crazy archaeologist|scorpia|revenants/i.test(boss)?'Wild':
+    /clues|homes|stars|mine|woodcutting|mining|agility|thieving|farming|fishing|hunter|runecraft|herbiboar|wintertodt|tempoross|rift|zalcano/i.test(boss)?'Other':'Boss';
+   const rank=/brutus|scurrius|obor|bryophyta|easy clues/i.test(boss)?1:kind==='Raid'||/yama|doom of|nex|nightmare|araxxor|leviathan|whisperer|vardorvis|duke|sol heredit|zuk|hydra|cerberus|corporeal|gauntlet|maggot king|mad angel|tormented demons/i.test(boss)?3:2;
+   dropInfo[name]={kind,rank};
+   catalogSources.set(name,boss);
+  }
+ }
+}
+for(const [name,sources] of sourcesByItem){
+ const combined=sources.join(' / ');
+ if(sources.length>1&&combined.length<=50&&!bingoCatalog.some(([n])=>n===name))catalogSources.set(name,combined);
+}
+bingoCatalog.splice(0,bingoCatalog.length,...[...catalogSources].sort(([a],[b])=>a.localeCompare(b,'en')));
+const itemAliases={'Twisted bow':'tbow','Dragon pickaxe':'dpick','Bandos chestplate':'bcp','Dragon hunter crossbow':'dhcb','Armadyl crossbow':'acb','Enhanced crystal weapon seed':'bowfa bofa enh','Abyssal whip':'abby whip','Dragon warhammer':'dwh','Zamorakian spear':'zspear','Dragon claws':'dclaws','Armadyl chestplate':'arma chest','Dragon axe':'daxe','Berserker ring':'bring'};
+function extraTerms(name,source){
+ const sources=[source,...(sourcesByItem.get(name)||[])].join(' ').toLowerCase();
+ return [sources,itemAliases[name]||'',...Object.entries(bossAliases).filter(([key])=>sources.includes(key)).map(([,v])=>v)].join(' ');
+}
 export function renderBingo({payload,esc,csrf,notice,url,guild,reader=fs.readFileSync}){
  const result=payload?.data,own=result?.owner===true,e=result?.event;
  const get=k=>url.searchParams.get(k);
@@ -164,7 +1029,7 @@ export function renderBingo({payload,esc,csrf,notice,url,guild,reader=fs.readFil
  const a=(href,label,cls='')=>'<a class="'+cls+'" href="'+esc(href)+'">'+label+'</a>';
  const note=notice?'<p class="b-feedback" role="status">'+esc(notice)+'</p>':'';
  const nav=step==='manage'?a('/bingo?event='+e.id,'Back to board','b-back'):e||get('new')==='1'?a('/bingo','Back','b-back'):'';
- const wrap=(body,top=nav)=>'<style>'+liveBingoStyle+'</style>'+'<script src="/bingo-tools.js?v=bingo24" defer></script><style>.b-overview{display:grid;gap:8px;border-left:4px solid var(--gold)}.b-wrap progress{width:100%;accent-color:var(--gold)}.b-wrap details{margin:12px 0}.b-wrap summary{cursor:pointer;font-weight:600}.b-wrap .b-tile[draggable]{cursor:grab}.b-wrap [data-proof-form]{min-width:0}.b-wrap .b-member{flex-wrap:wrap}.b-wrap .b-tile{overflow-wrap:anywhere}.b-wrap .b-tile.done{box-shadow:inset 0 0 0 2px #43be89}.b-wrap .b-tile:hover{border-color:var(--gold)}.b-wrap input{max-width:100%;min-width:0}.b-wrap .b-overview>strong{color:var(--gold)}</style>'+bStyle+wizardStyle+'<style>body.portal .b-wrap .b-delete-link,.b-wrap .b-delete-link{background:transparent;border-color:#805054;color:#e5a3a7;font-weight:600;font-size:.8rem;padding:8px 10px}body.portal .b-wrap .b-delete-link:hover{background:#382125}.b-event-row .b-delete-link{margin-left:auto}</style>'+'<style>body{--b-accent:var(--gold);--b-panel:var(--surface);--b-line:var(--line)}.b-wrap .b-toast{position:fixed;z-index:99;bottom:78px;left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;pointer-events:none}.b-wrap{--gold:var(--b-accent);--surface:var(--b-panel);--line:var(--b-line);color:var(--ink);overflow-wrap:anywhere}.b-wrap .b-panel,.b-wrap .b-tile{background:var(--b-panel);border-color:var(--b-line);color:var(--ink);border-radius:14px}.b-wrap .b-panel{padding:clamp(12px,2vw,22px)}.b-wrap .b-tile{background:var(--portal-field);border-radius:10px;padding:9px;gap:6px}.b-wrap .b-tile.done{background:var(--ok-bg);color:var(--ok)}.b-wrap .b-tile small,.b-wrap .b-counts,.b-wrap .b-note,.b-wrap .b-muted,.b-wrap label{color:var(--muted);font-size:.84rem}.b-wrap .b-tile small{font-size:.75rem}.b-wrap .b-tile strong{font-size:.88rem}.b-wrap .b-tile a.b-select-tile,.b-wrap .b-tile .b-claim{background:none;color:inherit;border:0;padding:3px}.b-wrap .b-tile .b-claim small:last-child,.b-wrap .b-tile a small:last-child{color:var(--gold);font-weight:700}.b-wrap a,.b-wrap button,.b-wrap input,.b-wrap select{border-color:var(--line);background:var(--raised);color:var(--ink);min-height:42px;max-width:100%;box-sizing:border-box}.b-wrap a{display:inline-flex;align-items:center;justify-content:center}.b-wrap .b-primary,.b-wrap .b-wizard [aria-current=step],.b-wrap button[aria-pressed=true]{background:var(--gold);color:var(--gold-text)}.b-wrap .b-danger{background:var(--bad-bg);color:var(--bad)}.b-wrap .b-feedback{background:var(--portal-gold-wash);color:var(--ink);border-color:var(--edge)}.b-wrap .b-bar,.b-wrap .b-next,.b-tools,.b-heading-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.b-heading-row{justify-content:space-between}.b-heading-row>*{min-width:0}.b-wrap .b-wizard{grid-template-columns:repeat(3,1fr)}.b-wrap .b-wizard a{min-width:0;text-align:center}.b-tools{margin:12px 0}.b-tools input{flex:2 1 165px}.b-tools select{flex:1 1 125px}.b-wrap .b-tools button{font-size:.82rem}.b-wrap details>summary{padding:12px 0}.b-wrap details{padding:0 4px}.b-wrap .b-grid.list{grid-template-columns:1fr}.b-grid.list .b-tile{min-height:58px;align-items:stretch;text-align:left;display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-content:center;align-items:center;gap:3px 10px}.b-grid.list .b-tile :is(.b-claim,a.b-select-tile){display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:3px 10px;text-align:left}.b-grid.list .b-tile>:is(form,a){grid-column:1/-1}.b-grid.list .b-tile img{grid-column:1;grid-row:1/3;width:36px;height:36px}.b-grid.list .b-tile strong:first-of-type{grid-column:2;grid-row:1}.b-grid.list .b-tile small:first-of-type{grid-column:2;grid-row:2}.b-grid.list .b-tile strong:nth-of-type(2){grid-column:3;grid-row:1;text-align:right}.b-grid.list .b-tile small:nth-of-type(2){grid-column:3;grid-row:2;text-align:right;max-width:100px}.b-wrap [hidden]{display:none!important}.b-wrap progress{display:block;margin:10px 0;height:10px}.b-wrap [id]{scroll-margin-top:90px}.b-wrap .b-score table{width:100%;table-layout:fixed}.b-score table th:first-child{width:50%}.b-wrap .b-team-heading{font-size:1.18rem;font-weight:750}.b-wrap .b-help{margin:8px 0;color:var(--muted);font-size:.92rem}.b-wrap .b-team-actions{display:flex;flex-wrap:wrap;gap:6px}.b-wrap .b-team-actions>*{flex:auto}.b-wrap .b-tile form{min-width:0}.b-wrap .b-tile.pending{border-style:dashed;border-color:var(--gold)}@media(max-width:650px){ .b-wrap .b-grid:not(.list){gap:3px}.b-wrap .b-grid:not(.list) .b-tile{padding:2px;min-height:76px;border-radius:6px} .b-wrap .b-grid:not(.list) .b-tile small:first-of-type{display:none} .b-wrap .b-grid:not(.list) .b-tile :is(strong,small,button){font-size:.65rem} .b-wrap .b-tools input{flex-basis:100%}.b-wrap .b-heading{font-size:1.45rem} .b-wrap .b-panel{padding:10px}.b-wrap .b-member{align-items:start}}body.portal main .b-wrap{--gold:var(--b-accent);--surface:var(--b-panel);--line:var(--b-line)}body.portal main .b-wrap .b-grid .b-tile button.b-claim[type=submit]{background:transparent!important;color:var(--ink)!important;box-shadow:none!important;border:0}body.portal main .b-wrap .b-grid .b-tile:not(.done):not(.pending){border-color:var(--line)}body.portal main .b-wrap .b-grid .b-tile:has(:is(a,button)):hover{border-color:var(--gold)}body.portal main .b-wrap .b-grid.list .b-tile{min-height:60px}body.portal main .b-wrap .b-panel{background:var(--surface);border-color:var(--line)}body.portal main .b-wrap .b-grid.list .b-tile small:nth-of-type(2){color:var(--gold);font-weight:700}body.portal main .b-wrap .b-heading-row h1{margin:0}body.portal main .b-wrap .b-heading-row{margin:8px 0}body.portal main .b-wrap .b-wizard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}body.portal main .b-wrap .b-wizard a{grid-column:auto;min-height:44px}body.portal main .b-wrap .b-step{color:var(--muted);font-size:.86rem}body.portal main .b-wrap .b-heading+.b-counts{margin-top:4px}</style>'+`<style>
+ const wrap=(body,top=nav)=>'<style>'+liveBingoStyle+'</style>'+'<script src="/bingo-tools.js?v=bingo25" defer></script><style>.b-overview{display:grid;gap:8px;border-left:4px solid var(--gold)}.b-wrap progress{width:100%;accent-color:var(--gold)}.b-wrap details{margin:12px 0}.b-wrap summary{cursor:pointer;font-weight:600}.b-wrap .b-tile[draggable]{cursor:grab}.b-wrap [data-proof-form]{min-width:0}.b-wrap .b-member{flex-wrap:wrap}.b-wrap .b-tile{overflow-wrap:anywhere}.b-wrap .b-tile.done{box-shadow:inset 0 0 0 2px #43be89}.b-wrap .b-tile:hover{border-color:var(--gold)}.b-wrap input{max-width:100%;min-width:0}.b-wrap .b-overview>strong{color:var(--gold)}</style>'+bStyle+wizardStyle+'<style>body.portal .b-wrap .b-delete-link,.b-wrap .b-delete-link{background:transparent;border-color:#805054;color:#e5a3a7;font-weight:600;font-size:.8rem;padding:8px 10px}body.portal .b-wrap .b-delete-link:hover{background:#382125}.b-event-row .b-delete-link{margin-left:auto}</style>'+'<style>body{--b-accent:var(--gold);--b-panel:var(--surface);--b-line:var(--line)}.b-wrap .b-toast{position:fixed;z-index:99;bottom:78px;left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;pointer-events:none}.b-wrap{--gold:var(--b-accent);--surface:var(--b-panel);--line:var(--b-line);color:var(--ink);overflow-wrap:anywhere}.b-wrap .b-panel,.b-wrap .b-tile{background:var(--b-panel);border-color:var(--b-line);color:var(--ink);border-radius:14px}.b-wrap .b-panel{padding:clamp(12px,2vw,22px)}.b-wrap .b-tile{background:var(--portal-field);border-radius:10px;padding:9px;gap:6px}.b-wrap .b-tile.done{background:var(--ok-bg);color:var(--ok)}.b-wrap .b-tile small,.b-wrap .b-counts,.b-wrap .b-note,.b-wrap .b-muted,.b-wrap label{color:var(--muted);font-size:.84rem}.b-wrap .b-tile small{font-size:.75rem}.b-wrap .b-tile strong{font-size:.88rem}.b-wrap .b-tile a.b-select-tile,.b-wrap .b-tile .b-claim{background:none;color:inherit;border:0;padding:3px}.b-wrap .b-tile .b-claim small:last-child,.b-wrap .b-tile a small:last-child{color:var(--gold);font-weight:700}.b-wrap a,.b-wrap button,.b-wrap input,.b-wrap select{border-color:var(--line);background:var(--raised);color:var(--ink);min-height:42px;max-width:100%;box-sizing:border-box}.b-wrap a{display:inline-flex;align-items:center;justify-content:center}.b-wrap .b-primary,.b-wrap .b-wizard [aria-current=step],.b-wrap button[aria-pressed=true]{background:var(--gold);color:var(--gold-text)}.b-wrap .b-danger{background:var(--bad-bg);color:var(--bad)}.b-wrap .b-feedback{background:var(--portal-gold-wash);color:var(--ink);border-color:var(--edge)}.b-wrap .b-bar,.b-wrap .b-next,.b-tools,.b-heading-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.b-heading-row{justify-content:space-between}.b-heading-row>*{min-width:0}.b-wrap .b-wizard{grid-template-columns:repeat(3,1fr)}.b-wrap .b-wizard a{min-width:0;text-align:center}.b-tools{margin:12px 0}.b-tools input{flex:2 1 165px}.b-tools select{flex:1 1 125px}.b-wrap .b-tools button{font-size:.82rem}.b-wrap details>summary{padding:12px 0}.b-wrap details{padding:0 4px}.b-wrap .b-grid.list{grid-template-columns:1fr}.b-grid.list .b-tile{min-height:58px;align-items:stretch;text-align:left;display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-content:center;align-items:center;gap:3px 10px}.b-grid.list .b-tile :is(.b-claim,a.b-select-tile){display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:3px 10px;text-align:left}.b-grid.list .b-tile>:is(form,a){grid-column:1/-1}.b-grid.list .b-tile img{grid-column:1;grid-row:1/3;width:36px;height:36px}.b-grid.list .b-tile strong:first-of-type{grid-column:2;grid-row:1}.b-grid.list .b-tile small:first-of-type{grid-column:2;grid-row:2}.b-grid.list .b-tile strong:nth-of-type(2){grid-column:3;grid-row:1;text-align:right}.b-grid.list .b-tile small:nth-of-type(2){grid-column:3;grid-row:2;text-align:right;max-width:100px}.b-wrap [hidden]{display:none!important}.b-wrap progress{display:block;margin:10px 0;height:10px}.b-wrap [id]{scroll-margin-top:90px}.b-wrap .b-score table{width:100%;table-layout:fixed}.b-score table th:first-child{width:50%}.b-wrap .b-team-heading{font-size:1.18rem;font-weight:750}.b-wrap .b-help{margin:8px 0;color:var(--muted);font-size:.92rem}.b-wrap .b-team-actions{display:flex;flex-wrap:wrap;gap:6px}.b-wrap .b-team-actions>*{flex:auto}.b-wrap .b-tile form{min-width:0}.b-wrap .b-tile.pending{border-style:dashed;border-color:var(--gold)}@media(max-width:650px){ .b-wrap .b-grid:not(.list){gap:3px}.b-wrap .b-grid:not(.list) .b-tile{padding:2px;min-height:76px;border-radius:6px} .b-wrap .b-grid:not(.list) .b-tile small:first-of-type{display:none} .b-wrap .b-grid:not(.list) .b-tile :is(strong,small,button){font-size:.65rem} .b-wrap .b-tools input{flex-basis:100%}.b-wrap .b-heading{font-size:1.45rem} .b-wrap .b-panel{padding:10px}.b-wrap .b-member{align-items:start}}body.portal main .b-wrap{--gold:var(--b-accent);--surface:var(--b-panel);--line:var(--b-line)}body.portal main .b-wrap .b-grid .b-tile button.b-claim[type=submit]{background:transparent!important;color:var(--ink)!important;box-shadow:none!important;border:0}body.portal main .b-wrap .b-grid .b-tile:not(.done):not(.pending){border-color:var(--line)}body.portal main .b-wrap .b-grid .b-tile:has(:is(a,button)):hover{border-color:var(--gold)}body.portal main .b-wrap .b-grid.list .b-tile{min-height:60px}body.portal main .b-wrap .b-panel{background:var(--surface);border-color:var(--line)}body.portal main .b-wrap .b-grid.list .b-tile small:nth-of-type(2){color:var(--gold);font-weight:700}body.portal main .b-wrap .b-heading-row h1{margin:0}body.portal main .b-wrap .b-heading-row{margin:8px 0}body.portal main .b-wrap .b-wizard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}body.portal main .b-wrap .b-wizard a{grid-column:auto;min-height:44px}body.portal main .b-wrap .b-step{color:var(--muted);font-size:.86rem}body.portal main .b-wrap .b-heading+.b-counts{margin-top:4px}</style>'+`<style>
 body.portal main .b-wrap .b-levels{border:0;margin:5px 0 0;padding:0;min-width:0;grid-column:1/-1}
 .b-levels legend{padding:0;margin-bottom:8px;font-size:.94rem;font-weight:700;color:var(--ink)}
 .b-levels>div,.b-fields,.b-hub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;grid-column:1/-1}
@@ -228,6 +1093,10 @@ body.portal main .b-wrap .bx-proof a{display:block;padding:6px}
 .bx-zoom img{width:100%;cursor:zoom-in}
 .bx-zoom img.bx-big{width:210%;max-width:none;cursor:zoom-out}
 [data-player-search][draggable=true] strong{cursor:grab}
+.bx-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:6px;margin:10px 0}
+body.portal main .b-wrap .bx-picks button{display:block;text-align:left;padding:8px 12px;min-width:0;overflow-wrap:anywhere;white-space:normal}
+body.portal main .b-wrap .bx-picks button small{display:block;color:inherit!important;opacity:.9}
+.bx-picks [aria-pressed=true]{outline:2px solid var(--gold)}
 .bx-drop{outline:3px solid var(--gold)}
 .bx-prize{color:var(--gold);font-weight:700}
 .bx-box summary,.bx-actions a{cursor:pointer}
@@ -394,7 +1263,7 @@ body.portal main .b-wrap .bl-entry button:disabled{opacity:1;color:var(--muted)}
  const filters='<div class="bx-actions">'+sel('difficulty','Difficulty',[['any','All levels'],['1','Early'],['2','Mid'],['3','Late']],'any')+sel('content','Content',[['any','All content'],['Boss','Bosses'],['Raid','Raids'],['Wild','Wilderness'],['Other','Other activities']],'any')+'</div>';
  const picker=items=>'<label>OSRS item<select name="item" required>'+items.map(([name,source])=>{
   const info=dropInfo[name]||{};
-  return '<option value="'+esc(name)+'" data-rank="'+(info.rank||2)+'" data-kind="'+(info.kind||'Other')+'"'+(name===e.tiles[selected].name?' selected':'')+'>'+esc(name+' · '+source)+'</option>';
+  return '<option value="'+esc(name)+'" data-terms="'+esc(extraTerms(name,source))+'" data-rank="'+(info.rank||2)+'" data-kind="'+(info.kind||'Other')+'"'+(name===e.tiles[selected].name?' selected':'')+'>'+esc(name+' · '+source)+'</option>';
  }).join('')+'</select></label>';
  const scored=i=>e.claims.some(row=>!!row[i])||e.pending?.some(p=>p.tile===i);
  const teamOpts=e.teams.map((t,i)=>[String(i),t.name]);
@@ -484,12 +1353,12 @@ body.portal main .b-wrap .bl-entry button:disabled{opacity:1;color:var(--muted)}
  }
  if(own&&step==='board'){
   const setup=draft?form('bingo-configure','<div class="b-fields">'+sel('size','Board size',sizes,e.size)+input('points','Points per tile',e.tiles[0]?.points||1,'type="number" min="1" max="100" required')+'</div>'+tierPicker(e.tier||'mixed')+estimate+'<p class="b-note">Replaces unlocked tiles. Unlock all tiles before resizing. Your teams and rules stay the same.</p>','Randomise board',{},'b-primary'):'<p class="b-note">Board size is locked after publishing. You may edit a tile only if no team has claimed it.</p>';
-  const board='<div class="b-grid"'+(e.size>=6?' data-large tabindex="0" aria-label="Bingo tiles"':'')+' style="--n:'+e.size+'">'+e.tiles.map((tile,i)=>'<div data-search="'+esc(tile.name+' '+tile.source)+'" class="b-tile'+(i===selected?' selected':'')+(scored(i)?' done':'')+'">'+(editOpen&&!scored(i)?a(stepLink('board')+'&tile='+i+'#tile-editor',(tile.locked?'🔒 ':'')+tileContent(tile),'b-select-tile'):tileContent(tile)+'<small class="b-locked">Locked</small>')+'</div>').join('')+'</div>';
+  const board='<div class="b-grid"'+(e.size>=6?' data-large tabindex="0" aria-label="Bingo tiles"':'')+' style="--n:'+e.size+'">'+e.tiles.map((tile,i)=>'<div data-search="'+esc(tile.name+' '+tile.source+' '+extraTerms(tile.name,tile.source))+'" class="b-tile'+(i===selected?' selected':'')+(scored(i)?' done':'')+'">'+(editOpen&&!scored(i)?a(stepLink('board')+'&tile='+i+'#tile-editor',(tile.locked?'🔒 ':'')+tileContent(tile),'b-select-tile'):tileContent(tile)+'<small class="b-locked">Locked</small>')+'</div>').join('')+'</div>';
   const places=e.tiles.map((t,i)=>[String(i),(i+1)+' · '+t.name]);
   const swap=draft?'<div data-swap>'+details('Swap tiles without dragging',form('bingo-swap',sel('from','First tile',places,0)+sel('to','Second tile',places,1),'Swap tiles'))+'</div>':'';
-  const custom=selected>=0&&!e.tiles[selected].locked&&editOpen&&!scored(selected)?'<div data-custom-item>'+details('Search more items or enter a custom drop',form('bingo-tile',input('item','Item name','','list="bingo-items" maxlength="60" required placeholder="Type at least 3 letters"')+'<datalist id="bingo-items"></datalist><small>Tradeable item suggestions from OSRS Wiki when available. You can type the exact name of an untradeable item. Custom images depend on Wiki filenames.</small>'+input('source','Boss or source','','required maxlength="50"')+input('points','Points',e.tiles[selected].points,'type="number" min="1" max="100" required'),'Use this item',{custom:1,tile:selected}))+'</div>':'';
-  const editor=selected>=0&&editOpen&&!scored(selected)?'<div id="tile-editor">'+panel('Edit tile '+(selected+1),tileTools(selected)+(e.tiles[selected].locked?'<p>Unlock to edit this item.</p>':filters+'<p class="b-note">Items used elsewhere on this board are hidden.</p><label>Search by item or boss<input type="search" data-item-search></label><small role="status" data-item-count></small>'+form('bingo-tile',h('custom','1')+h('source',e.tiles[selected].source)+picker([...bingoCatalog.filter(([name])=>!e.tiles.some((tile,i)=>i!==selected&&name===tile.name)),...(bingoCatalog.some(([n])=>n===e.tiles[selected].name)?[]:[[e.tiles[selected].name,e.tiles[selected].source]])])+input('points','Points',e.tiles[selected].points,'type="number" min="1" max="100" required'),'Save tile',{tile:selected},'b-primary')))+'</div>':'';
-  return wrap(title+(draft?wizard:managementNav)+quick()+coverControl()+(draft?'<details class="b-panel"><summary>Randomise or resize · '+e.size+' × '+e.size+' · '+tierLabel(e.tier)+'</summary>'+setup+'</details>':setup)+'<div id="board-preview"></div>'+panel('Board preview',boardTools()+'<div class="b-tools" data-tools hidden><input type="search" data-find aria-label="Find a tile" placeholder="Find an item or boss"><button type="button" data-layout>List view</button></div><p data-none hidden>No match. <button type="button" data-clear>Clear search</button></p>'+'<p class="b-note">Tap an item to edit it.'+(draft?' Drag to swap tiles or use Swap below.':'')+'</p>'+board)+swap+editor+custom+'<div class="b-next">'+a(stepLink('teams'),'Back to teams')+a(stepLink('send'),draft?'Review & publish':'Discord settings','b-primary')+'</div>');
+  const custom=selected>=0&&!e.tiles[selected].locked&&editOpen&&!scored(selected)?'<div data-custom-item>'+details('Custom drop or Wiki lookup',form('bingo-tile',input('item','Item name','','list="bingo-items" maxlength="60" required placeholder="Type at least 3 letters"')+'<datalist id="bingo-items"></datalist><small>Tradeable item suggestions from OSRS Wiki when available. You can type the exact name of an untradeable item. Custom images depend on Wiki filenames.</small>'+input('source','Boss or source','','required maxlength="50"')+input('points','Points',e.tiles[selected].points,'type="number" min="1" max="100" required'),'Use this item',{custom:1,tile:selected}))+'</div>':'';
+  const editor=selected>=0&&editOpen&&!scored(selected)?'<div id="tile-editor">'+panel('Edit tile '+(selected+1),tileTools(selected)+(e.tiles[selected].locked?'<p>Unlock to edit this item.</p>':filters+'<p class="b-note">Items already on the board are hidden. Search a boss, nickname or item.</p><label>Search by item or boss<input type="search" placeholder="Try KBD, Yama or twisted bow" data-item-search></label><small role="status" data-item-count>'+bingoCatalog.length+' featured items · Type 3 letters to search more items</small>'+form('bingo-tile',h('custom','1')+h('catalogue','1')+h('source',e.tiles[selected].source)+picker([...bingoCatalog.filter(([name])=>!e.tiles.some((tile,i)=>i!==selected&&name===tile.name)),...(bingoCatalog.some(([n])=>n===e.tiles[selected].name)?[]:[[e.tiles[selected].name,e.tiles[selected].source]])])+input('points','Points',e.tiles[selected].points,'type="number" min="1" max="100" required'),'Save tile',{tile:selected},'b-primary')))+'</div>':'';
+  return wrap(title+(draft?wizard:managementNav)+quick()+coverControl()+(draft?'<details class="b-panel"><summary>Randomise or resize · '+e.size+' × '+e.size+' · '+tierLabel(e.tier)+'</summary>'+setup+'</details>':setup)+'<div id="board-preview"></div>'+panel('Board preview',boardTools()+'<div class="b-tools" data-tools hidden><input type="search" data-find aria-label="Find a tile" placeholder="Find an item or boss"><button type="button" data-layout>List view</button></div><p data-none hidden>No match on this board. Clear the search, then tap a tile to choose a replacement. <button type="button" data-clear>Clear search</button></p>'+'<p class="b-note">Tap a tile to search the full item and boss list.'+(draft?' Drag to swap tiles or use Swap below.':'')+'</p>'+board)+swap+editor+custom+'<div class="b-next">'+a(stepLink('teams'),'Back to teams')+a(stepLink('send'),draft?'Review & publish':'Discord settings','b-primary')+'</div>');
  }
  if(own&&step==='send'){
   const current=d.message&&d.channel?a('https://discord.com/channels/'+guild+'/'+d.channel+'/'+d.message,'Open Discord board','b-block'):'<p class="b-note">No confirmed Discord post yet.</p>';
@@ -528,7 +1397,7 @@ body.portal main .b-wrap .bl-entry button:disabled{opacity:1;color:var(--muted)}
   const n=e.size,r=Math.floor(i/n),col=i%n;
   const ends=canClaim&&!rules.proof&&(rules.win==='full'&&claims.filter(Boolean).length===claims.length-1||rules.win==='line'&&[j=>Math.floor(j/n)===r,j=>j%n===col,j=>r===col&&j%(n+1)===0,j=>r+col===n-1&&j>0&&j<n*n-1&&j%(n-1)===0].some(test=>test(i)&&claims.every((drop,j)=>j===i||!test(j)||drop)));
   const claimForm=pending?content+'<small>Awaiting review</small>':canClaim&&rules.proof?a(link+'&submit='+i+'#evidence',content+'<small>Submit proof</small>','b-select-tile'):canClaim?'<form method="post" action="/bingo"'+(ends?' data-winning':'')+'>'+h('csrf',csrf)+h('action','bingo-claim')+h('event',e.id)+h('tile',i)+h('revision',tile.revision||0)+'<button type="submit" class="b-claim" aria-label="Claim '+esc(tile.name)+'">'+content+'<small>Tap to claim</small></button></form>':content;
-  const mineClaim=c&&c.member===result.actor;return '<div data-search="'+esc(tile.name+' '+tile.source)+'" data-pos="'+i+'" data-state="'+(c?'done':pending?'pending':'open')+'"'+(mineClaim?' data-mine':'')+(completedLine.has(i)?' data-line':'')+' class="b-tile'+(c?' done':pending?' pending':'')+'">'+claimForm+(canUndo?form('bingo-undo','','Undo my drop',{tile:i}):'')+'</div>';
+  const mineClaim=c&&c.member===result.actor;return '<div data-search="'+esc(tile.name+' '+tile.source+' '+extraTerms(tile.name,tile.source))+'" data-pos="'+i+'" data-state="'+(c?'done':pending?'pending':'open')+'"'+(mineClaim?' data-mine':'')+(completedLine.has(i)?' data-line':'')+' class="b-tile'+(c?' done':pending?' pending':'')+'">'+claimForm+(canUndo?form('bingo-undo','','Undo my drop',{tile:i}):'')+'</div>';
  }).join('')+'</div>';
  const submitted=/^\d{1,2}$/.test(get('submit')||'')?Number(get('submit')):-1;
  const upload=rules.proof&&live&&!upcoming&&!expired&&!e.pending?.some(p=>p.team===shown&&p.tile===submitted)&&shown===result.myTeam&&e.tiles[submitted]&&!claims[submitted]?'<section id="evidence" class="b-panel"><h2>'+esc(e.tiles[submitted].name)+'</h2><form data-proof-form class="b-form" method="post" action="/bingo">'+h('csrf',csrf)+h('action','bingo-claim')+h('event',e.id)+h('tile',submitted)+h('revision',e.tiles[submitted].revision||0)+h('photo','')+'<label>Game screenshot<input type="file" required accept="image/png,image/jpeg,image/webp"></label><small>Crop out private information. Admins can view this until review or board deletion.</small><button disabled>Send for review</button></form>'+a(link,'Cancel')+'</section>':'';
@@ -672,6 +1541,10 @@ body.portal main .b-wrap .bl-entry button:disabled{opacity:1;color:var(--muted)}
 }
 function bingoColorsafe(c){return typeof c==='string'&&/^#[a-fA-F0-9]{6}$/.test(c)?c:'#e1bb75'}
 export function sendBingo(token,action,fields){
+ if(action==='bingo-tile'&&fields.catalogue==='1'){
+  const {catalogue,...rest}=fields;
+  fields={...rest,source:catalogSources.get(fields.item)||fields.source};
+ }
  return new Promise((resolve,reject)=>{
   const body=JSON.stringify({action,fields});
   const request=http.request({socketPath:'/var/lib/escapers-clan-events/manage.sock',path:'/action',method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)},signal:AbortSignal.timeout(action==='manager-control'?65000:45000)},async response=>{
